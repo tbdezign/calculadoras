@@ -12,13 +12,13 @@ function shell(inner: string, preheader: string, tag = "") {
 <body style="margin:0;padding:0;background:#f0f0f0">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f0f0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;font-family:Poppins,'Helvetica Neue',Arial,sans-serif;color:${NAVY}">
-<tr><td style="background:${NAVY};padding:24px 28px 20px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;font-family:Poppins,'Helvetica Neue',Arial,sans-serif;font-weight:400;color:${NAVY}">
+<tr><td style="background:${NAVY};padding:20px 28px 18px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-<td><img src="${LOGO}" width="210" alt="TBDezign Print" style="display:block;width:210px;max-width:60%;height:auto;border:0"></td>
+<td><img src="${LOGO}" width="140" alt="TBDezign Print" style="display:block;width:140px;max-width:50%;height:auto;border:0"></td>
 ${tag ? `<td align="right"><span style="display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;color:${NAVY};background:${GREEN};border-radius:999px;padding:4px 10px">${esc(tag)}</span></td>` : ""}
 </tr></table>
-<div style="height:3px;width:120px;margin-top:14px;border-radius:2px;background:${TEAL};background-image:linear-gradient(90deg,${GREEN},${TEAL},#b5b5f7)"></div>
+<div style="height:3px;width:80px;margin-top:12px;border-radius:2px;background:${GREEN}"></div>
 </td></tr>
 ${inner}
 <tr><td style="background:${NAVY};color:${MUTED};font-size:12px;line-height:1.6;padding:16px 28px">TBDezign Print · <a href="https://tbdezign.com" style="color:${MUTED}">tbdezign.com</a> · <a href="mailto:info@tbdezign.com" style="color:${MUTED}">info@tbdezign.com</a> · (954) 871-4646</td></tr>
@@ -28,7 +28,7 @@ const button = (href: string, label: string) =>
   `<a href="${href}" style="display:inline-block;background:${NAVY};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 24px;border-radius:999px">${esc(label)}</a>`;
 
 export type Brief = {
-  ref: string; product: "logo" | "kit"; lang: "en" | "pt";
+  ref: string; product: "logo" | "kit"; lang: "en" | "pt" | "es";
   first?: string; last?: string; email?: string; phone?: string;
   name?: string; tagline?: string; about?: string; uses?: string[];
   words?: string[]; colors?: string[]; font?: string; refs?: string; notes?: string;
@@ -40,7 +40,7 @@ const T = {
     product: { logo: "Custom Logo Design", kit: "Starter Brand Kit" },
     gotSubj: (n: string) => `We got your logo brief${n ? ", " + n : ""}`,
     gotPre: "Here’s a copy of your answers.",
-    gotTitle: (n: string) => `Thanks${n ? ", " + n : ""}. Your brand starts <span style="color:${TEAL};font-style:italic">right here.</span>`,
+    gotTitle: (n: string) => `Thanks${n ? ", " + n : ""}. Your brand starts <span style="color:${GREEN};font-style:italic">right here.</span>`,
     gotBody: (p: string, kit: boolean) => `We received your brief for <b>${p}</b>. Once your order is paid, we start on your concepts: you’ll get 2–3 original ideas in 3–5 business days.${kit ? " After you approve your logo, we design your business cards to match." : ""}`,
     answers: "Your answers", change: "Want to change something? Just reply to this email or message us on WhatsApp.", wa: "WhatsApp us",
     laterSubj: "Finish your logo brief (about 3 minutes)",
@@ -55,7 +55,7 @@ const T = {
     product: { logo: "Criação de Logo", kit: "Starter Brand Kit" },
     gotSubj: (n: string) => `Recebemos seu briefing${n ? ", " + n : ""}`,
     gotPre: "Aqui está uma cópia das suas respostas.",
-    gotTitle: (n: string) => `Valeu${n ? ", " + n : ""}! Sua marca começa <span style="color:${TEAL};font-style:italic">aqui.</span>`,
+    gotTitle: (n: string) => `Valeu${n ? ", " + n : ""}! Sua marca começa <span style="color:${GREEN};font-style:italic">aqui.</span>`,
     gotBody: (p: string, kit: boolean) => `Recebemos seu briefing de <b>${p}</b>. Assim que o pagamento for confirmado, a gente começa: você recebe de 2 a 3 propostas de logo em 3 a 5 dias úteis.${kit ? " Depois que você aprovar o logo, criamos o seu cartão de visita combinando com ele." : ""}`,
     answers: "Suas respostas", change: "Quer mudar alguma coisa? É só responder este email ou chamar a gente no WhatsApp.", wa: "Chamar no WhatsApp",
     laterSubj: "Termine seu briefing (leva uns 3 minutinhos)",
@@ -66,10 +66,25 @@ const T = {
     f: { name: "Nome no logo", about: "Sobre o negócio", uses: "Onde vai usar", words: "Estilo", colors: "Cores", font: "Fonte", refs: "Logos que você gosta", notes: "Observações", images: "Imagens", card: "Cartão de visita" },
     imgs: (n: number) => `${n} ${n === 1 ? "imagem anexada" : "imagens anexadas"}`,
   },
+  es: {
+    product: { logo: "Diseño de Logo", kit: "Starter Brand Kit" },
+    gotSubj: (n: string) => `Recibimos tu brief${n ? ", " + n : ""}`,
+    gotPre: "Aquí tienes una copia de tus respuestas.",
+    gotTitle: (n: string) => `¡Gracias${n ? ", " + n : ""}! Tu marca empieza <span style="color:${GREEN};font-style:italic">aquí.</span>`,
+    gotBody: (p: string, kit: boolean) => `Recibimos tu brief de <b>${p}</b>. En cuanto se confirme el pago, nos ponemos manos a la obra: recibes de 2 a 3 propuestas de logo en 3 a 5 días hábiles.${kit ? " Cuando apruebes tu logo, diseñamos tus tarjetas de presentación a juego." : ""}`,
+    answers: "Tus respuestas", change: "¿Quieres cambiar algo? Solo responde este correo o escríbenos por WhatsApp.", wa: "Escríbenos por WhatsApp",
+    laterSubj: "Termina tu brief (te toma unos 3 minutos)",
+    laterPre: "Sigue justo donde lo dejaste.",
+    laterTitle: (n: string) => `${n ? n + ", t" : "T"}u brief quedó guardado.`,
+    laterBody: (p: string) => `Empezaste tu brief de <b>${p}</b>. Tus respuestas están guardadas, así que puedes seguir justo donde lo dejaste. Te faltan unos 3 minutos.`,
+    laterBtn: "Terminar mi brief", laterNote: "Mientras más nos cuentes, más se acercan las primeras propuestas a lo que tienes en mente.",
+    f: { name: "Nombre en el logo", about: "Sobre el negocio", uses: "Dónde lo vas a usar", words: "Estilo", colors: "Colores", font: "Tipografía", refs: "Logos que te gustan", notes: "Notas", images: "Imágenes", card: "Tarjeta de presentación" },
+    imgs: (n: number) => `${n} ${n === 1 ? "imagen adjunta" : "imágenes adjuntas"}`,
+  },
 };
 
 function answersHtml(b: Brief, L: typeof T.en) {
-  const row = (k: string, v: unknown) => v && String(v).trim() ? `<b>${esc(k)}:</b> ${nl(v)}<br>` : "";
+  const row = (k: string, v: unknown) => v && String(v).trim() ? `<b style="font-weight:600">${esc(k)}:</b> <span style="font-weight:400">${nl(v)}</span><br>` : "";
   const list = (a?: string[]) => (a || []).join(", ");
   const card = b.product === "kit" && b.card ? Object.values(b.card).filter(Boolean).join(" · ") : "";
   return row(L.f.name, [b.name, b.tagline].filter(Boolean).join(" · ")) + row(L.f.about, b.about) + row(L.f.uses, list(b.uses)) + row(L.f.words, list(b.words))
@@ -109,7 +124,7 @@ export function toStudio(b: Brief, paidNote: string) {
   const card = b.product === "kit" && b.card ? Object.entries(b.card).filter(([, v]) => v).map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join("<br>") : "";
   const inner = `<tr><td style="padding:24px 28px;font-size:14px;line-height:1.7">
 <div style="font-family:Montserrat,Arial,sans-serif;font-weight:700;font-size:19px">${esc(b.name || "(no name yet)")}</div>
-<div style="color:#4b5563">${p} · brief #${esc(b.ref)} · ${esc(paidNote)} · ${b.lang === "pt" ? "filled in Portuguese" : "filled in English"}</div>
+<div style="color:#4b5563">${p} · brief #${esc(b.ref)} · ${esc(paidNote)} · filled in ${({ en: "English", pt: "Portuguese", es: "Spanish" })[b.lang] || "English"}</div>
 <div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:#f7f8f9"><b>${esc(who)}</b> · ${esc(b.email || "")}${b.phone ? " · WhatsApp " + esc(b.phone) : ""}</div>
 <div style="margin-top:14px">${answersHtml(b, T.en)}</div>
 ${img ? `<div style="margin-top:10px"><b>Image links:</b> ${img}</div>` : ""}
