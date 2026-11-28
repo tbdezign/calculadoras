@@ -171,6 +171,10 @@
   .ww-ch:not(.on):hover { border-color: #9fb3c2; box-shadow: 0 2px 10px rgba(5,16,36,.06); }
   .ww-link:hover { text-decoration: underline; }
   .ww-have { display: flex; flex-direction: column; align-items: flex-start; }
+  .ww-brief { margin-top: 16px; display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 16px; border-radius: 12px; border: 1.5px solid #1a7698; background: #f5fafc; font-size: 14px; line-height: 1.5; }
+  .ww-brief span { flex: 1 1 260px; }
+  .ww-brief.ok { border-color: #b9dc9a; background: #f4faee; }
+  .ww-brief svg { width: 22px; height: 22px; flex: none; }
   .ww-have .ww-uplink { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; color: #1a7698; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .ww-have .ww-uplink:hover { color: #0f5a75; }
   .ww-have .ww-lowres { display: block; font-size: 12.5px; color: #4b5563; margin-top: 6px; }
@@ -394,6 +398,7 @@
   <div class="ww-main" id="ww-app"><div class="ww-loading">Loading styles…</div></div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/gh/tbdezign/calculadoras@402e2f3/site/brief.js" defer></script>
 {% raw %}
 <script>
 (function () {
@@ -1027,7 +1032,7 @@
     saveState();
   }
   // ── keep the order if the page is refreshed (this browser only, 7 days). Cleared when the checkout opens. ──
-  var SAVE_KEY = 'tbd-workwear-order', SAVE_FIELDS = ['logoMode', 'noLogo', 'tl', 'reorder', 'reorderNo', 'step', 'lines', 'deco', 'decoPicked', 'logoType', 'inks', 'manualInks', 'placement', 'sleeves', 'sleeveSide', 'otherText', 'otherSpots', 'nextId', 'pick', 'dropAns', 'majorFix', 'threadNote', 'threadOpen', 'keepEmb', 'custNote'];
+  var SAVE_KEY = 'tbd-workwear-order', SAVE_FIELDS = ['briefRef', 'logoMode', 'noLogo', 'tl', 'reorder', 'reorderNo', 'step', 'lines', 'deco', 'decoPicked', 'logoType', 'inks', 'manualInks', 'placement', 'sleeves', 'sleeveSide', 'otherText', 'otherSpots', 'nextId', 'pick', 'dropAns', 'majorFix', 'threadNote', 'threadOpen', 'keepEmb', 'custNote'];
   function keepData(lg, file) { if (!file || file.size > 4 * 1024 * 1024) return; var r = new FileReader(); r.onload = function () { lg.data = r.result; saveState(); }; r.readAsDataURL(file); }
   function slimLogo(lg, withData) { if (!lg) return null; var o = {}; for (var k in lg) if (k !== 'img' && k !== 'file' && k !== 'cutUrl' && (withData || (k !== 'data' && k !== 'url'))) o[k] = k === 'alt' ? slimLogo(lg.alt, withData) : lg[k]; return o; }
   var saveTimer = null;
@@ -1282,7 +1287,7 @@
     if (O.custNote && O.custNote.trim()) notes.unshift('Customer note: ' + O.custNote.trim());
     if (laterOrder()) { logo = 'NO LOGO YET: customer will send it after checkout — priced as DTF, refund the difference if it can be silk'; notes.unshift('Logo pending: customer sends it after checkout'); }
     if (O.logoMode === 'none') {
-      if (O.noLogo === 'design') { logo = 'NO LOGO: Custom Logo Design ordered ($150) — send the brand questionnaire, shirts wait for logo approval'; notes.unshift('Custom Logo Design ordered — send the questionnaire (logo.tbdezign.com)'); }
+      if (O.noLogo === 'design') { logo = 'NO LOGO: Custom Logo Design ordered ($150)' + (O.briefRef ? ' — brief #' + O.briefRef + ' received (emailed)' : ' — brief not filled yet, send the questionnaire') + ', shirts wait for logo approval'; notes.unshift(O.briefRef ? 'Custom Logo Design ordered — brief #' + O.briefRef + ' (emailed to info@)' : 'Custom Logo Design ordered — brief not filled yet: send the questionnaire'); }
       else if (O.logo && O.logo.text) { logo = tlDesc(O.logo.text) + ' · ' + O.inks + (O.inks === 1 ? ' color' : ' colors'); }
     }
     return { placement: placeText(), logo: logo, notes: notes.join(' | '), lineNotes: lineNotes, colorNotes: colorNotes, items: O.lines.filter(function (l) { return qtyOf(l) > 0; }).map(function (l) { return { code: l.code, color: l.color, sizes: l.sizes, hex: hexOf(byCode[l.code], l.color) }; }) };
@@ -1774,7 +1779,10 @@
       + '</div>';
     if (O.noLogo === 'text' && O.logo && O.logo.text) h += '<div class="ww-tlcard">' + tlThumbs() + '<div style="flex:1;min-width:150px"><b>Your text logo</b><br><small style="color:#4b5563">' + esc(tlFontNames(O.logo.text)) + ' · ' + O.inks + (O.inks === 1 ? ' color' : ' colors') + (O.logo.alt ? ' · light and dark shirt versions' : '') + '</small></div><div class="ww-pills" style="margin:0"><button class="ww-link" style="padding:0" data-tlopen>Edit</button><button class="ww-link" style="padding:0;color:#4b5563" data-rmtext>Remove</button></div></div>'
       + '<div class="ww-fine" style="margin-top:10px">Next, you choose where it goes and see it on your shirt.</div>';
-    if (O.noLogo === 'design') h += '<div class="ww-msg grey" style="margin-top:16px"><b>How it works:</b> pay with your order and fill out a short brand questionnaire. In 3–5 business days you get 2–3 original concepts, with unlimited revisions on the one you choose. You receive the final files (PDF, PNG, JPG, EPS) plus a color palette and font guide. Your order goes into production after you approve the logo.<br><b>Total wait:</b> logo first (3–5 business days), then production time.' + (O.deco === 'emb' ? '' : '<br><small>' + REFUND + '</small>') + '</div>';
+    if (O.noLogo === 'design') h += (O.briefRef
+        ? '<div class="ww-brief ok"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#e5f3e0"/><path d="M6 10.3l2.6 2.6L14 7.5" fill="none" stroke="#3f7a1e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Your logo brief is saved.</b> We start on your concepts right after checkout.</span><button type="button" class="ww-link" data-brief>Edit</button></div>'
+        : '<div class="ww-brief"><span><b>Tell us about your brand</b> (about 5 minutes). Fill it now and we start on your concepts right after checkout.</span><button type="button" class="ww-btn" data-brief>Fill out the brief</button></div>')
+      + '<div class="ww-msg grey" style="margin-top:16px"><b>How it works:</b> pay with your order and fill out a short brand questionnaire. In 3–5 business days you get 2–3 original concepts, with unlimited revisions on the one you choose. You receive the final files (PDF, PNG, JPG, EPS) plus a color palette and font guide. Your order goes into production after you approve the logo.<br><b>Total wait:</b> logo first (3–5 business days), then production time.' + (O.deco === 'emb' ? '' : '<br><small>' + REFUND + '</small>') + '</div>';
     if (O.textOpen) h += tlModal();
     return h;
   }
@@ -1831,6 +1839,11 @@
       else if (O.tl && !(O.logo && O.logo.text)) useTextLogo();   // back to the text logo made before
       else if (!O.logo) { O.textOpen = true; loadTlFonts(); }
       saveState(); renderPanel(); renderAside(); requote(); return;
+    }
+    if ('brief' in ds) {
+      if (!window.TBDBrief) { window.open('https://logo.tbdezign.com', '_blank'); return; }
+      TBDBrief.open({ product: 'logo', mode: 'inline', ref: O.briefRef || '', onDone: function (ref) { O.briefRef = ref; saveState(); renderPanel(); renderAside(); } });
+      return;
     }
     if ('tlopen' in ds) { O.textOpen = true; O.tlFocused = 0; loadTlFonts(); renderPanel(); return; }
     if ('tlclose' in ds) { O.textOpen = false; O.tlDraft = null; O.tlFontsFor = null; O.tlHover = null; if (!(O.logo && O.logo.text)) O.noLogo = null; renderPanel(); return; }
