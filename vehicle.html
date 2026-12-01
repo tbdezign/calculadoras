@@ -62,7 +62,7 @@
 </head>
 <body>
 
-<div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="index.html">← Ferramentas</a><button class="link" id="newQuote">Novo orçamento</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="index.html">← Ferramentas</a><span><button class="link" id="exQuote">Ver exemplo</button> &nbsp; <button class="link" id="newQuote">Novo orçamento</button></span></div>
 <h1>Vehicle Graphics</h1>
 <p class="subtitle">Decals de carro em 3 opções (Premium 3M, Econômica, 1 Cor) → orçamento pronto pro WhatsApp. Instalação não inclusa.</p>
 
@@ -436,10 +436,13 @@ $('saveRates').onclick = async () => {
   rates = ls.get(RATES_KEY); presets = ls.get(PRESETS_KEY) || [];
   const l = ls.get(LANG_KEY); if (['pt', 'en', 'es'].includes(l)) lang = l;
   const d = ls.get(DRAFT_KEY); if (d && d.pieces) st = Object.assign(st, d);
+  // First visit on a device: open the example quote (Leal Auto Detailing, Chevy Silverado crew cab)
+  if (!d) { st.name = 'Leal Auto Detailing – Chevy Silverado'; st.pieces = [{ name: 'Portas', w: 100, h: 35, q: 2 }, { name: 'Caçamba', w: 60, h: 20, q: 2 }]; st.win = { w: 64, h: 22, q: 1 }; }
   if (!st.pieces.length) st.pieces = [{ name: '', w: '', h: '', q: 2 }];
   if (rates) { if (st.margin === '') st.margin = rates.margin; if (st.ship === '') st.ship = rates.shipping; }
   renderPresets(); renderRates(); all();
 })();
+$('exQuote').onclick = () => { if (!confirm('Abrir o orçamento de exemplo (Leal Auto Detailing – Silverado)? O orçamento atual será substituído.')) return; st.name = 'Leal Auto Detailing – Chevy Silverado'; st.pieces = [{ name: 'Portas', w: 100, h: 35, q: 2 }, { name: 'Caçamba', w: 60, h: 20, q: 2 }]; st.win = { w: 64, h: 22, q: 1 }; st.art = ''; st.on = { m3m: true, perm: true, one: true }; if (rates) { st.margin = rates.margin; st.ship = rates.shipping; } save(); all(); };
 $('newQuote').onclick = () => { if (!confirm('Começar um orçamento novo? (Modelos e taxas ficam.)')) return; st = { name: '', pieces: [{ name: '', w: '', h: '', q: 2 }], win: { w: '', h: '', q: 1 }, ship: rates ? rates.shipping : '', art: '', margin: rates ? rates.margin : '', due: '5 a 7', on: { m3m: true, perm: true, one: true } }; $('preset').value = ''; save(); all(); };
 TBDCloud.onLoad(async () => {
   const sb = TBDCloud.sb;
