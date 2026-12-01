@@ -4,7 +4,7 @@
 //   2. send:  due requests → "How did it turn out?" email; 7 days later one reminder if they haven't reviewed. Then it stops.
 // Sending is OFF until settings.reviews_email.enabled = true. While settings.reviews_email.test_to is set,
 // every email goes to that address instead of the customer (for testing).
-// Auth: header x-cron-key must match the CRON_KEY secret (pg_cron sends it).
+// Auth: header x-cron-key must match settings.reviews_email.cron_key (or a CRON_KEY secret, if set). pg_cron sends it.
 // Shopify access: same Dev Dashboard app as apparel-checkout (read_orders), client credentials grant.
 import { requestEmail, type Item } from "./email.ts";
 
@@ -137,10 +137,11 @@ async function send(cfg: { enabled?: boolean; test_to?: string }) {
 }
 
 Deno.serve(async (req) => {
-  if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) return json({ error: "unauthorized" }, 401);
   try {
     const [s] = await db(`settings?key=eq.reviews_email&select=value`);
-    const cfg = (s?.value || {}) as { enabled?: boolean; test_to?: string };
+    const cfg = (s?.value || {}) as { enabled?: boolean; test_to?: string; cron_key?: string };
+    const key = CRON_KEY || String(cfg.cron_key || "");
+    if (!key || req.headers.get("x-cron-key") !== key) return json({ error: "unauthorized" }, 401);
     const created = await sync();
     const out = await send(cfg);
     return json({ ok: true, created, ...out });
