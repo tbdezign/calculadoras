@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>TBDezign Vehicle Graphics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Poppins, -apple-system, 'Segoe UI', system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; color: #051024; background: #fff; line-height: 1.5; }
+  h1 { font-family: Montserrat, Poppins, sans-serif; font-size: 22px; letter-spacing: -0.3px; }
+  .subtitle { font-size: 13px; color: #6b7280; margin-bottom: 20px; }
+  .back { font-size: 12px; color: #1a7698; text-decoration: none; }
+  .card { background: #fafafa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+  .card .hint { font-size: 12px; color: #8a93a2; margin-top: 6px; }
+  label.f { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 3px; }
+  input, select, textarea { font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; color: #051024; min-width: 0; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #41a9cc; }
+  @media (max-width: 1024px) { input, select, textarea { font-size: 16px; } }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .grow { flex: 1; min-width: 200px; }
+  button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px; border: 1px solid #dcdfe4; background: #fff; color: #051024; cursor: pointer; }
+  button:hover { border-color: #999; }
+  button.primary { background: #051024; color: #fff; border-color: #051024; }
+  button.link { border: none; background: none; color: #1a7698; padding: 4px 0; text-decoration: underline; font-weight: 500; }
+  button.x { border: none; background: none; color: #aaa; font-size: 18px; padding: 2px 6px; }
+  button.x:hover { color: #dc2626; }
+  table.pieces { width: 100%; border-collapse: collapse; }
+  table.pieces th { font-size: 11px; color: #8a93a2; text-transform: uppercase; letter-spacing: .4px; text-align: left; padding: 0 4px 4px; font-weight: 600; }
+  table.pieces td { padding: 3px 4px; }
+  table.pieces input { width: 100%; }
+  table.pieces td.n { width: 84px; } table.pieces td.q { width: 70px; } table.pieces td.a { width: 80px; font-size: 13px; color: #6b7280; white-space: nowrap; } table.pieces td.d { width: 34px; }
+  .num { width: 90px; }
+  .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 760px) { .tiers { grid-template-columns: 1fr; } }
+  .tier { border: 1px solid #e3e6ea; border-radius: 12px; padding: 14px 16px; background: #fff; }
+  .tier.off { opacity: .45; }
+  .tier .th { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tier .th b { font-size: 15px; }
+  .tier .mat { font-size: 12px; color: #8a93a2; margin-bottom: 8px; }
+  .tier .price { font-family: Montserrat, Poppins, sans-serif; font-size: 28px; font-weight: 700; margin: 6px 0 2px; }
+  .tier .lines { font-size: 12px; color: #555; border-top: 1px solid #f0f0f0; margin-top: 8px; padding-top: 6px; }
+  .tier .lines div { display: flex; justify-content: space-between; gap: 8px; }
+  .tier .tot { font-weight: 600; color: #051024; border-top: 1px solid #f0f0f0; margin-top: 4px; padding-top: 4px; }
+  .m-ok { color: #2f5410; } .m-low { color: #b45309; } .m-bad { color: #dc2626; }
+  .chk { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #555; cursor: pointer; }
+  textarea#wa { width: 100%; min-height: 300px; font-size: 13px; line-height: 1.5; }
+  .seg { display: inline-flex; border: 1px solid #dcdfe4; border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 6px 12px; }
+  .seg button.on { background: #051024; color: #fff; }
+  details.rates summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+  details.rates table { border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+  details.rates th { font-size: 11px; color: #8a93a2; text-align: left; padding: 2px 6px; font-weight: 600; }
+  details.rates td { padding: 3px 6px; }
+  details.rates input { width: 90px; }
+  .msg { font-size: 12px; margin-top: 8px; color: #6b7280; }
+  .warnbox { background: #fff7e6; color: #8a4b00; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+
+<div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="index.html">← Ferramentas</a><button class="link" id="newQuote">Novo orçamento</button></div>
+<h1>Vehicle Graphics</h1>
+<p class="subtitle">Decals de carro em 3 opções (Premium 3M, Econômica, 1 Cor) → orçamento pronto pro WhatsApp. Instalação não inclusa.</p>
+
+<div id="noRates" class="warnbox" style="display:none">Entre (login) no topo da página para carregar as taxas do vendor.</div>
+
+<div class="card">
+  <h3>Veículo</h3>
+  <div class="row">
+    <label class="f grow">Cliente / veículo<input id="vName" placeholder="ex.: Leal Auto Detailing – Chevy Silverado"></label>
+    <label class="f grow">Modelo salvo<select id="preset"><option value="">— escolher modelo —</option></select></label>
+  </div>
+  <div class="row" style="margin-top:8px; gap:14px">
+    <button class="link" id="savePreset">Salvar medidas como modelo</button>
+    <button class="link" id="delPreset">Apagar modelo selecionado</button>
+  </div>
+  <p class="hint">Modelos guardam as peças e o vidro de um tipo de veículo, pra reaproveitar no próximo orçamento.</p>
+</div>
+
+<div class="card">
+  <h3>Peças (laterais, portas, caçamba, capô…)</h3>
+  <table class="pieces">
+    <thead><tr><th>Peça</th><th>Largura (in)</th><th>Altura (in)</th><th>Qtd</th><th>Área</th><th></th></tr></thead>
+    <tbody id="pBody"></tbody>
+  </table>
+  <button class="link" id="addPiece" style="margin-top:6px">+ Adicionar peça</button>
+  <p class="hint">Medida = retângulo que envolve a arte da peça. Qtd 2 = um de cada lado (espelhado). Cada peça diferente tem um custo fixo no vendor, então junte elementos próximos numa peça só.</p>
+</div>
+
+<div class="card">
+  <h3>Vidro traseiro perfurado <span style="font-weight:500;text-transform:none;color:#8a93a2">(full color, igual nas 3 opções)</span></h3>
+  <div class="row">
+    <label class="f">Largura (in)<input class="num" id="wW" type="number" min="0" step="0.5"></label>
+    <label class="f">Altura (in)<input class="num" id="wH" type="number" min="0" step="0.5"></label>
+    <label class="f">Qtd<input class="num" id="wQ" type="number" min="0" step="1" style="width:70px"></label>
+  </div>
+  <p class="hint">Qtd 0 = sem vidro. Peça ao cliente a medida do vidro; pedir com uma pequena folga pra refilar.</p>
+</div>
+
+<div class="card">
+  <h3>Frete, arte e margem</h3>
+  <div class="row">
+    <label class="f">Frete do vendor ($)<input class="num" id="ship" type="number" min="0" step="1"></label>
+    <label class="f">Criação da arte ($)<input class="num" id="art" type="number" min="0" step="1" placeholder="0"></label>
+    <label class="f">Margem (%)<input class="num" id="margin" type="number" min="0" max="90" step="1"></label>
+    <label class="f">Prazo (dias úteis)<input class="num" id="due" value="5 a 7" style="width:110px"></label>
+  </div>
+  <p class="hint">Frete entra no custo e fica incluso no preço. Arte é somada à parte, igual nas 3 opções. Preço = custo ÷ (1 − margem), arredondado pra cima nos próximos $10.</p>
+</div>
+
+<div class="tiers" id="tiers"></div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between; margin-bottom:8px">
+    <h3 style="margin:0">Mensagem pro cliente</h3>
+    <div class="row">
+      <div class="seg" id="langSeg"><button data-l="pt">PT</button><button data-l="en">EN</button><button data-l="es">ES</button></div>
+      <button class="primary" id="copyWa">Copiar</button>
+    </div>
+  </div>
+  <textarea id="wa" spellcheck="false"></textarea>
+</div>
+
+<div class="card">
+  <details class="rates" id="ratesBox">
+    <summary>Taxas do vendor (custo)</summary>
+    <p class="hint">Custo de uma linha = fixo do pedido + Qtd × (por peça + $/sq ft × área). Valores tirados do site do vendor com o desconto de revenda.</p>
+    <table>
+      <thead><tr><th>Material</th><th>Fixo do pedido</th><th>Por peça</th><th>$ / sq ft</th></tr></thead>
+      <tbody id="rBody"></tbody>
+    </table>
+    <div class="row" style="margin-top:10px">
+      <label class="f">Margem padrão (%)<input class="num" id="rMargin" type="number" step="1"></label>
+      <label class="f">Frete padrão ($)<input class="num" id="rShip" type="number" step="1"></label>
+      <button class="primary" id="saveRates">Salvar taxas</button>
+    </div>
+    <div class="msg" id="rMsg"></div>
+  </details>
+</div>
+
+<!-- ═══ TBDezign Cloud (Supabase): login + shared product database ═══ -->
+<style>
+  #tbdCloud { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin: -24px -16px 16px; background: #051024; color: #fff; font: 13px Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; border-bottom: 4px solid transparent; border-image: linear-gradient(90deg, #91bc4d, #41a9cc, #b5b5f7) 1; }
+  #tbdCloud .tc-logo { height: 12px; width: auto; filter: brightness(0) invert(1); margin-right: 6px; flex: none; }
+  #tbdCloud .tc-msg { color: #b9c7d6 !important; }
+  #tbdCloud button { background: #fff; color: #051024; }
+  #tbdCloud button.tc-ghost { color: #b9c7d6; border-color: #2a3b55; }
+  #tbdCloud input { background: #0d1f3c; border-color: #2a3b55; }
+  #tbdCloud .tc-dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; flex: none; }
+  #tbdCloud.ok .tc-dot { background: #4ade80; }
+  #tbdCloud.warn .tc-dot { background: #fbbf24; }
+  #tbdCloud .tc-msg { flex: 1; min-width: 160px; color: #ddd; }
+  #tbdCloud input { padding: 6px 8px; border-radius: 6px; border: 1px solid #444; background: #262626; color: #fff; font: inherit; min-width: 0; width: 170px; }
+  #tbdCloud button { padding: 6px 12px; border-radius: 6px; border: none; background: #fff; color: #1A1A1A; font: inherit; font-weight: 600; cursor: pointer; }
+  #tbdCloud button.tc-ghost { background: transparent; color: #bbb; border: 1px solid #444; }
+  #tbdCloud form { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 520px) { #tbdCloud input { width: 100%; } #tbdCloud form { width: 100%; } }
+</style>
+<div id="tbdCloud"><img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">Conectando…</span></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+window.TBDCloud = (function () {
+  const SB_URL = "https://fipimpagtmdhuznclqdn.supabase.co";
+  const SB_KEY = "sb_publishable_dvFXA862qt2K3RvnHw03wg_PMZzo5Ch";
+  const bar = document.getElementById("tbdCloud");
+  const body = document.body; body.insertBefore(bar, body.firstChild);
+  let sb = null, user = null, lastSync = null, pending = 0, lastErr = "", lastAlert = 0;
+  const handlers = [];
+  try { if (window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "tbd-cloud-auth" } }); } catch (e) { sb = null; }
+
+  function esc(s) { const d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
+  function time(d) { return d ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""; }
+  function render() {
+    bar.className = "";
+    if (!sb) { bar.className = "warn"; bar.innerHTML = '<img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">Sem conexão com o banco (verifique a internet e recarregue). Usando a cópia salva neste navegador; produtos não podem ser editados.</span>'; return; }
+    if (!user) {
+      bar.className = "warn";
+      bar.innerHTML = '<img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">' + (lastErr ? esc(lastErr) : "Entre para carregar e salvar os produtos.") + '</span>'
+        + '<form id="tcForm"><input id="tcEmail" type="email" autocomplete="username" placeholder="Email" value="info@tbdezign.com"><input id="tcPass" type="password" autocomplete="current-password" placeholder="Senha"><button type="submit">Entrar</button></form>';
+      document.getElementById("tcForm").onsubmit = async e => {
+        e.preventDefault(); lastErr = "";
+        const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Entrando…";
+        const { error } = await sb.auth.signInWithPassword({ email: document.getElementById("tcEmail").value.trim(), password: document.getElementById("tcPass").value });
+        if (error) { lastErr = /invalid/i.test(error.message) ? "Email ou senha incorretos." : "Não foi possível entrar: " + error.message; render(); }
+      };
+      return;
+    }
+    bar.className = lastErr ? "warn" : "ok";
+    const status = lastErr ? esc(lastErr) : pending ? "Salvando…" : lastSync ? "Sincronizado " + time(lastSync) : "Carregando produtos…";
+    bar.innerHTML = '<img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">' + esc(user.email) + ' · ' + status + '</span><button class="tc-ghost" id="tcReload">Atualizar</button><button class="tc-ghost" id="tcOut">Sair</button>';
+    document.getElementById("tcOut").onclick = async () => { await sb.auth.signOut(); };
+    document.getElementById("tcReload").onclick = () => scheduleLoad();
+  }
+
+  let loadTimer = null;
+  function scheduleLoad() { clearTimeout(loadTimer); loadTimer = setTimeout(load, 0); }
+  async function load() {
+    if (!sb || !user) return;
+    lastErr = ""; render();
+    for (const h of handlers) {
+      try { await h(); } catch (e) { lastErr = "Erro ao carregar produtos: " + (e.message || e); }
+    }
+    if (!lastErr) lastSync = new Date();
+    render();
+  }
+
+  // Run a write; shows status and errors in the bar. Returns true on success.
+  async function write(fn) {
+    if (!sb || !user) { lastErr = "Entre (login) para salvar produtos."; render(); if (Date.now() - lastAlert > 5000) { lastAlert = Date.now(); alert("Você precisa entrar (login) no topo da página para salvar produtos."); } return false; }
+    pending++; render();
+    try {
+      const res = await fn(sb);
+      if (res && res.error) throw res.error;
+      lastSync = new Date(); lastErr = ""; return true;
+    } catch (e) {
+      lastErr = "Não salvou: " + (e.message || e) + ". Verifique a internet e tente de novo."; return false;
+    } finally { pending--; render(); }
+  }
+
+  if (sb) {
+    sb.auth.onAuthStateChange((event, session) => {
+      const was = user && user.email;
+      user = session ? session.user : null;
+      render();
+      if (user && was !== user.email) scheduleLoad();
+    });
+  }
+  render();
+
+  // Reload when coming back to the tab after a while (picks up changes made on another device)
+  let lastFocus = Date.now();
+  window.addEventListener("focus", () => { if (Date.now() - lastFocus > 60000) scheduleLoad(); lastFocus = Date.now(); });
+  window.addEventListener("blur", () => { lastFocus = Date.now(); });
+
+  return {
+    get sb() { return sb; },
+    get user() { return user; },
+    get loggedIn() { return !!(sb && user); },
+    onLoad(fn) { handlers.push(fn); if (sb && user) scheduleLoad(); },
+    write, load,
+  };
+})();
+</script>
+<!-- ═══ end TBDezign Cloud ═══ -->
+
+
+<script>
+const RATES_KEY = 'tbdezign-vehicle-rates', PRESETS_KEY = 'tbdezign-vehicle-presets', DRAFT_KEY = 'tbdezign-vehicle-draft', LANG_KEY = 'tbdezign-vehicle-lang';
+const MATS = {
+  m3m:  { label: 'Car Wrap Vinyl 3M + laminação cast brilho' },
+  perm: { label: 'Permanent White Vinyl + laminação' },
+  one:  { label: '1 Color Decal (Oracal) recortado' },
+  perf: { label: 'Perforated Window Vinyl (vidro)' },
+};
+const TIERS = [
+  { id: 'm3m',  name: { pt: 'Premium 3M', en: 'Premium 3M', es: 'Premium 3M' } },
+  { id: 'perm', name: { pt: 'Econômica',  en: 'Economy',    es: 'Económica' } },
+  { id: 'one',  name: { pt: '1 Cor',      en: '1 Color',    es: '1 Color' } },
+];
+const DESC = {
+  m3m:  { pt: 'Vinil 3M próprio pra carro, colorido e laminado. Acompanha curvas e dura 7+ anos.',
+          en: '3M automotive vinyl, full color and laminated. Conforms to curves and lasts 7+ years.',
+          es: 'Vinil 3M para autos, a todo color y laminado. Se adapta a las curvas y dura 7+ años.' },
+  perm: { pt: 'Vinil permanente colorido e laminado. Mesmo visual, dura de 3 a 5 anos.',
+          en: 'Permanent full color vinyl, laminated. Same look, lasts 3 to 5 years.',
+          es: 'Vinil permanente a todo color y laminado. Mismo diseño, dura de 3 a 5 años.' },
+  one:  { pt: 'Vinil recortado em 1 cor (a escolher), sem degradê. Simples e durável.',
+          en: 'Cut vinyl in 1 color (your choice), no gradients. Simple and durable.',
+          es: 'Vinil recortado en 1 color (a elegir), sin degradados. Sencillo y durable.' },
+};
+const T = {
+  pt: { title: 'Orçamento – Adesivos para veículo', pieces: 'Peças', window: 'Vidro traseiro perfurado', opt: 'Opção', winIncl: 'Vidro traseiro perfurado (colorido) incluso nas 3 opções.', winInclOne: 'Vidro traseiro perfurado (colorido) incluso.', ship: 'Frete incluso. Instalação não inclusa.', art: 'Criação da arte: ', due: 'Prazo: ', dueSfx: ' dias úteis após aprovação da arte', un: 'un' },
+  en: { title: 'Quote – Vehicle graphics', pieces: 'Pieces', window: 'Rear window perforated vinyl', opt: 'Option', winIncl: 'Rear window perforated vinyl (full color) included in all options.', winInclOne: 'Rear window perforated vinyl (full color) included.', ship: 'Shipping included. Installation not included.', art: 'Artwork design: ', due: 'Turnaround: ', dueSfx: ' business days after artwork approval', un: 'pcs' },
+  es: { title: 'Cotización – Gráficos para vehículo', pieces: 'Piezas', window: 'Vidrio trasero perforado', opt: 'Opción', winIncl: 'Vidrio trasero perforado (a todo color) incluido en las 3 opciones.', winInclOne: 'Vidrio trasero perforado (a todo color) incluido.', ship: 'Envío incluido. Instalación no incluida.', art: 'Diseño del arte: ', due: 'Plazo: ', dueSfx: ' días hábiles después de aprobar el arte', un: 'uds' },
+};
+const PIECE_TR = { 'portas': ['Doors', 'Puertas'], 'porta': ['Door', 'Puerta'], 'caçamba': ['Truck bed', 'Caja'], 'capô': ['Hood', 'Capó'], 'lateral': ['Side', 'Lateral'], 'laterais': ['Sides', 'Laterales'], 'traseira': ['Rear', 'Trasera'], 'tampa traseira': ['Tailgate', 'Compuerta'], 'porta-malas': ['Trunk', 'Maletero'], 'vidro': ['Window', 'Vidrio'] };
+
+let rates = null, presets = [], lang = 'pt';
+let st = { name: '', pieces: [], win: { w: '', h: '', q: 1 }, ship: '', art: '', margin: '', due: '5 a 7', on: { m3m: true, perm: true, one: true } };
+
+const $ = id => document.getElementById(id);
+const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
+const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const money2 = n => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const sqft = (w, h) => num(w) * num(h) / 144;
+const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+function lineCost(mat, w, h, q) {
+  const r = rates && rates.materials && rates.materials[mat];
+  q = num(q); if (!r || q <= 0 || sqft(w, h) <= 0) return 0;
+  return num(r.setup) + q * (num(r.piece) + num(r.sqft) * sqft(w, h));
+}
+function tierCalc(mat) {
+  const lines = st.pieces.filter(p => num(p.q) > 0 && sqft(p.w, p.h) > 0).map(p => ({ label: (p.name || 'Peça') + ' ' + num(p.w) + '×' + num(p.h) + ' ×' + num(p.q), cost: lineCost(mat, p.w, p.h, p.q) }));
+  const wc = lineCost('perf', st.win.w, st.win.h, st.win.q);
+  if (wc) lines.push({ label: 'Vidro perfurado ' + num(st.win.w) + '×' + num(st.win.h) + ' ×' + num(st.win.q), cost: wc });
+  const ship = num(st.ship);
+  if (lines.length && ship) lines.push({ label: 'Frete', cost: ship });
+  const cost = lines.reduce((s, l) => s + l.cost, 0);
+  const m = Math.min(num(st.margin), 90) / 100;
+  const print = cost ? Math.ceil(cost / (1 - m) / 10) * 10 : 0;
+  const profit = print - cost;
+  return { lines, cost, print, profit, real: print ? profit / print * 100 : 0 };
+}
+
+/* ---------- render ---------- */
+function renderPieces() {
+  $('pBody').innerHTML = st.pieces.map((p, i) => `<tr>
+    <td><input data-i="${i}" data-k="name" value="${esc(p.name)}" placeholder="ex.: Portas"></td>
+    <td class="n"><input data-i="${i}" data-k="w" type="number" min="0" step="0.5" value="${esc(p.w)}"></td>
+    <td class="n"><input data-i="${i}" data-k="h" type="number" min="0" step="0.5" value="${esc(p.h)}"></td>
+    <td class="q"><input data-i="${i}" data-k="q" type="number" min="0" step="1" value="${esc(p.q)}"></td>
+    <td class="a" id="area${i}"></td>
+    <td class="d"><button class="x" data-del="${i}" title="Remover">×</button></td></tr>`).join('');
+}
+function renderPresets() {
+  const cur = $('preset').value;
+  $('preset').innerHTML = '<option value="">— escolher modelo —</option>' + presets.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('');
+  if (cur && presets[cur]) $('preset').value = cur;
+}
+function renderTiers() {
+  st.pieces.forEach((p, i) => { const a = sqft(p.w, p.h); const el = $('area' + i); if (el) el.textContent = a ? a.toFixed(1) + ' sq ft' : ''; });
+  $('noRates').style.display = rates ? 'none' : '';
+  $('tiers').innerHTML = TIERS.map(t => {
+    const c = tierCalc(t.id), on = st.on[t.id];
+    const cls = c.real >= 35 ? 'm-ok' : c.real >= 25 ? 'm-low' : 'm-bad';
+    return `<div class="tier${on ? '' : ' off'}">
+      <div class="th"><b>${esc(t.name.pt)}</b><label class="chk"><input type="checkbox" data-tier="${t.id}" ${on ? 'checked' : ''}> no orçamento</label></div>
+      <div class="mat">${esc(MATS[t.id].label)}</div>
+      <div class="price">${c.print ? money(c.print + num(st.art)) : '—'}</div>
+      <div style="font-size:12px">${c.print ? `Lucro ${money(c.profit)} · <span class="${cls}">margem ${c.real.toFixed(0)}%</span>${num(st.art) ? ' · inclui arte ' + money(num(st.art)) : ''}` : 'Preencha as medidas'}</div>
+      <div class="lines">${c.lines.map(l => `<div><span>${esc(l.label)}</span><span>${money2(l.cost)}</span></div>`).join('')}
+        ${c.lines.length ? `<div class="tot"><span>Custo total</span><span>${money2(c.cost)}</span></div>` : ''}</div>
+    </div>`;
+  }).join('');
+  renderWa();
+}
+function trPiece(name) {
+  if (lang === 'pt') return name;
+  const k = (name || '').trim().toLowerCase(), hit = PIECE_TR[k];
+  return hit ? hit[lang === 'en' ? 0 : 1] : name;
+}
+function renderWa() {
+  const L = T[lang], on = TIERS.filter(t => st.on[t.id]);
+  const calcs = on.map(t => ({ t, c: tierCalc(t.id) })).filter(x => x.c.print);
+  if (!calcs.length) { $('wa').value = ''; return; }
+  const out = [L.title];
+  if (st.name.trim()) out.push(st.name.trim());
+  out.push('', L.pieces + ':');
+  st.pieces.filter(p => num(p.q) > 0 && sqft(p.w, p.h) > 0).forEach(p => out.push('- ' + (trPiece(p.name) || '—') + ': ' + num(p.w) + '" x ' + num(p.h) + '" (' + num(p.q) + ' ' + L.un + ')'));
+  const hasWin = num(st.win.q) > 0 && sqft(st.win.w, st.win.h) > 0;
+  if (hasWin) out.push('- ' + L.window + ': ' + num(st.win.w) + '" x ' + num(st.win.h) + '" (' + num(st.win.q) + ' ' + L.un + ')');
+  calcs.forEach((x, i) => {
+    out.push('', (calcs.length > 1 ? L.opt + ' ' + (i + 1) + ' – ' : '') + x.t.name[lang] + ': ' + money(x.c.print));
+    out.push(DESC[x.t.id][lang]);
+  });
+  out.push('');
+  if (hasWin) out.push(calcs.length > 1 ? L.winIncl : L.winInclOne);
+  out.push(L.ship);
+  if (num(st.art)) out.push(L.art + money(num(st.art)));
+  if (String(st.due).trim()) out.push(L.due + String(st.due).trim() + L.dueSfx);
+  $('wa').value = out.join('\n');
+}
+function renderRates() {
+  if (!rates) { $('rBody').innerHTML = ''; return; }
+  $('rBody').innerHTML = Object.keys(MATS).map(k => { const r = rates.materials[k] || {}; return `<tr><td>${esc(MATS[k].label)}</td>
+    <td><input type="number" step="0.01" data-r="${k}" data-f="setup" value="${r.setup ?? ''}"></td>
+    <td><input type="number" step="0.01" data-r="${k}" data-f="piece" value="${r.piece ?? ''}"></td>
+    <td><input type="number" step="0.001" data-r="${k}" data-f="sqft" value="${r.sqft ?? ''}"></td></tr>`; }).join('');
+  $('rMargin').value = rates.margin ?? ''; $('rShip').value = rates.shipping ?? '';
+}
+function syncInputs() {
+  $('vName').value = st.name; $('wW').value = st.win.w; $('wH').value = st.win.h; $('wQ').value = st.win.q;
+  $('ship').value = st.ship; $('art').value = st.art; $('margin').value = st.margin; $('due').value = st.due;
+  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
+}
+function save() { ls.set(DRAFT_KEY, st); }
+function all() { renderPieces(); syncInputs(); renderTiers(); }
+
+/* ---------- events ---------- */
+$('pBody').addEventListener('input', e => { const i = e.target.dataset.i, k = e.target.dataset.k; if (i == null) return; st.pieces[i][k] = e.target.value; save(); renderTiers(); });
+$('pBody').addEventListener('click', e => { const d = e.target.dataset.del; if (d == null) return; st.pieces.splice(+d, 1); save(); all(); });
+$('addPiece').onclick = () => { st.pieces.push({ name: '', w: '', h: '', q: 2 }); save(); all(); };
+[['vName', v => st.name = v], ['wW', v => st.win.w = v], ['wH', v => st.win.h = v], ['wQ', v => st.win.q = v], ['ship', v => st.ship = v], ['art', v => st.art = v], ['margin', v => st.margin = v], ['due', v => st.due = v]]
+  .forEach(([id, fn]) => $(id).addEventListener('input', e => { fn(e.target.value); save(); renderTiers(); }));
+$('tiers').addEventListener('change', e => { const t = e.target.dataset.tier; if (!t) return; st.on[t] = e.target.checked; save(); renderTiers(); });
+$('langSeg').addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; ls.set(LANG_KEY, l); syncInputs(); renderWa(); });
+$('copyWa').onclick = e => {
+  const btn = e.target, text = $('wa').value; if (!text) return;
+  const done = () => { const o = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = o, 1400); };
+  const fb = () => { $('wa').select(); try { document.execCommand('copy'); } catch (x) {} done(); };
+  navigator.clipboard ? navigator.clipboard.writeText(text).then(done, fb) : fb();
+};
+$('preset').onchange = e => {
+  const p = presets[e.target.value]; if (!p) return;
+  st.pieces = (p.pieces || []).map(x => ({ name: x.name, w: x.w, h: x.h, q: x.qty }));
+  st.win = p.window ? { w: p.window.w, h: p.window.h, q: p.window.qty } : { w: '', h: '', q: 0 };
+  save(); all();
+};
+async function savePresets(msg) {
+  ls.set(PRESETS_KEY, presets); renderPresets();
+  const ok = await TBDCloud.write(sb => sb.from('settings').upsert({ key: 'vehicle_presets', value: presets }));
+  if (ok && msg) alert(msg);
+}
+$('savePreset').onclick = () => {
+  const sel = presets[$('preset').value];
+  const name = prompt('Nome do modelo (ex.: Ford Transit High Roof – laterais):', sel ? sel.name : st.name);
+  if (!name || !name.trim()) return;
+  const data = { name: name.trim(), pieces: st.pieces.filter(p => sqft(p.w, p.h) > 0).map(p => ({ name: p.name, w: num(p.w), h: num(p.h), qty: num(p.q) })), window: sqft(st.win.w, st.win.h) > 0 ? { w: num(st.win.w), h: num(st.win.h), qty: num(st.win.q) } : null };
+  const i = presets.findIndex(p => p.name.toLowerCase() === data.name.toLowerCase());
+  if (i >= 0) { if (!confirm('Já existe um modelo com esse nome. Substituir?')) return; presets[i] = data; } else presets.push(data);
+  presets.sort((a, b) => a.name.localeCompare(b.name));
+  savePresets('Modelo salvo.');
+  $('preset').value = presets.findIndex(p => p.name === data.name);
+};
+$('delPreset').onclick = () => {
+  const i = $('preset').value; if (i === '' || !presets[i]) return alert('Escolha um modelo primeiro.');
+  if (!confirm('Apagar o modelo "' + presets[i].name + '"?')) return;
+  presets.splice(+i, 1); $('preset').value = ''; savePresets();
+};
+$('rBody').addEventListener('input', e => { const k = e.target.dataset.r, f = e.target.dataset.f; if (!k) return; rates.materials[k] = rates.materials[k] || {}; rates.materials[k][f] = num(e.target.value); renderTiers(); });
+$('saveRates').onclick = async () => {
+  if (!rates) return;
+  rates.margin = num($('rMargin').value); rates.shipping = num($('rShip').value);
+  const ok = await TBDCloud.write(sb => sb.from('settings').upsert({ key: 'vehicle_rates', value: rates }));
+  if (ok) { ls.set(RATES_KEY, rates); $('rMsg').textContent = 'Taxas salvas.'; } else $('rMsg').textContent = 'Não salvou. Faça login e tente de novo.';
+};
+
+/* ---------- start ---------- */
+(function init() {
+  rates = ls.get(RATES_KEY); presets = ls.get(PRESETS_KEY) || [];
+  const l = ls.get(LANG_KEY); if (['pt', 'en', 'es'].includes(l)) lang = l;
+  const d = ls.get(DRAFT_KEY); if (d && d.pieces) st = Object.assign(st, d);
+  if (!st.pieces.length) st.pieces = [{ name: '', w: '', h: '', q: 2 }];
+  if (rates) { if (st.margin === '') st.margin = rates.margin; if (st.ship === '') st.ship = rates.shipping; }
+  renderPresets(); renderRates(); all();
+})();
+$('newQuote').onclick = () => { if (!confirm('Começar um orçamento novo? (Modelos e taxas ficam.)')) return; st = { name: '', pieces: [{ name: '', w: '', h: '', q: 2 }], win: { w: '', h: '', q: 1 }, ship: rates ? rates.shipping : '', art: '', margin: rates ? rates.margin : '', due: '5 a 7', on: { m3m: true, perm: true, one: true } }; $('preset').value = ''; save(); all(); };
+TBDCloud.onLoad(async () => {
+  const sb = TBDCloud.sb;
+  const [r, p] = await Promise.all([
+    sb.from('settings').select('value').eq('key', 'vehicle_rates').maybeSingle(),
+    sb.from('settings').select('value').eq('key', 'vehicle_presets').maybeSingle(),
+  ]);
+  if (r.error) throw r.error; if (p.error) throw p.error;
+  if (r.data && r.data.value) { rates = r.data.value; ls.set(RATES_KEY, rates); }
+  presets = (p.data && p.data.value) || []; ls.set(PRESETS_KEY, presets);
+  if (st.margin === '' && rates) st.margin = rates.margin;
+  if (st.ship === '' && rates) st.ship = rates.shipping;
+  renderPresets(); renderRates(); all();
+});
+</script>
+</body>
+</html>
