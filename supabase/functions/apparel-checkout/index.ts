@@ -405,6 +405,7 @@ async function quoteDraft(req: Request, body: any) {
 // The calculator gets a ref; the site page (?tbd_load=<ref>) fetches the lines once and adds them to the cart.
 // One hidden product per print product name (Poster, PVC Sign…), so the cart, checkout and order show the real name.
 // Variants = quantity/option label + price, reused when the same label comes back at the same price.
+const PRINT_THUMB = "gid://shopify/MediaImage/47526055018627";
 const printSlug = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item";
 async function ensurePrint(title: string) {
   const slug = printSlug(title), code = "_print-" + slug, handle = "ww-print-" + slug;
@@ -421,6 +422,9 @@ async function ensurePrint(title: string) {
   });
   const ps = d.productSet;
   if (ps.userErrors && ps.userErrors.length) throw new Error("print " + JSON.stringify(ps.userErrors).slice(0, 300));
+  // default thumbnail (Files: tbdezign-print-default.png), so the cart and checkout never show a broken image
+  try { const f = await gql(`mutation($f: [FileUpdateInput!]!) { fileUpdate(files: $f) { userErrors { message } } }`, { f: [{ id: PRINT_THUMB, referencesToAdd: [ps.product.id] }] });
+    if (f.fileUpdate.userErrors.length) console.log("print thumb", JSON.stringify(f.fileUpdate.userErrors)); } catch (e) { console.log("print thumb failed", String((e as Error).message || e)); }
   const out = { code, sig: "print-v2", product_id: ps.product.id, variants: {}, media: {}, prices: {}, published: await publish(ps.product.id), updated_at: new Date().toISOString() };
   await rest(`shopify_styles?on_conflict=code`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(out) });
   return out;
