@@ -119,6 +119,7 @@
     <h3 style="margin:0">Mensagem pro cliente</h3>
     <div class="row">
       <div class="seg" id="langSeg"><button data-l="pt">PT</button><button data-l="en">EN</button><button data-l="es">ES</button></div>
+      <label class="chk"><input type="checkbox" id="showSizes"> mostrar medidas</label>
       <button class="primary" id="copyWa">Copiar</button>
     </div>
   </div>
@@ -273,14 +274,14 @@ const DESC = {
           es: 'Vinil recortado en 1 color (a elegir), sin degradados. Sencillo y durable.' },
 };
 const T = {
-  pt: { title: 'Orçamento – Adesivos para veículo', pieces: 'Peças', window: 'Vidro traseiro perfurado', opt: 'Opção', winIncl: 'Vidro traseiro perfurado (colorido) incluso nas 3 opções.', winInclOne: 'Vidro traseiro perfurado (colorido) incluso.', ship: 'Frete incluso. Instalação não inclusa.', art: 'Criação da arte: ', due: 'Prazo: ', dueSfx: ' dias úteis após aprovação da arte', un: 'un' },
-  en: { title: 'Quote – Vehicle graphics', pieces: 'Pieces', window: 'Rear window perforated vinyl', opt: 'Option', winIncl: 'Rear window perforated vinyl (full color) included in all options.', winInclOne: 'Rear window perforated vinyl (full color) included.', ship: 'Shipping included. Installation not included.', art: 'Artwork design: ', due: 'Turnaround: ', dueSfx: ' business days after artwork approval', un: 'pcs' },
-  es: { title: 'Cotización – Gráficos para vehículo', pieces: 'Piezas', window: 'Vidrio trasero perforado', opt: 'Opción', winIncl: 'Vidrio trasero perforado (a todo color) incluido en las 3 opciones.', winInclOne: 'Vidrio trasero perforado (a todo color) incluido.', ship: 'Envío incluido. Instalación no incluida.', art: 'Diseño del arte: ', due: 'Plazo: ', dueSfx: ' días hábiles después de aprobar el arte', un: 'uds' },
+  pt: { title: 'Orçamento – Adesivos para veículo', pieces: 'Peças', window: 'Vidro traseiro perfurado', opt: 'Opção', winIncl: 'Vidro traseiro perfurado (colorido) incluso nas 3 opções.', winInclOne: 'Vidro traseiro perfurado (colorido) incluso.', ship: 'Frete incluso. Instalação não inclusa.', art: 'Criação da arte: ', due: 'Prazo: ', dueSfx: ' dias úteis após aprovação da arte', un: 'un', final: 'Medidas finais conferidas na aprovação da arte.' },
+  en: { title: 'Quote – Vehicle graphics', pieces: 'Pieces', window: 'Rear window perforated vinyl', opt: 'Option', winIncl: 'Rear window perforated vinyl (full color) included in all options.', winInclOne: 'Rear window perforated vinyl (full color) included.', ship: 'Shipping included. Installation not included.', art: 'Artwork design: ', due: 'Turnaround: ', dueSfx: ' business days after artwork approval', un: 'pcs', final: 'Final sizes confirmed on artwork approval.' },
+  es: { title: 'Cotización – Gráficos para vehículo', pieces: 'Piezas', window: 'Vidrio trasero perforado', opt: 'Opción', winIncl: 'Vidrio trasero perforado (a todo color) incluido en las 3 opciones.', winInclOne: 'Vidrio trasero perforado (a todo color) incluido.', ship: 'Envío incluido. Instalación no incluida.', art: 'Diseño del arte: ', due: 'Plazo: ', dueSfx: ' días hábiles después de aprobar el arte', un: 'uds', final: 'Medidas finales confirmadas al aprobar el arte.' },
 };
 const PIECE_TR = { 'portas': ['Doors', 'Puertas'], 'porta': ['Door', 'Puerta'], 'caçamba': ['Truck bed', 'Caja'], 'capô': ['Hood', 'Capó'], 'lateral': ['Side', 'Lateral'], 'laterais': ['Sides', 'Laterales'], 'traseira': ['Rear', 'Trasera'], 'tampa traseira': ['Tailgate', 'Compuerta'], 'porta-malas': ['Trunk', 'Maletero'], 'vidro': ['Window', 'Vidrio'] };
 
 let rates = null, presets = [], lang = 'pt';
-let st = { name: '', pieces: [], win: { w: '', h: '', q: 1 }, ship: '', art: '', margin: '', due: '5 a 7', on: { m3m: true, perm: true, one: true } };
+let st = { name: '', pieces: [], win: { w: '', h: '', q: 1 }, ship: '', art: '', margin: '', due: '5 a 7', sizes: false, on: { m3m: true, perm: true, one: true } };
 
 const $ = id => document.getElementById(id);
 const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; };
@@ -352,9 +353,9 @@ function renderWa() {
   const out = [L.title];
   if (st.name.trim()) out.push(st.name.trim());
   out.push('', L.pieces + ':');
-  st.pieces.filter(p => num(p.q) > 0 && sqft(p.w, p.h) > 0).forEach(p => out.push('- ' + (trPiece(p.name) || '—') + ': ' + num(p.w) + '" x ' + num(p.h) + '" (' + num(p.q) + ' ' + L.un + ')'));
+  st.pieces.filter(p => num(p.q) > 0 && sqft(p.w, p.h) > 0).forEach(p => out.push('- ' + (trPiece(p.name) || '—') + (st.sizes ? ': ' + num(p.w) + '" x ' + num(p.h) + '"' : '') + ' (' + num(p.q) + ' ' + L.un + ')'));
   const hasWin = num(st.win.q) > 0 && sqft(st.win.w, st.win.h) > 0;
-  if (hasWin) out.push('- ' + L.window + ': ' + num(st.win.w) + '" x ' + num(st.win.h) + '" (' + num(st.win.q) + ' ' + L.un + ')');
+  if (hasWin) out.push('- ' + L.window + (st.sizes ? ': ' + num(st.win.w) + '" x ' + num(st.win.h) + '"' : '') + ' (' + num(st.win.q) + ' ' + L.un + ')');
   calcs.forEach((x, i) => {
     out.push('', (calcs.length > 1 ? L.opt + ' ' + (i + 1) + ' – ' : '') + x.t.name[lang] + ': ' + money(x.c.print));
     out.push(DESC[x.t.id][lang]);
@@ -362,6 +363,7 @@ function renderWa() {
   out.push('');
   if (hasWin) out.push(calcs.length > 1 ? L.winIncl : L.winInclOne);
   out.push(L.ship);
+  out.push(L.final);
   if (num(st.art)) out.push(L.art + money(num(st.art)));
   if (String(st.due).trim()) out.push(L.due + String(st.due).trim() + L.dueSfx);
   $('wa').value = out.join('\n');
@@ -376,6 +378,7 @@ function renderRates() {
 }
 function syncInputs() {
   $('vName').value = st.name; $('wW').value = st.win.w; $('wH').value = st.win.h; $('wQ').value = st.win.q;
+  $('showSizes').checked = !!st.sizes;
   $('ship').value = st.ship; $('art').value = st.art; $('margin').value = st.margin; $('due').value = st.due;
   document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === lang));
 }
@@ -390,6 +393,7 @@ $('addPiece').onclick = () => { st.pieces.push({ name: '', w: '', h: '', q: 2 })
   .forEach(([id, fn]) => $(id).addEventListener('input', e => { fn(e.target.value); save(); renderTiers(); }));
 $('tiers').addEventListener('change', e => { const t = e.target.dataset.tier; if (!t) return; st.on[t] = e.target.checked; save(); renderTiers(); });
 $('langSeg').addEventListener('click', e => { const l = e.target.dataset.l; if (!l) return; lang = l; ls.set(LANG_KEY, l); syncInputs(); renderWa(); });
+$('showSizes').onchange = e => { st.sizes = e.target.checked; save(); renderWa(); };
 $('copyWa').onclick = e => {
   const btn = e.target, text = $('wa').value; if (!text) return;
   const done = () => { const o = btn.textContent; btn.textContent = 'Copiado ✓'; setTimeout(() => btn.textContent = o, 1400); };
