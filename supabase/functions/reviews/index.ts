@@ -1,7 +1,7 @@
 // reviews: our own reviews for the custom flows (workwear now, promo later). Doran stays on the regular products.
 //   GET  ?form=<token>                     → what the customer bought, to fill the review form (only items not reviewed yet)
 //   POST { token, line_item_id, rating, title, body, tags, display_name, business, photos:[dataURL] }
-//                                           → saves the review as "pending" (Thami approves it before it shows) + emails the studio
+//                                           → 4–5 stars go live right away ("approved"); 1–3 stars wait as "pending" for Thami. Emails the studio either way.
 //   GET  ?list=workwear[&handle=ww-64000]   → approved reviews, newest first (max 50) + summary (avg, count, per star, per method)
 //   GET  ?summary=workwear                  → { handle: { avg, count } } for the stars on every style card
 // Tables: review_requests (one per delivered order, token = the private link), reviews; view reviews_public (approved only).
@@ -48,15 +48,17 @@ async function notifyStudio(rv: Record<string, unknown>, orderName: string) {
   if (!RESEND) return;
   const stars = "★".repeat(Number(rv.rating)) + "☆".repeat(5 - Number(rv.rating));
   const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#051024">
-<p><b>New review waiting for approval</b> — order ${esc(orderName)}</p>
+<p><b>${rv.status === "approved" ? "New review — already live on the site" : "New review waiting for your approval"}</b> — order ${esc(orderName)}</p>
 <p style="font-size:18px;color:#e0a41c">${stars}</p>
 <p><b>${esc(rv.title)}</b><br>${esc(rv.body).replace(/\n/g, "<br>")}</p>
 <p>${esc(rv.style)} · ${esc(rv.color)} · ${esc(rv.method)} · ${esc(rv.qty)} pcs</p>
 <p>${esc(rv.display_name)}${rv.business ? " · " + esc(rv.business) : ""}</p>
-<p>${(rv.photos as string[]).length} photo(s). Approve it in Supabase → table <b>reviews</b> → status = approved.</p></div>`;
+<p>${(rv.photos as string[]).length} photo(s). ${rv.status === "approved"
+  ? "To take it down: Supabase → table <b>reviews</b> → status = rejected."
+  : "It stays hidden until you approve it: Supabase → table <b>reviews</b> → status = approved."}</p></div>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: FROM, to: [STUDIO], subject: `New review ${stars} — ${orderName}`, html }),
+    body: JSON.stringify({ from: FROM, to: [STUDIO], subject: `${rv.status === "approved" ? "New review (live)" : "Review to approve"} ${stars} — ${orderName}`, html }),
   }).catch(() => {});
 }
 
@@ -117,11 +119,12 @@ Deno.serve(async (req) => {
         if (url) photos.push(url);
       }
       const rv = {
-        request_token: token, flow: rq.flow, status: "pending", verified: true,
+        request_token: token, flow: rq.flow, status: rating >= 4 ? "approved" : "pending", verified: true,
         shopify_order_id: rq.shopify_order_id, line_item_id: item.line_item_id, product_handle: item.product_handle,
         style: item.style, color: item.color, method: item.method, location: item.location, qty: item.qty,
         rating, title: clip(b.title, 120), body: clip(b.body, 3000),
         tags: list(b.tags, 5).filter((t) => TAGS.includes(t)),
+        approved_at: rating >= 4 ? new Date().toISOString() : null,
         photos, display_name: clip(b.display_name, 60) || clip(rq.first_name, 40) || "Verified customer", business: clip(b.business, 80),
       };
       await db("reviews", { method: "POST", body: JSON.stringify(rv) });
