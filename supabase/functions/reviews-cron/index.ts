@@ -1,5 +1,5 @@
 // reviews-cron: runs every hour (pg_cron) — turns delivered workwear orders into review requests and sends the emails.
-//   1. sync:  Shopify orders updated in the last 30 days with a DELIVERED fulfillment and ww-* lines
+//   1. sync:  Shopify orders updated in the last 30 days whose ww-* lines are all in DELIVERED fulfillments (other products in the order don't count)
 //             → one review_requests row per order (send_at = delivered + 3 days). Never sends anything by itself.
 //   2. send:  due requests → "How did it turn out?" email; 7 days later one reminder if they haven't reviewed. Then it stops.
 // Sending is OFF until settings.reviews_email.enabled = true. While settings.reviews_email.test_to is set,
@@ -69,7 +69,7 @@ function location(deco: string, logo: string) {
 const ORDERS = `query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT, reverse:true){
   pageInfo{ hasNextPage endCursor }
   nodes{ id name email shippingAddress{ firstName } billingAddress{ firstName }
-    fulfillments(first:10){ displayStatus deliveredAt }
+    fulfillments(first:10){ displayStatus deliveredAt fulfillmentLineItems(first:50){ nodes{ lineItem{ id } } } }
     lineItems(first:50){ nodes{ id title variantTitle quantity image{ url(transform:{maxWidth:200}) } product{ handle } customAttributes{ key value } } } } } }`;
 
 async function sync() {
@@ -78,10 +78,12 @@ async function sync() {
   for (let page = 0; page < 6; page++) {
     const d: any = await gql(ORDERS, { q: `updated_at:>=${since}`, after });
     for (const o of d.orders.nodes) {
-      const delivered = (o.fulfillments || []).filter((f: any) => f.displayStatus === "DELIVERED" && f.deliveredAt).map((f: any) => +new Date(f.deliveredAt));
-      if (!delivered.length) continue;
-      const deliveredAt = Math.max(...delivered);
-      if (Date.now() - deliveredAt > MAX_AGE_DAYS * DAY) continue;
+      // delivery date per line item: only fulfillments marked DELIVERED count (an order can mix workwear with other products)
+      const lineDelivered: Record<string, number> = {};
+      for (const f of o.fulfillments || []) {
+        if (f.displayStatus !== "DELIVERED" || !f.deliveredAt) continue;
+        for (const fl of f.fulfillmentLineItems?.nodes || []) if (fl.lineItem?.id) lineDelivered[fl.lineItem.id] = Math.max(lineDelivered[fl.lineItem.id] || 0, +new Date(f.deliveredAt));
+      }
       const items = o.lineItems.nodes.filter((li: any) => (li.product?.handle || "").startsWith("ww-") && li.product.handle !== "ww-setup").map((li: any) => {
         const a: Record<string, string> = {};
         for (const p of li.customAttributes || []) a[p.key] = p.value;
@@ -92,6 +94,10 @@ async function sync() {
         };
       });
       if (!items.length) continue;
+      // wait until EVERY workwear line was delivered; the email goes 3 days after the last one
+      if (items.some((it: any) => !lineDelivered[it.line_item_id])) continue;
+      const deliveredAt = Math.max(...items.map((it: any) => lineDelivered[it.line_item_id]));
+      if (Date.now() - deliveredAt > MAX_AGE_DAYS * DAY) continue;
       const row = {
         shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.shippingAddress?.firstName || o.billingAddress?.firstName || null,
         flow: "workwear", items, delivered_at: new Date(deliveredAt).toISOString(),
