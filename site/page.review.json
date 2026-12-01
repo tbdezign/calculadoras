@@ -1,0 +1,6 @@
+{
+  "sections": {
+    "main": { "type": "tbd-review", "settings": {} }
+  },
+  "order": ["main"]
+}
