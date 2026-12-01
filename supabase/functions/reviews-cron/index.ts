@@ -68,7 +68,7 @@ function location(deco: string, logo: string) {
 
 const ORDERS = `query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT, reverse:true){
   pageInfo{ hasNextPage endCursor }
-  nodes{ id name email customer{ firstName }
+  nodes{ id name email shippingAddress{ firstName } billingAddress{ firstName }
     fulfillments(first:10){ displayStatus deliveredAt }
     lineItems(first:50){ nodes{ id title variantTitle quantity image{ url(transform:{maxWidth:200}) } product{ handle } customAttributes{ key value } } } } } }`;
 
@@ -93,7 +93,7 @@ async function sync() {
       });
       if (!items.length) continue;
       const row = {
-        shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.customer?.firstName || null,
+        shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.shippingAddress?.firstName || o.billingAddress?.firstName || null,
         flow: "workwear", items, delivered_at: new Date(deliveredAt).toISOString(),
         send_at: new Date(deliveredAt + SEND_AFTER_DAYS * DAY).toISOString(),
       };
