@@ -419,6 +419,13 @@
   .ed-modes { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px 0; }
   .ed-modes .chip { font-size: 12px; padding: 5px 11px; }
   .ed-quote .out-text { max-height: 60vh; overflow: auto; }
+  .combo-bar { padding: 10px 14px 0; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #5b6575; }
+  .combo-bar:empty { display: none; }
+  .combo-bar select { font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid #dde1e6; border-radius: 8px; background: #fff; color: #051024; max-width: 100%; }
+  .combo-on { background: #e8f4f8; color: #051024; border-radius: 8px; padding: 6px 10px; }
+  .combo-on .text-btn { font-size: 12px; margin-left: 4px; }
+  .combo-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .ptab.combo { box-shadow: inset 0 3px 0 #1a7698; }
   .ed-copy { display: flex; gap: 8px; padding: 0 14px 14px; }
   .ed-copy button, .ed-next-grid button { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid #dde1e6; background: #fff; font: inherit; font-size: 13px; font-weight: 600; color: #051024; cursor: pointer; }
   .ed-copy button.go { flex: 2; background: #051024; color: #fff; border-color: #051024; font-size: 14px; }
@@ -598,11 +605,11 @@ const LANG_KEY = 'tbdezign-pricing-lang';
 let qLang = (() => { try { return ['pt', 'en', 'es'].includes(localStorage.getItem(LANG_KEY)) ? localStorage.getItem(LANG_KEY) : 'pt'; } catch (e) { return 'pt'; } })();
 const L10N = {
   pt: { qtyNote: 'Quantidade', size: 'Tamanho', stock: 'Material', printing: 'Impressão', finish: 'Acabamento', lamination: 'Laminação',
-        artFee: 'Criação da arte: ', artIncl: 'Criação da arte inclusa', artOnce: ' (valor único)', free: 'Frete grátis', due: 'Prazo: ', suffix: ' dias úteis após aprovação da arte', anyQty: ' (qualquer quantidade)', noExtra: 'Sem custo adicional', noCost: 'sem custo', unit: 'un' },
+        artFee: 'Criação da arte: ', artIncl: 'Criação da arte inclusa', artOnce: ' (valor único)', free: 'Frete grátis', due: 'Prazo: ', suffix: ' dias úteis após aprovação da arte', anyQty: ' (qualquer quantidade)', noExtra: 'Sem custo adicional', noCost: 'sem custo', unit: 'un', total: 'Total', shipEach: 'Cada item é enviado assim que fica pronto' },
   en: { qtyNote: 'Quantity', size: 'Size', stock: 'Material', printing: 'Printing', finish: 'Finish', lamination: 'Lamination',
-        artFee: 'Artwork design: ', artIncl: 'Artwork design included', artOnce: ' (one-time)', free: 'Free shipping', due: 'Turnaround: ', suffix: ' business days after artwork approval', anyQty: ' (any quantity)', noExtra: 'No extra cost', noCost: 'no extra cost', unit: 'pcs' },
+        artFee: 'Artwork design: ', artIncl: 'Artwork design included', artOnce: ' (one-time)', free: 'Free shipping', due: 'Turnaround: ', suffix: ' business days after artwork approval', anyQty: ' (any quantity)', noExtra: 'No extra cost', noCost: 'no extra cost', unit: 'pcs', total: 'Total', shipEach: 'Each item ships as soon as it is ready' },
   es: { qtyNote: 'Cantidad', size: 'Tamaño', stock: 'Material', printing: 'Impresión', finish: 'Acabado', lamination: 'Laminado',
-        artFee: 'Diseño del arte: ', artIncl: 'Diseño del arte incluido', artOnce: ' (pago único)', free: 'Envío gratis', due: 'Plazo: ', suffix: ' días hábiles después de aprobar el arte', anyQty: ' (cualquier cantidad)', noExtra: 'Sin costo adicional', noCost: 'sin costo', unit: 'uds' },
+        artFee: 'Diseño del arte: ', artIncl: 'Diseño del arte incluido', artOnce: ' (pago único)', free: 'Envío gratis', due: 'Plazo: ', suffix: ' días hábiles después de aprobar el arte', anyQty: ' (cualquier cantidad)', noExtra: 'Sin costo adicional', noCost: 'sin costo', unit: 'uds', total: 'Total', shipEach: 'Cada artículo se envía en cuanto esté listo' },
 };
 const LT = () => L10N[qLang] || L10N.pt;
 // [portuguese, english, spanish] — common print terms
@@ -859,17 +866,7 @@ function quoteText(q) {
     L.push(...rows);
   };
   const T = s => tr(s, q), X = LT();
-  if (q.title.trim()) L.push('_' + T(q.title.trim()) + '_');
-  OUT_ORDER.forEach(k => {
-    if ((q[k] || '').trim()) L.push(X[k] + ': ' + T(q[k].trim()));
-  });
-  q.custom.forEach(c => {
-    const v = c.value.trim(), lb = c.label.trim();
-    if (v) L.push(lb ? T(lb) + ': ' + T(v) : T(v));
-  });
-  infoOptions(q).forEach(o => {
-    L.push(T(o.name.trim()) + ': ' + o.choices.map(c => c.name.trim()).filter(Boolean).map(T).join(' / '));
-  });
+  L.push(...specLines(q));
 
   const groups = groupedLines(q);
   const priced = pricedOptions(q);
@@ -928,6 +925,111 @@ function quoteText(q) {
   return L.join('\n');
 }
 const allText = () => quotes.map(quoteText).filter(Boolean).join('\n\n___\n\n');
+// Product name + specs + custom fields + info options (the top of a product's message)
+function specLines(q) {
+  const L = [], T = s => tr(s, q), X = LT();
+  if (q.title.trim()) L.push('_' + T(q.title.trim()) + '_');
+  OUT_ORDER.forEach(k => {
+    if ((q[k] || '').trim()) L.push(X[k] + ': ' + T(q[k].trim()));
+  });
+  q.custom.forEach(c => {
+    const v = c.value.trim(), lb = c.label.trim();
+    if (v) L.push(lb ? T(lb) + ': ' + T(v) : T(v));
+  });
+  infoOptions(q).forEach(o => {
+    L.push(T(o.name.trim()) + ': ' + o.choices.map(c => c.name.trim()).filter(Boolean).map(T).join(' / '));
+  });
+  return L;
+}
+
+/* ---------- Combined order ----------
+   Several products for the same client (each with its own artwork) in ONE message: every product with its
+   specs and its price, then the total and free shipping once. Turnaround once when all match; otherwise per product (items ship as each is ready).
+   q.combo = id of the group · q.comboLine = id of the line (quantity / option label) used for that product.
+   Paid options count with their first (default) choice. */
+const comboMembers = q => q && q.combo ? quotes.filter(o => o.combo === q.combo) : [];
+const inCombo = q => comboMembers(q).length > 1;
+function comboPick(q) {
+  const ls = q.lines.filter(l => calcLine(l));
+  const l = ls.find(x => x.id === q.comboLine) || ls[0];
+  if (!l) return null;
+  return { l, price: comboPrice(l, pricedOptions(q).map(o => o.choices[0])).price };
+}
+function comboTotal(q) {
+  return comboMembers(q).reduce((t, m) => { const p = comboPick(m); return t + (p ? p.price : 0) + artFee(m); }, 0);
+}
+function comboText(q) {
+  const X = LT(), L = [], mem = comboMembers(q);
+  // turnaround as it goes in the text: "3-5 dias úteis após aprovação da arte" (numbers) or the typed text
+  const dueOf = m => {
+    const t = m.turnaround.trim();
+    if (!t) return '';
+    if (/^[\d\s\-–a]+$/.test(t) && /\d/.test(t)) { const ns = t.match(/\d+/g); return ns[0] + (ns.length > 1 && ns[ns.length - 1] !== ns[0] ? '-' + ns[ns.length - 1] : '') + X.suffix; }
+    return tr(t, m);
+  };
+  // same turnaround for every product → once at the end; different → each product shows its own
+  // (items ship as each one is ready)
+  const dues = mem.map(dueOf), same = dues.every(d => d === dues[0]);
+  let total = 0, allFree = true;
+  mem.forEach((m, i) => {
+    const T = s => tr(s, m), p = comboPick(m);
+    if (L.length) L.push('');
+    L.push(...specLines(m));
+    if (!same && dues[i]) L.push(X.due + dues[i]);
+    if (p) {
+      const g = p.l.group.trim();
+      L.push([T(g), qtyLabel(p.l, m)].filter(Boolean).join(' · ') + (g || qtyLabel(p.l, m) ? ' - ' : '') + money(p.price));
+      total += p.price;
+    }
+    const art = artLine(m, X); if (art) L.push(art);
+    total += artFee(m);
+    m.notes.filter(n => !n.internal && n.text.trim()).forEach(n => L.push(T(n.text.trim())));
+    if (!m.freeShip) allFree = false;
+  });
+  if (!L.length) return '';
+  L.push('', '*' + X.total + ': ' + money(total) + '*');
+  const tail = [];
+  if (allFree) tail.push(X.free);
+  if (same && dues[0]) tail.push(X.due + dues[0]);
+  if (!same) tail.push(X.shipEach);
+  if (tail.length) L.push('', ...tail);
+  return L.join('\n');
+}
+function comboBarHTML(q, qi) {
+  const mem = comboMembers(q), on = mem.length > 1;
+  const others = quotes.map((o, i) => ({ o, i })).filter(x => x.i !== qi && !(q.combo && x.o.combo === q.combo));
+  const label = o => esc((o.title.trim() || 'Untitled product') + (o.custom.find(c => c.value.trim()) ? ' · ' + o.custom.find(c => c.value.trim()).value.trim() : ''));
+  const lines = q.lines.filter(l => calcLine(l));
+  const pick = comboPick(q);
+  let h = '';
+  if (on) {
+    h += `<div class="combo-on">Combined order (${mem.length} products) · total <b data-combototal>${money(comboTotal(q))}</b>`
+      + ` <button class="text-btn" data-act="uncombo">Separate this one</button></div>`;
+    if (lines.length > 1) h += `<label class="combo-line">Price used here: <select data-comboline>${lines.map(l => `<option value="${l.id}"${pick && pick.l.id === l.id ? ' selected' : ''}>${esc([l.group.trim(), String(l.qty).trim()].filter(Boolean).join(' · ') || '—')} - ${money(calcLine(l).price)}</option>`).join('')}</select></label>`;
+  }
+  if (others.length) h += `<select data-combo><option value="">${on ? '+ Add another product…' : 'Combine with other products (same client)…'}</option>`
+    + (others.length > 1 ? `<option value="all">All open products (${quotes.length})</option>` : '')
+    + others.map(x => `<option value="${x.i}">${label(x.o)}${x.o.combo && inCombo(x.o) ? ' (in another combined order)' : ''}</option>`).join('') + '</select>';
+  return h;
+}
+function combineWith(qi, v) {
+  const a = quotes[qi]; if (!a) return;
+  const targets = v === 'all' ? quotes.filter(o => o !== a) : [quotes[+v]].filter(Boolean);
+  if (!targets.length) return;
+  const id = a.combo || 'c' + Date.now().toString(36);
+  targets.forEach(b => {
+    if (b.combo && b.combo !== id) { const old = b.combo; quotes.filter(o => o.combo === old).forEach(o => o.combo = id); }
+    b.combo = id;
+  });
+  a.combo = id;
+  render();
+}
+function uncombine(q) {
+  const id = q.combo; delete q.combo; delete q.comboLine;
+  const rest = quotes.filter(o => o.combo === id);
+  if (rest.length === 1) { delete rest[0].combo; delete rest[0].comboLine; }
+  render();
+}
 
 /* ---------- Render ---------- */
 function lineHTML(l, li, qi) {
@@ -1142,10 +1244,11 @@ function quoteHTML(q, qi) {
           <span>Quote for the client</span>
           <span class="lang-sw">${['pt', 'en', 'es'].map(l => `<button class="${l === qLang ? 'on' : ''}" data-act="lang" data-lang="${l}">${l.toUpperCase()}</button>`).join('')}</span>
         </div>
+        <div class="combo-bar">${comboBarHTML(q, qi)}</div>
         ${priced ? `<div class="ed-modes">${modes.map(([v, t]) => `<button class="chip${mode === v ? ' on' : ''}" data-act="mode" data-mode="${v}">${t}</button>`).join('')}</div>` : ''}
         <div class="out-text"></div>
         <div class="tr-panel" data-trpanel></div>
-        <div class="ed-copy"><button class="go" data-act="copy">Copy quote</button><button data-act="save" title="Keep this quote in Saved calculations">Save to log</button></div>
+        <div class="ed-copy"><button class="go" data-act="copy">${inCombo(q) ? 'Copy combined quote' : 'Copy quote'}</button><button data-act="save" title="Keep this quote in Saved calculations">Save to log</button></div>
       </div>
       <div class="ed-card ed-next">
         <h2>Next steps</h2>
@@ -1162,7 +1265,7 @@ function quoteHTML(q, qi) {
 }
 
 function tabsHTML(ai) {
-  return `<nav class="ptabs">${quotes.map((q, i) => `<button class="ptab${i === ai ? ' on' : ''}" data-q="${i}" data-act="tab"><b>${esc(q.title.trim() || 'Untitled product')}</b><small>${esc(priceRange(q) || 'no prices yet')}</small></button>`).join('')}
+  return `<nav class="ptabs">${quotes.map((q, i) => `<button class="ptab${i === ai ? ' on' : ''}${inCombo(q) ? ' combo' : ''}" data-q="${i}" data-act="tab" title="${inCombo(q) ? 'In a combined order' : ''}"><b>${esc(q.title.trim() || 'Untitled product')}</b><small>${esc(priceRange(q) || 'no prices yet')}</small></button>`).join('')}
     <button class="ptab add" onclick="addQuote()">+ New product</button></nav>`;
 }
 
@@ -1220,7 +1323,8 @@ function update() {
   const tab = wrap.querySelector('.ptab.on');
   if (tab) { tab.querySelector('b').textContent = q.title.trim() || 'Untitled product'; tab.querySelector('small').textContent = priceRange(q) || 'no prices yet'; }
   const out = qEl.querySelector('.out-text');
-  const txt = quoteText(q);
+  const txt = inCombo(q) ? comboText(q) : quoteText(q);
+  const ct = qEl.querySelector('[data-combototal]'); if (ct) ct.textContent = money(comboTotal(q));
   out.textContent = txt || 'Fill in the fields to build the quote…';
   out.classList.toggle('empty', !txt);
   const tp = qEl.querySelector('[data-trpanel]'), srcs = qLang === 'pt' ? [] : trSources(q);
@@ -1265,6 +1369,8 @@ function onInput(e) {
   if (!qEl) return;
   const q = quotes[+qEl.dataset.q];
   if ('upload' in t.dataset) { if (e.type === 'change') { addFiles(q, t.files); t.value = ''; } return; }
+  if (t.dataset.combo !== undefined) { if (e.type === 'change' && t.value) combineWith(+qEl.dataset.q, t.value); return; }
+  if (t.dataset.comboline !== undefined) { if (e.type === 'change') { q.comboLine = t.value; update(); } return; }
   const val = t.type === 'checkbox' ? t.checked : t.value;
   if (t.dataset.tri !== undefined) {
     const src = t.closest('[data-trpanel]')._srcs[+t.dataset.tri]; q.tr = q.tr || {}; const m = q.tr[qLang] = q.tr[qLang] || {};
@@ -1319,7 +1425,8 @@ wrap.addEventListener('click', e => {
   }
   if (act === 'copyall') return copyText(allText(), b);
   if (act === 'shipall') { const sh = q.lines[0].sh; q.lines.forEach(l => l.sh = sh); return render(); }
-  if (act === 'copy') return copyText(quoteText(q), b);
+  if (act === 'copy') return copyText(inCombo(q) ? comboText(q) : quoteText(q), b);
+  if (act === 'uncombo') return uncombine(q);
   if (act === 'lang') { qLang = b.dataset.lang; try { localStorage.setItem(LANG_KEY, qLang); } catch (e) {} return render(); }
   if (act === 'save') return saveQuote(q, b);
   if (act === 'addl') return addLine(qi);
