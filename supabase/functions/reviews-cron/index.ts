@@ -1,0 +1,151 @@
+// reviews-cron: runs every hour (pg_cron) — turns delivered workwear orders into review requests and sends the emails.
+//   1. sync:  Shopify orders updated in the last 30 days with a DELIVERED fulfillment and ww-* lines
+//             → one review_requests row per order (send_at = delivered + 3 days). Never sends anything by itself.
+//   2. send:  due requests → "How did it turn out?" email; 7 days later one reminder if they haven't reviewed. Then it stops.
+// Sending is OFF until settings.reviews_email.enabled = true. While settings.reviews_email.test_to is set,
+// every email goes to that address instead of the customer (for testing).
+// Auth: header x-cron-key must match the CRON_KEY secret (pg_cron sends it).
+// Shopify access: same Dev Dashboard app as apparel-checkout (read_orders), client credentials grant.
+import { requestEmail, type Item } from "./email.ts";
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const RESEND = Deno.env.get("RESEND_API_KEY") || "";
+const CRON_KEY = (Deno.env.get("CRON_KEY") || "").trim();
+const SHOP = (Deno.env.get("SHOPIFY_SHOP") || "").trim();
+const CID = (Deno.env.get("SHOPIFY_CLIENT_ID") || "").trim();
+const CSECRET = (Deno.env.get("SHOPIFY_CLIENT_SECRET") || "").trim();
+const API_VERSION = "2026-10";
+const FROM = "TBDezign Print <info@tbdezign.com>";
+const REPLY_TO = "info@tbdezign.com";
+const FORM_URL = "https://tbdezign.com/pages/review?t=";
+const DAY = 24 * 3600 * 1000;
+const SEND_AFTER_DAYS = 3, REMIND_AFTER_DAYS = 7, MAX_AGE_DAYS = 21; // older deliveries never get a request
+
+const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+
+async function db(path: string, init: RequestInit = {}) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...init, headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers || {}) } });
+  if (!r.ok) throw new Error("db " + r.status + " " + (await r.text()).slice(0, 200));
+  return r.status === 204 ? null : r.json();
+}
+
+let tok = { v: "", exp: 0 };
+async function token() {
+  if (tok.v && Date.now() < tok.exp - 5 * 60 * 1000) return tok.v;
+  const r = await fetch(`https://${SHOP}/admin/oauth/access_token`, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "client_credentials", client_id: CID, client_secret: CSECRET }),
+  });
+  if (!r.ok) throw new Error("shopify token " + r.status);
+  const j = await r.json();
+  tok = { v: j.access_token, exp: Date.now() + (+j.expires_in || 86000) * 1000 };
+  return tok.v;
+}
+async function gql(query: string, variables?: unknown) {
+  const r = await fetch(`https://${SHOP}/admin/api/${API_VERSION}/graphql.json`, {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": await token() },
+    body: JSON.stringify({ query, variables }),
+  });
+  const j = await r.json();
+  if (j.errors) throw new Error("shopify " + JSON.stringify(j.errors).slice(0, 300));
+  return j.data;
+}
+
+// "DTF transfer · Full color · Front (left chest)" → DTF / Front (left chest)
+function method(deco: string) {
+  const d = deco.toLowerCase();
+  if (d.includes("embroider")) return "Embroidery";
+  if (d.includes("silk") || d.includes("screen")) return "Silk Screen";
+  if (d.includes("dtf") || d.includes("transfer")) return "DTF";
+  return deco.split(" · ")[0] || "";
+}
+function location(deco: string, logo: string) {
+  if (logo) return logo;
+  const part = deco.split(" · ").find((p) => /front|back|chest|sleeve/i.test(p));
+  return part || "";
+}
+
+const ORDERS = `query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT, reverse:true){
+  pageInfo{ hasNextPage endCursor }
+  nodes{ id name email customer{ firstName }
+    fulfillments(first:10){ displayStatus deliveredAt }
+    lineItems(first:50){ nodes{ id title variantTitle quantity image{ url(transform:{maxWidth:200}) } product{ handle } customAttributes{ key value } } } } } }`;
+
+async function sync() {
+  const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
+  let after: string | null = null, created = 0;
+  for (let page = 0; page < 6; page++) {
+    const d: any = await gql(ORDERS, { q: `updated_at:>=${since}`, after });
+    for (const o of d.orders.nodes) {
+      const delivered = (o.fulfillments || []).filter((f: any) => f.displayStatus === "DELIVERED" && f.deliveredAt).map((f: any) => +new Date(f.deliveredAt));
+      if (!delivered.length) continue;
+      const deliveredAt = Math.max(...delivered);
+      if (Date.now() - deliveredAt > MAX_AGE_DAYS * DAY) continue;
+      const items = o.lineItems.nodes.filter((li: any) => (li.product?.handle || "").startsWith("ww-") && li.product.handle !== "ww-setup").map((li: any) => {
+        const a: Record<string, string> = {};
+        for (const p of li.customAttributes || []) a[p.key] = p.value;
+        return {
+          line_item_id: li.id, product_handle: li.product.handle, style: li.title,
+          color: String(li.variantTitle || "").split(" / ")[0], method: method(a["Decoration"] || ""),
+          location: location(a["Decoration"] || "", a["Logo"] || ""), qty: li.quantity, image: li.image?.url || "",
+        };
+      });
+      if (!items.length) continue;
+      const row = {
+        shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.customer?.firstName || null,
+        flow: "workwear", items, delivered_at: new Date(deliveredAt).toISOString(),
+        send_at: new Date(deliveredAt + SEND_AFTER_DAYS * DAY).toISOString(),
+      };
+      const res = await db("review_requests?on_conflict=shopify_order_id,flow", {
+        method: "POST", body: JSON.stringify(row), headers: { Prefer: "resolution=ignore-duplicates,return=representation" },
+      });
+      created += res.length;
+    }
+    if (!d.orders.pageInfo.hasNextPage) break;
+    after = d.orders.pageInfo.endCursor;
+  }
+  return created;
+}
+
+async function sendEmail(to: string, m: { subject: string; html: string }) {
+  if (!RESEND) throw new Error("RESEND_API_KEY missing");
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: FROM, to: [to], reply_to: REPLY_TO, subject: m.subject, html: m.html }),
+  });
+  if (!r.ok) throw new Error("email " + r.status + " " + (await r.text()).slice(0, 200));
+}
+
+async function send(cfg: { enabled?: boolean; test_to?: string }) {
+  if (!cfg.enabled) return { sent: 0, reminders: 0, note: "sending is off (settings.reviews_email.enabled)" };
+  const now = new Date().toISOString();
+  let sent = 0, reminders = 0;
+  const due = await db(`review_requests?sent_at=is.null&completed_at=is.null&send_at=lte.${now}&email=not.is.null&select=*&limit=25`);
+  for (const rq of due) {
+    await sendEmail(cfg.test_to || rq.email, requestEmail(rq.first_name || "", rq.order_name || "", rq.items as Item[], FORM_URL + rq.token));
+    await db(`review_requests?token=eq.${rq.token}`, { method: "PATCH", body: JSON.stringify({ sent_at: now, reminder_at: new Date(Date.now() + REMIND_AFTER_DAYS * DAY).toISOString() }) });
+    sent++;
+  }
+  const remind = await db(`review_requests?reminder_sent_at=is.null&completed_at=is.null&sent_at=not.is.null&reminder_at=lte.${now}&select=*&limit=25`);
+  for (const rq of remind) {
+    await sendEmail(cfg.test_to || rq.email, requestEmail(rq.first_name || "", rq.order_name || "", rq.items as Item[], FORM_URL + rq.token, true));
+    await db(`review_requests?token=eq.${rq.token}`, { method: "PATCH", body: JSON.stringify({ reminder_sent_at: now }) });
+    reminders++;
+  }
+  return { sent, reminders };
+}
+
+Deno.serve(async (req) => {
+  if (!CRON_KEY || req.headers.get("x-cron-key") !== CRON_KEY) return json({ error: "unauthorized" }, 401);
+  try {
+    const [s] = await db(`settings?key=eq.reviews_email&select=value`);
+    const cfg = (s?.value || {}) as { enabled?: boolean; test_to?: string };
+    const created = await sync();
+    const out = await send(cfg);
+    return json({ ok: true, created, ...out });
+  } catch (e) {
+    console.error(e);
+    return json({ error: String(e).slice(0, 300) }, 500);
+  }
+});

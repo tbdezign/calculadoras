@@ -1,0 +1,140 @@
+// reviews: our own reviews for the custom flows (workwear now, promo later). Doran stays on the regular products.
+//   GET  ?form=<token>                     → what the customer bought, to fill the review form (only items not reviewed yet)
+//   POST { token, line_item_id, rating, title, body, tags, display_name, business, photos:[dataURL] }
+//                                           → saves the review as "pending" (Thami approves it before it shows) + emails the studio
+//   GET  ?list=workwear[&handle=ww-64000]   → approved reviews, newest first (max 50) + summary (avg, count, per star, per method)
+//   GET  ?summary=workwear                  → { handle: { avg, count } } for the stars on every style card
+// Tables: review_requests (one per delivered order, token = the private link), reviews; view reviews_public (approved only).
+// Photos go to the public bucket "review-photos" (only approved reviews ever point at them on the site).
+// Deployed on Supabase as a one-line import of this file pinned to a commit (same as apparel-checkout).
+
+const SB_URL = Deno.env.get("SUPABASE_URL")!;
+const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const RESEND = Deno.env.get("RESEND_API_KEY") || "";
+const FROM = "TBDezign Print <info@tbdezign.com>";
+const STUDIO = "info@tbdezign.com";
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
+const json = (o: unknown, status = 200, cache = "") =>
+  new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json", ...(cache ? { "Cache-Control": cache } : {}) } });
+
+const clip = (v: unknown, n: number) => String(v ?? "").slice(0, n).trim();
+const list = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => clip(x, 40)).filter(Boolean).slice(0, n);
+const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const TAGS = ["Print quality", "Color match", "Fit & comfort", "Arrived on time", "Easy to order"];
+
+async function db(path: string, init: RequestInit = {}) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...init, headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers || {}) } });
+  if (!r.ok) throw new Error("db " + r.status + " " + (await r.text()).slice(0, 200));
+  return r.status === 204 ? null : r.json();
+}
+
+async function savePhoto(token: string, n: number, data: unknown) {
+  const m = /^data:image\/(jpeg|jpg|png|webp);base64,(.*)$/s.exec(String(data || ""));
+  if (!m) return null;
+  const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  if (bytes.length > 6 * 1024 * 1024) return null;
+  const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const path = `${token}/${Date.now()}-${n}.${ext}`;
+  const r = await fetch(`${SB_URL}/storage/v1/object/review-photos/${path}`, {
+    method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": `image/${m[1]}`, "x-upsert": "true" }, body: bytes,
+  });
+  if (!r.ok) return null;
+  return `${SB_URL}/storage/v1/object/public/review-photos/${path}`;
+}
+
+async function notifyStudio(rv: Record<string, unknown>, orderName: string) {
+  if (!RESEND) return;
+  const stars = "★".repeat(Number(rv.rating)) + "☆".repeat(5 - Number(rv.rating));
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#051024">
+<p><b>New review waiting for approval</b> — order ${esc(orderName)}</p>
+<p style="font-size:18px;color:#e0a41c">${stars}</p>
+<p><b>${esc(rv.title)}</b><br>${esc(rv.body).replace(/\n/g, "<br>")}</p>
+<p>${esc(rv.style)} · ${esc(rv.color)} · ${esc(rv.method)} · ${esc(rv.qty)} pcs</p>
+<p>${esc(rv.display_name)}${rv.business ? " · " + esc(rv.business) : ""}</p>
+<p>${(rv.photos as string[]).length} photo(s). Approve it in Supabase → table <b>reviews</b> → status = approved.</p></div>`;
+  await fetch("https://api.resend.com/emails", {
+    method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: FROM, to: [STUDIO], subject: `New review ${stars} — ${orderName}`, html }),
+  }).catch(() => {});
+}
+
+function summarize(rows: any[]) {
+  const per: Record<string, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  const methods: Record<string, number> = {};
+  let sum = 0;
+  for (const r of rows) { per[r.rating]++; sum += r.rating; if (r.method) methods[r.method] = (methods[r.method] || 0) + 1; }
+  return { count: rows.length, avg: rows.length ? Math.round((sum / rows.length) * 10) / 10 : null, per_star: per, methods };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const u = new URL(req.url);
+
+    if (req.method === "GET" && u.searchParams.get("form")) {
+      const token = u.searchParams.get("form")!;
+      if (!isUuid(token)) return json({ error: "This review link isn't valid." }, 404);
+      const [rq] = await db(`review_requests?token=eq.${token}&select=token,order_name,first_name,items,flow`);
+      if (!rq) return json({ error: "This review link isn't valid." }, 404);
+      const done = await db(`reviews?request_token=eq.${token}&select=line_item_id`);
+      const doneIds = new Set(done.map((d: any) => d.line_item_id));
+      const items = (rq.items || []).filter((i: any) => !doneIds.has(i.line_item_id));
+      return json({ order_name: rq.order_name, first_name: rq.first_name, flow: rq.flow, items, reviewed: doneIds.size, tags: TAGS });
+    }
+
+    if (req.method === "GET" && (u.searchParams.get("list") || u.searchParams.get("summary"))) {
+      const flow = clip(u.searchParams.get("list") || u.searchParams.get("summary"), 20);
+      const handle = clip(u.searchParams.get("handle"), 60);
+      const filter = `flow=eq.${encodeURIComponent(flow)}` + (handle ? `&product_handle=eq.${encodeURIComponent(handle)}` : "");
+      const rows = await db(`reviews_public?${filter}&select=*&order=created_at.desc&limit=1000`);
+      if (u.searchParams.get("summary")) {
+        const by: Record<string, any[]> = {};
+        for (const r of rows) (by[r.product_handle] ||= []).push(r);
+        const out: Record<string, unknown> = {};
+        for (const [h, rs] of Object.entries(by)) { const s = summarize(rs); out[h] = { avg: s.avg, count: s.count }; }
+        return json({ styles: out, all: (({ avg, count }) => ({ avg, count }))(summarize(rows)) }, 200, "public, max-age=300");
+      }
+      return json({ summary: summarize(rows), reviews: rows.slice(0, 50) }, 200, "public, max-age=120");
+    }
+
+    if (req.method === "POST") {
+      const b = await req.json();
+      const token = clip(b.token, 40);
+      if (!isUuid(token)) return json({ error: "This review link isn't valid." }, 400);
+      const [rq] = await db(`review_requests?token=eq.${token}&select=*`);
+      if (!rq) return json({ error: "This review link isn't valid." }, 404);
+      const item = (rq.items || []).find((i: any) => i.line_item_id === clip(b.line_item_id, 80));
+      if (!item) return json({ error: "Pick the item you're reviewing." }, 400);
+      const exists = await db(`reviews?request_token=eq.${token}&line_item_id=eq.${encodeURIComponent(item.line_item_id)}&select=id`);
+      if (exists.length) return json({ error: "You already reviewed this item — thank you!" }, 409);
+      const rating = Math.round(Number(b.rating));
+      if (!(rating >= 1 && rating <= 5)) return json({ error: "Choose a star rating." }, 400);
+      const photos: string[] = [];
+      for (const [n, p] of (Array.isArray(b.photos) ? b.photos : []).slice(0, 4).entries()) {
+        const url = await savePhoto(token, n, p);
+        if (url) photos.push(url);
+      }
+      const rv = {
+        request_token: token, flow: rq.flow, status: "pending", verified: true,
+        shopify_order_id: rq.shopify_order_id, line_item_id: item.line_item_id, product_handle: item.product_handle,
+        style: item.style, color: item.color, method: item.method, location: item.location, qty: item.qty,
+        rating, title: clip(b.title, 120), body: clip(b.body, 3000),
+        tags: list(b.tags, 5).filter((t) => TAGS.includes(t)),
+        photos, display_name: clip(b.display_name, 60) || clip(rq.first_name, 40) || "Verified customer", business: clip(b.business, 80),
+      };
+      await db("reviews", { method: "POST", body: JSON.stringify(rv) });
+      // the request is complete once every item has a review (stops the reminder)
+      const count = (await db(`reviews?request_token=eq.${token}&select=id`)).length;
+      if (count >= (rq.items || []).length) await db(`review_requests?token=eq.${token}`, { method: "PATCH", body: JSON.stringify({ completed_at: new Date().toISOString() }) });
+      await notifyStudio(rv, rq.order_name || "");
+      return json({ ok: true, remaining: Math.max(0, (rq.items || []).length - count) });
+    }
+
+    return json({ error: "not found" }, 404);
+  } catch (e) {
+    console.error(e);
+    return json({ error: "Something went wrong. Please try again." }, 500);
+  }
+});
