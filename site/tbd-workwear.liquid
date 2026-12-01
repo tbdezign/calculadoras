@@ -345,6 +345,34 @@
   .ww-rev .t { font-weight: 600; color: #051024; }
   .ww-rev-pics { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .ww-rev-pics img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; }
+  /* own reviews (Supabase "reviews"): purchase details, method filter, reviews wall at the end of the catalog */
+  .ww-rev-buy { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .ww-rev-buy span { font-size: 11.5px; padding: 3px 9px; border-radius: 20px; background: #f3f5f7; color: #2d3644; }
+  .ww-rev-buy span.m { background: #e6f0d6; color: #3f5a14; font-weight: 600; }
+  .ww-revf { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 2px; }
+  .ww-revf button { font: inherit; font-size: 12.5px; min-height: 34px; padding: 6px 13px; border-radius: 20px; border: 1px solid #d5dbe2; background: #fff; color: #2d3644; cursor: pointer; }
+  .ww-revf button.on { background: #051024; border-color: #051024; color: #fff; font-weight: 600; }
+  .ww-wall { margin: 44px 0 8px; padding-top: 36px; border-top: 1px solid #eef0f3; }
+  .ww-wall-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+  .ww-wall-h .eb { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #5f8a1f; }
+  .ww-wall-h h2 { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: clamp(22px, 3vw, 28px); color: #051024; margin: 6px 0 4px; }
+  .ww-wall-h h2 em { font-weight: 500; color: #1a7698; }
+  .ww-wall-h p { margin: 0; font-size: 14px; color: #4b5563; }
+  .ww-wall-sum { display: flex; align-items: center; gap: 12px; background: #f4f6f8; border-radius: 14px; padding: 12px 18px; }
+  .ww-wall-sum .big { font-family: 'Montserrat', sans-serif; font-size: 32px; font-weight: 800; color: #051024; }
+  .ww-wall-sum .ww-stars { font-size: 16px; }
+  .ww-wall-sum small { display: block; font-size: 12px; color: #4b5563; margin-top: 3px; }
+  .ww-wall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
+  .ww-wcard { border: 1px solid #e2e2e2; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
+  .ww-wcard .ww-rev-h { justify-content: space-between; }
+  .ww-wcard .t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; }
+  .ww-wcard p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #1f2937; }
+  .ww-wcard .style { font-size: 13px; font-weight: 600; color: #051024; margin-top: 2px; }
+  .ww-wcard .who { font-size: 12px; color: #4b5563; margin-top: auto; padding-top: 4px; }
+  .ww-wcard .who b { color: #051024; }
+  .ww-wall-more { display: flex; justify-content: center; margin-top: 18px; }
+  @media (max-width: 900px) { .ww-wall-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .ww-wall-grid { grid-template-columns: 1fr; } }
   .ww-tbl { overflow-x: auto; }
   .ww-tbl table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
   .ww-tbl th, .ww-tbl td { padding: 9px 12px; text-align: center; border-bottom: 1px solid #eceef1; white-space: nowrap; }
@@ -525,17 +553,74 @@
     var r = s && s.rating; if (!r || !r.count) return '';
     return '<button class="ww-rate" data-reviews="' + esc(s.code) + '" aria-label="' + (+r.avg).toFixed(1) + ' out of 5, ' + r.count + ' reviews">' + starsHtml(r.avg) + '<b>' + (+r.avg).toFixed(1) + '</b><u>(' + r.count + ')</u></button>';
   }
-  function reviewsModal(s) {
-    var r = s.rating, list = (r.reviews || []).slice(0, 30);
-    var dt = function (ms) { var d = new Date(+ms); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); };
+  function revDate(ms) { var d = new Date(+ms); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); }
+  function revBuyHtml(v) {
+    var m = v.method ? v.method + (v.location ? ' · ' + v.location : '') : '';
+    if (!v.color && !m && !v.qty) return '';
+    return '<div class="ww-rev-buy">' + (v.color ? '<span>' + esc(v.color) + '</span>' : '') + (m ? '<span class="m">' + esc(m) + '</span>' : '') + (v.qty ? '<span>' + esc(v.qty) + ' pcs</span>' : '') + '</div>';
+  }
+  function revMethods(list) { var seen = {}; list.forEach(function (v) { if (v.method) seen[v.method] = (seen[v.method] || 0) + 1; }); return seen; }
+  function reviewsModal(s, mf) {
+    var r = s.rating, all = r.reviews || [], ms = revMethods(all), keys = Object.keys(ms);
+    var list = (mf ? all.filter(function (v) { return v.method === mf; }) : all).slice(0, 30);
+    var chip = function (m, label) { return '<button type="button" class="' + ((mf || '') === m ? 'on' : '') + '" onclick="window.__wwRevF(\'' + esc(s.code) + '\',\'' + esc(m) + '\')">' + esc(label) + '</button>'; };
     return '<div class="ww-revs" onclick="event.stopPropagation()"><h3>' + esc(s.name) + '</h3>'
       + '<div class="ww-revsum"><span class="big">' + (+r.avg).toFixed(1) + '</span><span>' + starsHtml(r.avg) + '<br>' + r.count + ' review' + (r.count === 1 ? '' : 's') + '</span></div>'
+      + (keys.length ? '<div class="ww-revf">' + chip('', 'All') + keys.map(function (k) { return chip(k, k + ' (' + ms[k] + ')'); }).join('') + '</div>' : '')
       + list.map(function (v) {
-        return '<div class="ww-rev"><div class="ww-rev-h">' + starsHtml(v.stars) + '<b>' + esc(v.name || 'Customer') + '</b>' + (v.verified ? '<span class="ww-rev-v">✓ Verified buyer</span>' : '') + '<span>' + esc(dt(v.date)) + '</span></div>'
+        return '<div class="ww-rev"><div class="ww-rev-h">' + starsHtml(v.stars) + '<b>' + esc(v.name || 'Customer') + '</b>' + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '<span>' + esc(revDate(v.date)) + '</span></div>'
           + (v.title || v.text ? '<p>' + (v.title ? '<span class="t">' + esc(v.title) + '</span><br>' : '') + esc(v.text || '') + '</p>' : '')
+          + revBuyHtml(v)
           + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 4).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '')
           + '</div>';
       }).join('') + '</div>';
+  }
+  window.__wwRevF = function (code, m) { var s = byCode[code]; if (s && s.rating) openZoom(reviewsModal(s, m)); };
+
+  // ── our own reviews (Supabase function "reviews", sent from /pages/review): merged into each style's rating, next to Doran's ──
+  var REV_API = 'https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/reviews';
+  var WALL = { m: '', n: 6 };
+  function loadOwnReviews() {
+    fetch(REV_API + '?list=workwear').then(function (r) { return r.json(); }).then(function (d) {
+      var by = {};
+      (d.reviews || []).forEach(function (r) {
+        var code = String(r.product_handle || '').replace(/^ww-/, '').toUpperCase();
+        (by[code] = by[code] || []).push({ stars: r.rating, name: r.display_name, biz: r.business, verified: r.verified, date: Date.parse(r.created_at), title: r.title, text: r.body, pics: r.photos || [], color: r.color, method: r.method, location: r.location, qty: r.qty, own: true });
+      });
+      var n = 0, sum = 0;
+      STYLES.forEach(function (s) {
+        var mine = by[String(s.code).toUpperCase()] || [], old = s.rating && s.rating.count ? s.rating : null;
+        if (mine.length) {
+          var c = (old ? old.count : 0) + mine.length, t = (old ? old.avg * old.count : 0) + mine.reduce(function (a, v) { return a + v.stars; }, 0);
+          s.rating = { count: c, avg: Math.round(t / c * 10) / 10, reviews: mine.concat(old ? old.reviews || [] : []).sort(function (a, b) { return (+b.date || 0) - (+a.date || 0); }) };
+        }
+        if (s.rating && s.rating.count) { n += s.rating.count; sum += s.rating.avg * s.rating.count; }
+      });
+      DATA.reviews = n ? { count: n, avg: Math.round(sum / n * 10) / 10 } : null;
+      if (location.hash.indexOf('#order') !== 0) renderCatalog();
+    }).catch(function () {});
+  }
+  // reviews wall at the end of the catalog: every style's reviews together, newest first, filter by decoration
+  function wallHtml() {
+    var all = [];
+    STYLES.forEach(function (s) { ((s.rating && s.rating.reviews) || []).forEach(function (v) { all.push({ v: v, s: s }); }); });
+    if (!all.length || !DATA.reviews) return '';
+    all.sort(function (a, b) { return (+b.v.date || 0) - (+a.v.date || 0); });
+    var ms = revMethods(all.map(function (x) { return x.v; })), keys = Object.keys(ms);
+    var list = WALL.m ? all.filter(function (x) { return x.v.method === WALL.m; }) : all;
+    var h = '<section class="ww-wall" aria-labelledby="ww-wall-h"><div class="ww-wall-h"><div><div class="eb">CLIENT REVIEWS</div><h2 id="ww-wall-h">Real teams, <em>real uniforms.</em></h2><p>Every review shows the style and decoration the client ordered.</p></div>'
+      + '<div class="ww-wall-sum"><span class="big">' + (+DATA.reviews.avg).toFixed(1) + '</span><span>' + starsHtml(DATA.reviews.avg) + '<small>' + DATA.reviews.count + ' customer review' + (DATA.reviews.count === 1 ? '' : 's') + '</small></span></div></div>';
+    if (keys.length) h += '<div class="ww-revf">' + [['', 'All']].concat(keys.map(function (k) { return [k, k + ' (' + ms[k] + ')']; })).map(function (o) { return '<button type="button" class="' + (WALL.m === o[0] ? 'on' : '') + '" data-wallf="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    h += '<div class="ww-wall-grid">' + list.slice(0, WALL.n).map(function (x) {
+      var v = x.v;
+      return '<article class="ww-wcard"><div class="ww-rev-h">' + starsHtml(v.stars) + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '</div>'
+        + (v.title ? '<div class="t">' + esc(v.title) + '</div>' : '') + (v.text ? '<p>' + esc(v.text) + '</p>' : '')
+        + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 3).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '')
+        + '<div class="style">' + esc(x.s.name) + '</div>' + revBuyHtml(v)
+        + '<div class="who"><b>' + esc(v.name || 'Customer') + '</b>' + (v.biz ? ' · ' + esc(v.biz) : '') + (v.date ? ' · ' + esc(revDate(v.date)) : '') + '</div></article>';
+    }).join('') + '</div>';
+    if (list.length > WALL.n) h += '<div class="ww-wall-more"><button type="button" class="ww-link" data-wallmore>Show more reviews</button></div>';
+    return h + '</section>';
   }
   function heroHtml(order) {
     return '<div class="ww-crumb"><a href="/">Home</a> › ' + (order ? '<a href="#">Workwear &amp; Apparel</a> &rsaquo; Order custom shirts' : 'Workwear &amp; Apparel') + '</div>'
@@ -600,7 +685,7 @@
         + '<a class="ww-cta" href="#order/' + encodeURIComponent(s.code) + '" aria-label="Customize ' + esc(s.name) + '">Customize</a></div></article>';
     }).join('') + '</div>';
     h += '<p class="ww-note">"From" price: 25+ pieces with a 1-color left chest print. Your exact price shows as you build your order.</p>';
-    app.innerHTML = h;
+    app.innerHTML = h + wallHtml();
   }
 
   // ════════ ORDER ════════
@@ -1821,6 +1906,8 @@
       openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(zs.name) + ' · ' + esc(zl.color) + '</b>' + (zp ? '<img src="' + esc(zp.url) + '" alt="">' : '<div style="width:min(70vw,420px);margin:auto">' + shapeSvg(zs.type, hexOf(zs, zl.color)) + '</div>') + '</div>'); return; }
     if (ds.specs) { var ss = byCode[ds.specs]; if (ss) openZoom(specsModal(ss)); return; }
     if (ds.reviews) { var rs = byCode[ds.reviews]; if (rs && rs.rating && rs.rating.count) openZoom(reviewsModal(rs)); return; }
+    if (ds.wallf != null) { WALL.m = ds.wallf; WALL.n = 6; renderCatalog(); var wl = document.getElementById('ww-wall-h'); if (wl) wl.scrollIntoView({ block: 'start' }); return; }
+    if ('wallmore' in ds) { WALL.n += 6; renderCatalog(); return; }
     if (ds.chart) { var cs = byCode[ds.chart]; if (cs && (cs.sizeTable || cs.sizeChart)) openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(cs.name) + ' · size chart</b>' + (cs.sizeTable ? sizeTableHtml(cs) : '<img src="' + esc(cs.sizeChart) + '" alt="Size chart for ' + esc(cs.name) + '">') + '</div>'); return; }
     if (ds.dd) { F.open = F.open === ds.dd ? null : ds.dd; renderCatalog(); return; }
     if (ds.f) { var a = F[ds.f], i = a.indexOf(ds.v); if (i >= 0) a.splice(i, 1); else a.push(ds.v); renderCatalog(); return; }
@@ -1975,6 +2062,7 @@
   fetch(API).then(function (r) { return r.json(); }).then(function (d) {
     DATA = d; STYLES = d.styles || [];
     STYLES.forEach(function (s) { s.name = s.name.split(' ').filter(function (w) { return w.toUpperCase() !== s.code.toUpperCase(); }).join(' '); byCode[s.code] = s; });
+    loadOwnReviews();
     var editRef = (location.search.match(/[?&]edit=([0-9a-f]{10})/) || [])[1];
     (editRef ? loadEdit(editRef) : Promise.resolve(false)).then(function (edited) {
       if (!edited) loadState();
