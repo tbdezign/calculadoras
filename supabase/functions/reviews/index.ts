@@ -2,7 +2,7 @@
 //   GET  ?form=<token>                     → what the customer bought, to fill the review form (only items not reviewed yet)
 //   POST { token, line_item_id, rating, title, body, tags, display_name, business, photos:[dataURL] }
 //                                           → 4–5 stars go live right away ("approved"); 1–3 stars wait as "pending" for Thami. Emails the studio either way.
-//   GET  ?list=workwear[&handle=ww-64000]   → approved reviews, newest first (max 50) + summary (avg, count, per star, per method)
+//   GET  ?list=workwear[&handle=ww-64000]   → approved reviews, newest first (max 300) + summary (avg, count, per star, per method)
 //   GET  ?summary=workwear                  → { handle: { avg, count } } for the stars on every style card
 // Tables: review_requests (one per delivered order, token = the private link), reviews; view reviews_public (approved only).
 // Photos go to the public bucket "review-photos" (only approved reviews ever point at them on the site).
@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
         for (const [h, rs] of Object.entries(by)) { const s = summarize(rs); out[h] = { avg: s.avg, count: s.count }; }
         return json({ styles: out, all: (({ avg, count }) => ({ avg, count }))(summarize(rows)) }, 200, "public, max-age=300");
       }
-      return json({ summary: summarize(rows), reviews: rows.slice(0, 50) }, 200, "public, max-age=120");
+      return json({ summary: summarize(rows), reviews: rows.slice(0, 300) }, 200, "public, max-age=120");
     }
 
     if (req.method === "POST") {
