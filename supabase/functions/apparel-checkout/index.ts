@@ -403,21 +403,25 @@ async function quoteDraft(req: Request, body: any) {
 
 // ── "Send to my cart" (staff): quoted apparel + print items become cart lines on hidden products.
 // The calculator gets a ref; the site page (?tbd_load=<ref>) fetches the lines once and adds them to the cart.
-async function ensurePrint() {
-  const [row] = await rest(`shopify_styles?code=eq._print&select=code,sig,product_id,media,prices,published`);
-  if (row && row.sig === "print-v1") {
-    if (!row.published && await publish(row.product_id)) { row.published = true; await patchStyle("_print", { published: true }); }
+// One hidden product per print product name (Poster, PVC Sign…), so the cart, checkout and order show the real name.
+// Variants = quantity/option label + price, reused when the same label comes back at the same price.
+const printSlug = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item";
+async function ensurePrint(title: string) {
+  const slug = printSlug(title), code = "_print-" + slug, handle = "ww-print-" + slug;
+  const [row] = await rest(`shopify_styles?code=eq.${encodeURIComponent(code)}&select=code,sig,product_id,media,prices,published`);
+  if (row && row.sig === "print-v2") {
+    if (!row.published && await publish(row.product_id)) { row.published = true; await patchStyle(code, { published: true }); }
     return row;
   }
   const d = await gql(`mutation($identifier: ProductSetIdentifiers, $input: ProductSetInput!) { productSet(synchronous: true, identifier: $identifier, input: $input) { product { id } userErrors { field message } } }`, {
-    identifier: { handle: "ww-print" },
-    input: { handle: "ww-print", title: "Custom print order", status: "ACTIVE", vendor: "TBDezign", productType: "Custom print (checkout only)", tags: ["workwear-checkout"], metafields: HIDDEN_SEO,
+    identifier: { handle },
+    input: { handle, title: clip(title, 120), status: "ACTIVE", vendor: "TBDezign", productType: "Custom print (checkout only)", tags: ["workwear-checkout"], metafields: HIDDEN_SEO,
       productOptions: [{ name: "Item", values: [{ name: "Custom" }] }],
       variants: [{ optionValues: [{ optionName: "Item", name: "Custom" }], price: "0.00", taxable: true, inventoryPolicy: "CONTINUE", inventoryItem: { tracked: false, requiresShipping: true } }] },
   });
   const ps = d.productSet;
   if (ps.userErrors && ps.userErrors.length) throw new Error("print " + JSON.stringify(ps.userErrors).slice(0, 300));
-  const out = { code: "_print", sig: "print-v1", product_id: ps.product.id, variants: {}, media: {}, prices: {}, published: await publish(ps.product.id), updated_at: new Date().toISOString() };
+  const out = { code, sig: "print-v2", product_id: ps.product.id, variants: {}, media: {}, prices: {}, published: await publish(ps.product.id), updated_at: new Date().toISOString() };
   await rest(`shopify_styles?on_conflict=code`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(out) });
   return out;
 }
@@ -455,11 +459,11 @@ async function staffCart(req: Request, body: any) {
   // print items from the Pricing calculator: one variant per label (the label carries the price, so it is reused only at the same price)
   const prints = Array.isArray(body.print) ? body.print.slice(0, 30) : [];
   if (prints.length) {
-    const pr = await ensurePrint(); if (!pr.published) unpublished.push("print");
     for (const it of prints) {
       const price = num(it.price, 100000), title = clip(it.title, 120).trim();
       if (price == null || !title) return json({ error: "Check the price of " + (title || "the print item") + "." }, 400);
-      const label = clip([title, clip(it.label, 120).trim()].filter(Boolean).join(" · "), 230) + " ($" + money(price) + ")";
+      const pr = await ensurePrint(title); if (!pr.published) unpublished.push(title);
+      const label = clip(clip(it.label, 120).trim() || "Standard", 230) + " ($" + money(price) + ")";
       const vid = await priceVariant(pr, "PRINT", "", price, label, "Item");
       const props: Record<string, string> = {};
       for (const kv of (Array.isArray(it.specs) ? it.specs.slice(0, 12) : [])) if (Array.isArray(kv) && kv[0] && kv[1]) props[clip(kv[0], 40)] = clip(kv[1], 250);
