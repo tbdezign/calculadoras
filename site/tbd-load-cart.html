@@ -1,6 +1,7 @@
 <!-- TBDezign: "Send to my cart" from the calculators.
      Paste this in layout/theme.liquid, just before </body>.
-     Opening tbdezign.com/cart?tbd_load=<ref> adds the quoted items to the cart (what is already there stays). -->
+     Opening tbdezign.com/cart?tbd_load=<ref> adds the quoted items to the cart (what is already there stays).
+     If the cart is empty, quote details left from an earlier quote (Quote, Logo file…) are erased first. -->
 <script>
 (function () {
   var m = location.search.match(/[?&]tbd_load=([a-f0-9]{16})/); if (!m) return;
@@ -20,12 +21,21 @@
       });
     });
   };
-  fetch('https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/apparel-checkout?cart=' + m[1])
+  // Quote details (Quote, Logo file, Custom shirts…) stay on the cart even after its items are removed.
+  // When the cart is empty, a new quote starts clean: old details are erased (an empty value removes them).
+  var OURS = /^(Quote|Customer|Logo file|Custom shirts)\b/;
+  var stale = {};
+  fetch('/cart.js').then(function (r) { return r.json(); }).catch(function () { return null; })
+    .then(function (c) {
+      if (c && !c.item_count && c.attributes) Object.keys(c.attributes).forEach(function (k) { if (OURS.test(k)) stale[k] = ''; });
+      return fetch('https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/apparel-checkout?cart=' + m[1]);
+    })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j.items) throw new Error(j.error || 'not found');
       return add(j.items, 0).then(function () {
-        return j.attributes && Object.keys(j.attributes).length ? post('/cart/update.js', { attributes: j.attributes }) : null;
+        var attrs = Object.assign({}, stale, j.attributes || {});
+        return Object.keys(attrs).length ? post('/cart/update.js', { attributes: attrs }) : null;
       });
     })
     .then(function () { location.replace('/cart'); })
