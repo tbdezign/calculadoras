@@ -617,7 +617,7 @@ function q(id) { return document.getElementById(id); }
 // ════════════════════════════════════════════
 const METHOD_KEYS = ["silk", "dtf", "v2", "emb"];
 let method = "silk";
-let numColors = 1, numSides = 1, extraSpots = 0, isReorder = false; // Silk Screen print options
+let numColors = 1, numSides = 1, extraSpots = 0, isReorder = false, isMetallic = false; // Silk Screen print options
 let tierPref = { silk:true, dtf:false, v2:true, emb:true };  // tier breaks on/off per method
 let shipMode = "auto", freeShipMin = TBDPricing.CONFIG.freeShipMin, suppShipAmt = null;   // suppShipAmt: supplier shipping for this quote (null = the method's default)
    // supplier shipping: auto (free at freeShipMin in blanks) / on (always charge) / off (free)
@@ -1021,7 +1021,7 @@ async function importCatalog() {
 // ════════════════════════════════════════════
 const I18N = {
   pt: { perPc:" por peça", pcs:n => n + (n === 1 ? " peça" : " peças"), plus:n => n + "+ peças", each:" cada", perPiece:"Preço por peça", code:"Cód.",
-        silk:"Silk Screen", dtf:"DTF Transfer · Colorido", emb:"Bordado", colors:n => n + (n === 1 ? " cor" : " cores"),
+        silk:"Silk Screen", dtf:"DTF Transfer · Colorido", emb:"Bordado", colors:n => n + (n === 1 ? " cor" : " cores"), metallic:"tinta metálica",
         front:"Frente", back:"Costas", side:"Lateral", sleeve:"Manga", sleeveL:"Manga esquerda", sleeveR:"Manga direita", upperBack:"Costas (nuca)", capBack:"Atrás", place:{ lc:"peito esquerdo", cc:"centro do peito", ff:"frente inteira", mf:"centro", cf:"centro", lf:"lado esquerdo", rf:"lado direito" },
         extra:n => n + " extra" + (n > 1 ? "s" : "") + " (manga)",
         screens:n => n + " telas", once:"Cobrado uma única vez para o pedido todo. ",
@@ -1034,7 +1034,7 @@ const I18N = {
         total:"Total", order:"Pedido", colorsL:"Cores", orderSum:"Resumo do pedido",
         disclaimer:"Mockup ilustrativo. A prova final é enviada para aprovação após a confirmação do pedido." },
   en: { perPc:" per piece", pcs:n => n + (n === 1 ? " pc" : " pcs"), plus:n => n + "+ pcs", each:" each", perPiece:"Price per piece", code:"Code",
-        silk:"Screen print", dtf:"DTF transfer · Full color", emb:"Embroidery", colors:n => n + (n === 1 ? " color" : " colors"),
+        silk:"Screen print", dtf:"DTF transfer · Full color", emb:"Embroidery", colors:n => n + (n === 1 ? " color" : " colors"), metallic:"metallic ink",
         front:"Front", back:"Back", side:"Side", sleeve:"Sleeve", sleeveL:"Left sleeve", sleeveR:"Right sleeve", upperBack:"Upper back", capBack:"Back", place:{ lc:"left chest", cc:"center chest", ff:"full front", mf:"center", cf:"center", lf:"left side", rf:"right side" },
         extra:n => n + " extra (sleeve" + (n > 1 ? "s" : "") + ")",
         screens:n => n + " screens", once:"Charged only once for the whole order. ",
@@ -1047,7 +1047,7 @@ const I18N = {
         total:"Total", order:"Order", colorsL:"Colors", orderSum:"Order summary",
         disclaimer:"Illustrative mockup. The final proof is sent for approval after the order is confirmed." },
   es: { perPc:" por pieza", pcs:n => n + (n === 1 ? " pieza" : " piezas"), plus:n => n + "+ piezas", each:" c/u", perPiece:"Precio por pieza", code:"Cód.",
-        silk:"Serigrafía", dtf:"Transfer DTF · A todo color", emb:"Bordado", colors:n => n + (n === 1 ? " color" : " colores"),
+        silk:"Serigrafía", dtf:"Transfer DTF · A todo color", emb:"Bordado", colors:n => n + (n === 1 ? " color" : " colores"), metallic:"tinta metálica",
         front:"Frente", back:"Espalda", side:"Lateral", sleeve:"Manga", sleeveL:"Manga izquierda", sleeveR:"Manga derecha", upperBack:"Espalda (nuca)", capBack:"Atrás", place:{ lc:"pecho izquierdo", cc:"centro del pecho", ff:"frente completo", mf:"centro", cf:"centro", lf:"lado izquierdo", rf:"lado derecho" },
         extra:n => n + " extra" + (n > 1 ? "s" : "") + " (manga)",
         screens:n => n + " pantallas", once:"Se cobra una sola vez por todo el pedido. ",
@@ -1240,15 +1240,15 @@ function comboKey(it) { const st = comboStats(); return TBDPricing.supplierKey(s
 function comboOut(tq) { const st = comboStats(); return st.maxOut * tq / Math.max(1, tq + st.total - totalQty()); }
 // Run something as if another quote were open (no screen updates), e.g. to price it for the combined message.
 function withQuoteState(sq, fn) {
-  const keep = { method, numColors, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt, fp: mk.frontPlace, os: mk.oneSide };
+  const keep = { method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt, fp: mk.frontPlace, os: mk.oneSide };
   const frozen = comboStats(); comboFrozen = frozen;
   try {
-    method = sq.method; numColors = sq.numColors; numSides = sq.numSides; extraSpots = sq.extraSpots; tierPref = { ...sq.tierPref }; quoteMode = "final";
+    method = sq.method; numColors = sq.numColors; isMetallic = !!sq.isMetallic; numSides = sq.numSides; extraSpots = sq.extraSpots; tierPref = { ...sq.tierPref }; quoteMode = "final";
     splitSuppliers = sq.splitSuppliers; v2Protection = sq.v2Protection; embSet = { ...sq.embSet }; dtfSrc = sq.dtfSrc || "v1"; orderItems = sq.orderItems || [];
     shipMode = sq.shipMode || "auto"; freeShipMin = sq.freeShipMin != null ? sq.freeShipMin : 200; suppShipAmt = sq.suppShipAmt != null ? sq.suppShipAmt : null; mk.frontPlace = sq.frontPlace; mk.oneSide = sq.oneSide;
     return fn();
   } finally {
-    ({ method, numColors, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt } = keep);
+    ({ method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt } = keep);
     mk.frontPlace = keep.fp; mk.oneSide = keep.os; comboFrozen = null;
   }
 }
@@ -1367,8 +1367,14 @@ const PCFG = TBDPricing.CONFIG;
 const MINS = PCFG.silk.mins;
 const SCREEN = PCFG.silk.screen, SHIP_IN = PCFG.silk.shipIn, SHIP_OUT = PCFG.silk.shipOut;
 function comboCfg(m, tq) { return inCombo() ? { ...PCFG, [m]: { ...PCFG[m], shipOut: comboOut(tq) } } : undefined; }
-function silkCalc(blankCost, tq, shipQty, shipIn) {
-  return TBDPricing.silk({ blankCost, tq, shipQty, shipIn, colors: numColors, spots: numSides + extraSpots }, comboCfg("silk", tq));
+// dark shirt → flash on each spot (silk screen). Same rule as the website: the color saved for the style, or the color name.
+function itemDark(it) {
+  if (!it || !(it.color || "").trim()) return true;
+  const c = ((siteProducts[it.code] || {}).colors || []).find(x => x && x.name.trim().toLowerCase() === it.color.trim().toLowerCase());
+  return TBDPricing.isDark(c && c.hex, it.color);
+}
+function silkCalc(blankCost, tq, shipQty, shipIn, dark) {
+  return TBDPricing.silk({ blankCost, tq, shipQty, shipIn, colors: numColors, spots: numSides + extraSpots, dark: dark == null ? true : dark, metallic: isMetallic }, comboCfg("silk", tq));
 }
 function silkViews() {
   if (numSides === 2) return [["front", mk.frontPlace], ["back", "fb"]];
@@ -1499,9 +1505,9 @@ const METHODS = {
   silk: {
     label:"Silk Screen", min:PCFG.silk.minPieces, tiers:PCFG.silk.tiers, split:true,
     views: it => silkViews(),
-    print: it => T().silk + " · " + T().colors(numColors) + " · " + placeText(silkViews(), extraSpots, it),
-    price(it, size) { const c = sizeCost(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, SUPP_SHIP())); return { ...r, detail: fmt(c) + "÷" + r.divisor + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print + $25/" + totalQty() }; },
-    tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, SUPP_SHIP())).perPiece; },
+    print: it => T().silk + " · " + T().colors(numColors) + (isMetallic ? " · " + T().metallic : "") + " · " + placeText(silkViews(), extraSpots, it),
+    price(it, size) { const c = sizeCost(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, SUPP_SHIP()), itemDark(it)); return { ...r, detail: fmt(c) + "÷" + r.divisor + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + " + $25/" + totalQty() }; },
+    tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, SUPP_SHIP()), itemDark(it)).perPiece; },
     setup() { const n = numColors * (numSides + extraSpots), multi = validItems().length > 1, L = T();
       if (isReorder) return { total: 0, cost: 0, lines: ["Screen setup: waived (reorder)"] };
       return { total: n * SCREEN, cost: 0, lines: ["Screen setup: " + fmt(n * SCREEN) + (n > 1 ? " (" + L.screens(n) + ")" : ""), (multi ? L.once : L.oneTime(n)) + L.kept(n)] }; },
@@ -1614,9 +1620,11 @@ function renderSettingsBody() {
     el.innerHTML = '<div class="card-label">Print Options</div>'
       + '<label class="lbl">Ink colors</label><div class="btn-group">' + btns("setColors", [1,2,3,4,5,6], numColors, ["1","2","3","4","5","6"]) + '</div>'
       + '<div class="info-row"><span>Vendor rate</span><span class="mono">' + fmt(TBDPricing.silkRate(numColors, totalQty() || 24)) + '/pc/spot (' + (totalQty() || 0) + ' pcs) · Min ' + MINS[numColors] + ' pcs</span></div>'
+      + '<div class="info-row"><span>Flash</span><span class="mono">+' + fmt(PCFG.silk.flash) + '/pc/spot on dark shirts (automatic, by shirt color)</span></div>'
       + '<label class="lbl" style="margin-top:12px">Placement</label><div class="btn-group">' + btns("setSides", [1,2], numSides, ["One side","Front + Back"]) + '</div>'
       + '<label class="lbl" style="margin-top:12px">Extra spots (sleeves, etc.)</label><div class="btn-group">' + btns("setExtra", [0,1,2], extraSpots, ["None","+1 Spot","+2 Spots"]) + '</div>'
-      + '<div class="fee-row" style="margin-top:14px"><span>Reorder <small>waive screen setup for repeat orders</small></span><label class="switch"><input type="checkbox" ' + (isReorder ? 'checked' : '') + ' onchange="setReorder(this.checked)"><span></span></label></div>'
+      + '<div class="fee-row" style="margin-top:14px"><span>Metallic ink <small>+' + fmt(PCFG.silk.metallic) + '/pc vendor (gold, silver…)</small></span><label class="switch"><input type="checkbox" ' + (isMetallic ? 'checked' : '') + ' onchange="setMetallic(this.checked)"><span></span></label></div>'
+      + '<div class="fee-row"><span>Reorder <small>waive screen setup for repeat orders</small></span><label class="switch"><input type="checkbox" ' + (isReorder ? 'checked' : '') + ' onchange="setReorder(this.checked)"><span></span></label></div>'
       + '<div class="setup-row"><span>Screen setup (one-time)</span><span class="mono strong' + (isReorder ? ' waived' : '') + '">' + (isReorder ? '<s>' + n + ' x ' + fmt(SCREEN) + ' = ' + fmt(n * SCREEN) + '</s> waived' : n + ' x ' + fmt(SCREEN) + ' = ' + fmt(n * SCREEN)) + '</span></div>'
       + '<details class="ymq" id="ymqBox"' + (ymqOpen ? ' open' : '') + ' ontoggle="ymqOpen=this.open;if(this.open)renderYmq()"><summary>Shopify / YMQ tier reference</summary><div id="ymqBody"></div></details>';
     if (ymqOpen) renderYmq();
@@ -1652,6 +1660,7 @@ function setDtfSrc(k) { dtfSrc = k; renderMethodTabs(); renderQuoteTabs(); rende
 function setSides(n) { numSides = n; mk.sig = ""; renderSettings(); updateOrderResults(); renderMockup(); }
 function setExtra(n) { extraSpots = n; renderSettings(); renderOrderItems(); renderPlacement(); mk.sig = ""; renderMockRows(true); }
 function setReorder(v) { isReorder = v; renderSettings(); updateOrderResults(); }
+function setMetallic(v) { isMetallic = v; renderSettings(); updateOrderResults(); }
 
 // ── Silk: Shopify / YMQ tier reference (kept from the Silk Screen calculator) ──
 let ymqOpen = false, ymqCosts = { std:7.47, x2:8.50, x3:10.56 };
@@ -2230,17 +2239,17 @@ async function copyBlock(i) {
 let quotes = [], activeQ = 0;
 const newQid = () => "aq" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function blankQuote(m) {
-  return { qid:newQid(), name:"", method:m || method, numColors:1, numSides:1, extraSpots:0, tierPref:{ silk:true, dtf:false, v2:true, emb:true },
+  return { qid:newQid(), name:"", method:m || method, numColors:1, isMetallic:false, numSides:1, extraSpots:0, tierPref:{ silk:true, dtf:false, v2:true, emb:true },
            quoteMode:"options", quoteLang:"pt", splitSuppliers:false, v2Protection:"", embSet:{ rate:TBDPricing.CONFIG.emb.rate, dig:true, suppShip:TBDPricing.CONFIG.emb.suppShip, clientShip:TBDPricing.CONFIG.emb.clientShip },
            orderItems:null, frontPlace:"lc", oneSide:"front", logos:{ front:null, back:null, side:null, rside:null }, boxes:{}, shipMode:"auto", freeShipMin:TBDPricing.CONFIG.freeShipMin, suppShipAmt:null };
 }
 function snapshotQuote() {
   const cur = quotes[activeQ] || {};
-  return { qid:cur.qid || newQid(), name:cur.name || "", combo:cur.combo || null, method, numColors, numSides, extraSpots, tierPref:{ ...tierPref }, quoteMode, quoteLang, splitSuppliers, v2Protection, embSet:{ ...embSet }, dtfSrc,
+  return { qid:cur.qid || newQid(), name:cur.name || "", combo:cur.combo || null, method, numColors, isMetallic, numSides, extraSpots, tierPref:{ ...tierPref }, quoteMode, quoteLang, splitSuppliers, v2Protection, embSet:{ ...embSet }, dtfSrc,
            orderItems, frontPlace:mk.frontPlace, oneSide:mk.oneSide, logos:mk.logos, boxes:mk.boxes, shipMode, freeShipMin, suppShipAmt };
 }
 function applyQuote(s) {
-  method = s.method; numColors = s.numColors; numSides = s.numSides; extraSpots = s.extraSpots;
+  method = s.method; numColors = s.numColors; isMetallic = !!s.isMetallic; numSides = s.numSides; extraSpots = s.extraSpots;
   tierPref = { ...s.tierPref }; quoteMode = s.quoteMode; quoteLang = s.quoteLang; splitSuppliers = s.splitSuppliers;
   v2Protection = s.v2Protection; embSet = { ...s.embSet }; dtfSrc = s.dtfSrc || "v1";
   orderItems = s.orderItems || [newItem()]; s.orderItems = orderItems;
