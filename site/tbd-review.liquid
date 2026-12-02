@@ -155,7 +155,7 @@
     } else if (step === 'thanks') {
       eyebrow.textContent = 'THANK YOU';
       h += '<h2 class="tbrp__h" id="tbrp-h">You\'re <em>all set.</em></h2><p class="tbrp__muted">' + esc(error || "That's your whole order rated. We really appreciate it.") + '</p><button type="button" class="tbrp__btn tbrp__btn--line" data-close>Done</button>';
-    } else if (step === 'find') { eyebrow.textContent = 'LEAVE A REVIEW'; h += '<h2 class="tbrp__h" id="tbrp-h">Find your <em>order.</em></h2><p class="tbrp__muted">Enter your order number and the email you used. We\'ll pull up what you ordered.</p><input class="tbrp__in" data-fo inputmode="numeric" placeholder="Order number, e.g. 1120" value="' + esc(fo) + '"><input class="tbrp__in" data-fe type="email" placeholder="Email" value="' + esc(fe) + '">' + err() + '<button type="button" class="tbrp__btn" data-find' + (busy ? ' disabled' : '') + '>' + (busy ? 'Looking…' : 'Continue') + '</button>'; } else if (step === 'error') {
+    } else if (step === 'find') { eyebrow.textContent = 'LEAVE A REVIEW'; h += '<h2 class="tbrp__h" id="tbrp-h">Find your <em>order.</em></h2><p class="tbrp__muted">Enter your order number and the email you used to pull up what you ordered.</p><input class="tbrp__in" data-fo inputmode="numeric" placeholder="Order number, e.g. 1120" value="' + esc(fo) + '"><input class="tbrp__in" data-fe type="email" placeholder="Email" value="' + esc(fe) + '">' + err() + '<button type="button" class="tbrp__btn" data-find' + (busy ? ' disabled' : '') + '>' + (busy ? 'Looking…' : 'Continue') + '</button>'; } else if (step === 'error') {
       eyebrow.textContent = 'REVIEW';
       h += '<h2 class="tbrp__h" id="tbrp-h">We couldn\'t open this <em>review link.</em></h2><p class="tbrp__muted">' + esc(error) + '</p><p class="tbrp__muted">Need help? <a href="mailto:info@tbdezign.com">info@tbdezign.com</a> · <a href="https://wa.me/19548714646">WhatsApp</a></p>';
     }
@@ -249,8 +249,8 @@
   });
 
   open();
-  if (token === 'find') { step = 'find'; render(); return; } if (!/^[0-9a-f-]{36}$/i.test(token)) { step = 'error'; error = "This review link isn't valid."; render(); return; } load();
-  function load() { fetch(API + '?form=' + encodeURIComponent(token))
+  if (token === 'find') { step = 'find'; render(); return; } if (!/^[0-9a-f-]{36}$/i.test(token)) { step = 'error'; error = "This review link isn't valid."; render(); return; }
+  load(); function load() { fetch(API + '?form=' + encodeURIComponent(token))
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (res) {
       if (!res.ok) { step = 'error'; error = res.j.error || "This review link isn't valid."; render(); return; }
