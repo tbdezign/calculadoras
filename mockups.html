@@ -1248,7 +1248,45 @@
     const c = mk(vp.width, vp.height), x = c.getContext('2d');
     x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
     await page.render({ canvasContext: x, viewport: vp }).promise;
-    return dataUrlToImage(c.toDataURL('image/png'));
+    const im = await dataUrlToImage(c.toDataURL('image/png'));
+    try { Object.assign(im, await pdfImageRes(page, base, vp.scale)); } catch (e) { /* fall back to the rendered size */ }
+    return im;
+  }
+  // The page is rendered at a fixed 3600 px, which says nothing about the photos inside the PDF.
+  // Walk the drawing operations, find each embedded image and the size it is placed at, and compare
+  // its real pixels with the rendered pixels. pdfRatio > 1 = the image is sharper than the render.
+  // No images at all = vector-only page: resolution is not a concern.
+  async function pdfImageRes(page, base, scale) {
+    const O = window.pdfjsLib.OPS, ops = await page.getOperatorList();
+    const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+    let m = [1, 0, 0, 1, 0, 0]; const stack = [], found = [];
+    const pageArea = base.width * base.height;
+    const imgSize = id => new Promise(res => {
+      const get = o => o && o.has && o.has(id) ? o.get(id) : null;
+      const d = get(page.objs) || get(page.commonObjs);
+      if (d) return res(d);
+      try { (id.startsWith('g_') ? page.commonObjs : page.objs).get(id, res); } catch (e) { res(null); }
+      setTimeout(() => res(null), 3000);
+    });
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i], a = ops.argsArray[i];
+      if (fn === O.save) stack.push(m);
+      else if (fn === O.restore) m = stack.pop() || [1, 0, 0, 1, 0, 0];
+      else if (fn === O.transform) m = mul(m, a);
+      else if (fn === O.paintFormXObjectBegin) { stack.push(m); if (a && a[0]) m = mul(m, a[0]); }
+      else if (fn === O.paintFormXObjectEnd) m = stack.pop() || [1, 0, 0, 1, 0, 0];
+      else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintImageXObjectRepeat) {
+        let w = 0, h = 0;
+        if (fn === O.paintInlineImageXObject) { w = a[0].width; h = a[0].height; }
+        else if (a[1] && a[2]) { w = a[1]; h = a[2]; }
+        else { const d = await imgSize(a[0]); if (d) { w = d.width; h = d.height; } }
+        const dw = Math.hypot(m[0], m[1]), dh = Math.hypot(m[2], m[3]);   // placed size in PDF points
+        if (w && h && dw && dh) found.push({ ratio: Math.min(w / dw, h / dh) / scale, area: dw * dh });
+      }
+    }
+    if (!found.length) return { pdfVector: true };
+    const big = found.filter(f => f.area >= pageArea * 0.03);                 // ignore tiny icons when a main image exists
+    return { pdfRatio: Math.min(...(big.length ? big : found).map(f => f.ratio)) };
   }
   function dataUrlToImage(url) {
     return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
@@ -1454,6 +1492,7 @@
     }
   };
   const matName = (p, lang) => lang === 'en' ? p.name : (p.names || {})[lang] || p.name;
+  const dpiTxt = (v, lang) => v === 'vector' ? ({ pt: 'arte em vetor', en: 'vector art', es: 'arte vectorial' })[lang] : `${v} DPI`;
   const sideName = (p, side, lang) => L[lang].sides[side] || side;
   const sidesList = (p, sides, lang) => sides.map(sd => sideName(p, sd, lang)).join(L[lang].and);
 
@@ -1623,8 +1662,9 @@
       const img = ART[cur][side], g = geo(p, s, side, img), ad = g.ad, b = p.bleed || 0, issues = [];
       const size = `${num(ad.w)}″ × ${num(ad.h)}″`, full = b ? `${num(ad.w + 2 * b)}″ × ${num(ad.h + 2 * b)}″` : size;
       const need = t => `${Math.ceil((ad.w + 2 * b) * t)}×${Math.ceil((ad.h + 2 * b) * t)}`;
-      const dpi = Math.round(g.dpi), [good, min] = C.dpi;
-      if (dpi < min) issues.push({ sev: 'bad', k: 'lowres', o: { px: `${g.iw}×${g.ih}`, dpi, size, min, target: good, need: need(good) } });
+      const [good, min] = C.dpi, dpi = img.pdfVector ? 'vector' : Math.round(g.dpi * (img.pdfRatio || 1));
+      if (img.pdfVector) issues.push({ sev: 'ok', k: 'res_ok', o: { dpi, size } });
+      else if (dpi < min) issues.push({ sev: 'bad', k: 'lowres', o: { px: `${g.iw}×${g.ih}`, dpi, size, min, target: good, need: need(good) } });
       else if (dpi < good * 0.95) issues.push({ sev: 'warn', k: 'lowres', o: { px: `${g.iw}×${g.ih}`, dpi, size, min, target: good, need: need(good) } });
       else issues.push({ sev: 'ok', k: 'res_ok', o: { dpi, size } });
       const cmode = img.colorMode || 'unknown';
@@ -1686,7 +1726,7 @@
       hole: () => 'design sits in the hanger hole (~1.2″ at the top)',
       small: () => o.pt ? `${o.n} spot${o.n > 1 ? 's' : ''} ~${o.pt} pt (min ${o.min} pt)` : `${o.n} spot${o.n > 1 ? 's' : ''} ~${o.h} letters (min ${o.min})`,
       edge: () => `${o.n} spot${o.n > 1 ? 's' : ''} within ${o.safe} of the trim`,
-      res_ok: () => `${o.dpi} DPI at ${o.size}`,
+      res_ok: () => o.dpi === 'vector' ? 'vector art — sharp at any size' : `${o.dpi} DPI at ${o.size}`,
       rgb: () => `${o.mode} file · ~${o.pct}% very bright colors that CMYK can't match`,
       color_ok: () => o.mode === 'RGB' ? 'RGB file, colors within print range' : `${o.mode} file`,
       text_ok: () => `${o.n} word${o.n === 1 ? '' : 's'} read, none too small`
@@ -1749,7 +1789,7 @@
       if (ps.k === 'color_ok') { const same = ps.vals.every(v => v.mode === ps.vals[0].mode); return L[lang].colorOk(same ? ps.vals[0].mode : ps.vals.map(v => `${sideName(p, v.side, lang)} ${v.mode}`).join(', ')); }
       if (ps.k !== 'res_ok') return L[lang].t[ps.k];
       const same = ps.vals.every(v => v.dpi === ps.vals[0].dpi) || ps.vals.length === 1;
-      return L[lang].resOk(same ? `${ps.vals[0].dpi} DPI` : ps.vals.map(v => `${sideName(p, v.side, lang)} ${v.dpi} DPI`).join(', '));
+      return L[lang].resOk(same ? dpiTxt(ps.vals[0].dpi, lang) : ps.vals.map(v => `${sideName(p, v.side, lang)} ${dpiTxt(v.dpi, lang)}`).join(', '));
     };
     return { items: items.map((x, i) => Object.assign(x, { no: i + 1 })), passed: passed.filter(ps => !items.some(x => x.k === failed[ps.k])).map(okTitle) };
   }
@@ -2005,7 +2045,7 @@
       // one list per side, next to that side's artwork
       res.forEach((r, i) => {
         const its = sideItems[i].map(x => ({ no: noOf(x, i), col: SEV[x.sev], title: x.title, body: x.text }));
-        r.issues.filter(it => it.sev === 'ok').forEach(it => its.push({ no: '✓', col: SEV.ok, title: it.k === 'res_ok' ? T.resOk(`${it.o.dpi} DPI`) : it.k === 'color_ok' ? T.colorOk(it.o.mode) : T.t[it.k], body: '', small: true }));
+        r.issues.filter(it => it.sev === 'ok').forEach(it => its.push({ no: '✓', col: SEV.ok, title: it.k === 'res_ok' ? T.resOk(dpiTxt(it.o.dpi, lang)) : it.k === 'color_ok' ? T.colorOk(it.o.mode) : T.t[it.k], body: '', small: true }));
         if (!sideItems[i].length) its.unshift({ no: '✓', col: SEV.ok, title: T.ready, body: '' });
         drawList(its, cells[i].y + U(40), cells[i].y + cells[i].h - U(6));
       });
