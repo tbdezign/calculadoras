@@ -124,7 +124,7 @@
     var order = data && data.order_name ? 'ORDER ' + data.order_name : 'YOUR ORDER', h = '';
     if (step === 'rate' || step === 'more') {
       eyebrow.textContent = order + (total > 1 ? ' · ' + (total - data.items.length + 1) + ' OF ' + total : '');
-      h += '<h2 class="tbrp__h" id="tbrp-h">Rate your product</h2>' + itemHtml(current) + stars(rating, 'main');
+      h += '<h2 class="tbrp__h" id="tbrp-h">How did it <em>turn out?</em></h2>' + itemHtml(current) + stars(rating, 'main');
       if (step === 'rate') h += '<p class="tbrp__muted tbrp__hint">Tap a star</p>';
       else {
         h += '<div><div class="tbrp__label">What stood out? <span class="tbrp__opt">(optional)</span></div><div class="tbrp__chips">'
