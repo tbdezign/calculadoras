@@ -148,7 +148,7 @@ async function syncRatings() {
     }
     written++;
   }
-  if (written) await db(`settings?on_conflict=key`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "reviews_ratings", value: next }) });
+  if (written) await db(`settings?on_conflict=key`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=representation" }, body: JSON.stringify({ key: "reviews_ratings", value: next }) });
   return written;
 }
 
