@@ -68,7 +68,7 @@
   .tbrp__btn--line { background: #fff; color: #051024; border: 1.5px solid #051024; }
   .tbrp__btn[disabled] { opacity: .6; cursor: wait; }
   .tbrp__card { border: 1px solid #dde3ea; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .tbrp__card .tbrp__text { height: 70px; }
+  .tbrp__card .tbrp__text { height: 70px; } .tbrp__addpic { background: #f4f6f8; border-radius: 12px; padding: 12px 14px; font-size: 14px; } .tbrp__addpic .tbrp__link { padding: 0; text-align: left; line-height: 1.5; }
   .tbrp__error { margin: 0; padding: 10px 12px; border-radius: 10px; background: #fdecec; color: #a12622; font-size: 13.5px; }
   .tbrp__note { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #4a5566; margin: 0; }
   .tbrp__note svg { width: 15px; height: 15px; fill: none; stroke: #2b7fa0; stroke-width: 2; }
@@ -96,7 +96,7 @@
 
   var API = root.getAttribute('data-api');
   var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
-  var data = null, total = 0, current = null, step = 'rate', rating = 0, tags = [], photos = [], text = '', quick = {}, lastRating = 0, busy = false, error = '', fo = '', fe = '';
+  var data = null, total = 0, current = null, step = 'rate', rating = 0, tags = [], photos = [], text = '', quick = {}, lastRating = 0, busy = false, error = '', fo = '', fe = '', lastPhotos = 0, lastLine = '', addPicMsg = '';
   var body = root.querySelector('[data-body]'), eyebrow = root.querySelector('[data-eyebrow]');
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
@@ -105,7 +105,7 @@
     root.hidden = true; document.documentElement.style.overflow = '';
     if (history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
   }
-  root.addEventListener('click', function (e) { if (e.target === root || e.target.closest('[data-close]')) close(); });
+  root.addEventListener('click', function (e) { if (e.target === root || e.target.closest('[data-close]')) { close(); if (e.target.closest('[data-shop]')) { var g = document.querySelector('.ww-grid'); if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !root.hidden) close(); });
 
   function stars(n, id, small) {
@@ -138,20 +138,24 @@
       }
     } else if (step === 'quick') {
       eyebrow.textContent = 'THANK YOU' + (data.first_name ? ', ' + String(data.first_name).split(' ')[0].toUpperCase() : '');
-      h += '<h2 class="tbrp__h" id="tbrp-h">Review <em>received.</em></h2><p class="tbrp__muted">' + (lastRating >= 4
-        ? 'It\'s now live on our site. It really helps other small businesses, and it helps us too.'
-        : 'We read every review personally. If anything wasn\'t right, we\'ll reach out to make it right.') + '</p>';
-      if (data.items.length) {
-        h += '<div><div class="tbrp__label">' + (data.items.length === 1 ? 'And the other one?' : 'And the rest of your order?') + '</div><p class="tbrp__muted">One tap each. Comments are optional.</p></div>';
-        data.items.forEach(function (it) {
-          var q = quick[it.line_item_id] || (quick[it.line_item_id] = { r: 0, c: '', open: false });
-          h += '<div class="tbrp__card">' + itemHtml(it) + '<div class="tbrp__row">' + stars(q.r, it.line_item_id, true)
-            + (q.open ? '' : '<button type="button" class="tbrp__link" data-qc="' + esc(it.line_item_id) + '">+ Comment</button>') + '</div>'
-            + (q.open ? '<textarea class="tbrp__text" maxlength="3000" placeholder="What stood out?" data-qtext="' + esc(it.line_item_id) + '"></textarea>' : '') + '</div>';
-        });
-        h += err() + '<button type="button" class="tbrp__btn" data-qsend' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : (data.items.length === 1 ? 'Send rating' : 'Send ratings')) + '</button>'
-          + '<button type="button" class="tbrp__link tbrp__link--muted" data-close>Skip for now</button>';
-      } else h += '<button type="button" class="tbrp__btn tbrp__btn--line" data-close>Done</button>';
+      if (lastRating >= 4) {
+        h += '<h2 class="tbrp__h" id="tbrp-h">Review <em>posted.</em></h2><p class="tbrp__muted">It&#39;s live on our site now. Thanks for helping other businesses choose with confidence.</p>';
+        if (!lastPhotos || addPicMsg) h += '<div class="tbrp__addpic">' + (addPicMsg ? '<span>' + esc(addPicMsg) + '</span>' : '<label class="tbrp__link">Have a photo of your team in uniform? Add it to your review →<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-addpics></label>') + '</div>';
+        if (data.items.length) {
+          h += '<div><div class="tbrp__label">' + (data.items.length === 1 ? 'And the other one?' : 'And the rest of your order?') + '</div><p class="tbrp__muted">One tap each. Comments are optional.</p></div>';
+          data.items.forEach(function (it) {
+            var q = quick[it.line_item_id] || (quick[it.line_item_id] = { r: 0, c: '', open: false });
+            h += '<div class="tbrp__card">' + itemHtml(it) + '<div class="tbrp__row">' + stars(q.r, it.line_item_id, true)
+              + (q.open ? '' : '<button type="button" class="tbrp__link" data-qc="' + esc(it.line_item_id) + '">+ Comment</button>') + '</div>'
+              + (q.open ? '<textarea class="tbrp__text" maxlength="3000" placeholder="What stood out?" data-qtext="' + esc(it.line_item_id) + '"></textarea>' : '') + '</div>';
+          });
+          h += err() + '<button type="button" class="tbrp__btn" data-qsend' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : (data.items.length === 1 ? 'Send rating' : 'Send ratings')) + '</button>';
+        }
+        h += '<button type="button" class="tbrp__btn' + (data.items.length ? ' tbrp__btn--line' : '') + '" data-close data-shop>Shop more styles</button>';
+      } else {
+        h += '<h2 class="tbrp__h" id="tbrp-h">Review <em>received.</em></h2><p class="tbrp__muted">Thanks for the honest feedback. We&#39;ll review it and post it shortly. If something went wrong with your order, reply to your order email and we&#39;ll make it right.</p>'
+          + '<button type="button" class="tbrp__btn tbrp__btn--line" data-close>Close</button>';
+      }
     } else if (step === 'thanks') {
       eyebrow.textContent = 'THANK YOU';
       h += '<h2 class="tbrp__h" id="tbrp-h">You\'re <em>all set.</em></h2><p class="tbrp__muted">' + esc(error || "That's your whole order rated. We really appreciate it.") + '</p><button type="button" class="tbrp__btn tbrp__btn--line" data-close>Done</button>';
@@ -209,7 +213,7 @@
           if (!res.ok) { error = res.j.error || 'Something went wrong. Please try again.'; render(); return; }
           var done = current.line_item_id;
           data.items = data.items.filter(function (it) { return it.line_item_id !== done; });
-          lastRating = rating; step = 'quick'; quick = {}; render(); body.parentNode.scrollTop = 0;
+          lastRating = rating; lastPhotos = photos.length; lastLine = done; addPicMsg = ''; step = 'quick'; quick = {}; render(); body.parentNode.scrollTop = 0;
         })
         .catch(function () { busy = false; error = 'Connection problem. Please try again.'; render(); });
       return;

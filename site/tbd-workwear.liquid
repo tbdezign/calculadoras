@@ -385,7 +385,7 @@
   .ww-wcard .go { font-size: 13px; font-weight: 600; color: #1a7698; text-decoration: none; margin-top: 6px; }
   .ww-wcard .go:hover { text-decoration: underline; }
   .ww-wall-more { display: flex; justify-content: center; margin-top: 18px; }
-  .ww-wall-cta { text-align: center; margin: 22px 0 0; font-size: 14px; color: #4b5563; }
+  .ww-wall-cta { text-align: left; margin: 18px 0 0; font-size: 14px; color: #4b5563; } .ww-wall--one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; } .ww-wall--one .ww-wall-grid { grid-template-columns: 1fr; margin-top: 0; } .ww-wall--two .ww-wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 760px) { .ww-wall--one { display: block; } .ww-wall--one .ww-wall-grid { margin-top: 16px; } .ww-wall--two .ww-wall-grid { grid-template-columns: 1fr; } }
   .ww-wall-cta a { color: #1a7698; font-weight: 600; }
   @media (max-width: 1000px) { .ww-wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 640px) { .ww-wall-grid { grid-template-columns: 1fr; } .ww-wcard { padding: 16px; } }
@@ -443,6 +443,13 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/gh/tbdezign/calculadoras@402e2f3/site/brief.js" defer></script>
+{%- comment -%} Matching style + Style family (product metafields on the ww-* products, collection "workwear-styles-data") for the "Add another style" order {%- endcomment -%}
+<script>window.WW_META = {
+{%- for p in collections['workwear-styles-data'].products limit: 100 -%}
+{%- assign mp = p.metafields.custom.matching_style.value -%}
+{{ p.handle | remove_first: 'ww-' | upcase | json }}: { "family": {{ p.metafields.custom.style_family.value | default: '' | json }}, "match": {{ mp.handle | default: '' | remove_first: 'ww-' | upcase | json }} }{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+};</script>
 {% raw %}
 <script>
 (function () {
@@ -617,6 +624,7 @@
     }).catch(function () {});
   }
   // reviews wall at the end of the catalog (written reviews only, newest first): each card shows the style + color ordered and links to it
+  //    1 review: header left + card right · 2 reviews: header on top + 2 cards · 3+: grid (3 / 2 / 1)
   function wallHtml() {
     var all = [];
     STYLES.forEach(function (s) { ((s.rating && s.rating.reviews) || []).forEach(function (v) { if (v.title || v.text) all.push({ v: v, s: s }); }); });
@@ -624,7 +632,9 @@
     all.sort(function (a, b) { return (+b.v.date || 0) - (+a.v.date || 0); });
     var ms = revMethods(all.map(function (x) { return x.v; })), keys = Object.keys(ms), tot = DATA.reviews;
     var list = WALL.m ? all.filter(function (x) { return x.v.method === WALL.m; }) : all;
-    var h = '<section class="ww-wall" aria-labelledby="ww-wall-h"><div class="ww-wall-h"><div><div class="eb">FROM OUR CLIENTS</div><h2 id="ww-wall-h">Worn by businesses <em>like yours.</em></h2><p>See exactly what each client ordered: style, color, and print.</p></div>'
+    var mode = all.length === 1 ? 'one' : all.length === 2 ? 'two' : '';
+    var cta = '<p class="ww-wall-cta">Ordered from us? <a href="?review=find">Leave a review</a></p>';
+    var h = '<section class="ww-wall' + (mode ? ' ww-wall--' + mode : '') + '" aria-labelledby="ww-wall-h"><div class="ww-wall-h"><div><div class="eb">FROM OUR CLIENTS</div><h2 id="ww-wall-h">Worn by businesses <em>like yours.</em></h2><p>See exactly what each client ordered: style, color, and print.</p>' + (mode === 'one' ? cta : '') + '</div>'
       + (tot && tot.count >= REV_MIN ? '<div class="ww-wall-sum"><span class="big">' + (+tot.avg).toFixed(1) + '</span><span>' + starsHtml(tot.avg) + '<small>' + tot.count + ' customer review' + (tot.count === 1 ? '' : 's') + '</small></span></div>' : '') + '</div>';
     if (keys.length >= 2) h += '<div class="ww-revf">' + [['', 'All']].concat(keys.map(function (k) { return [k, k + ' (' + ms[k] + ')']; })).map(function (o) { return '<button type="button" class="' + (WALL.m === o[0] ? 'on' : '') + '" data-wallf="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
     h += '<div class="ww-wall-grid">' + list.slice(0, WALL.n).map(function (x) {
@@ -639,7 +649,7 @@
         + '<a class="go" href="' + link + '">Order this style →</a></div></div></article>';
     }).join('') + '</div>';
     if (list.length > WALL.n) h += '<div class="ww-wall-more"><button type="button" class="ww-link" data-wallmore>Show more reviews</button></div>';
-    h += '<p class="ww-wall-cta">Ordered from us? <a href="?review=find">Leave a review</a></p>';
+    if (mode !== 'one') h += cta;
     return h + '</section>';
   }
   function heroHtml(order) {
@@ -957,6 +967,43 @@
       return '<div class="ww-qline"><div class="ww-lhead" style="margin-bottom:6px"><div><span class="ww-thumb">' + imgHtml(st, l.color) + '</span><div><b style="font-size:13px">' + esc(st.name) + '</b><br><small style="color:#4b5563" id="pcs' + l.id + '">' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small></div></div></div>' + sizesHtml(l) + '</div>';
     }).join('') + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:14px">Total: <b id="ww-qtotal">' + pcs(total()) + '</b></span><button class="ww-pill on" data-quick="0">Done</button></div></div>';
   }
+  // ── "Add another style" order: 1 matching version (Women's ↔ Men's), 2 same style other sleeve, 3 same category,
+  //    within each: styles that come in a color already chosen, then the catalog's featured order. Styles in the order are hidden.
+  //    Matching style / Style family come from Shopify product metafields (WW_META); without them, from the style names.
+  var WW_META = window.WW_META || {};
+  function wwCat(s) { return s.type === 'Long sleeve' ? 'T-shirt' : s.type; }
+  function wwSleeve(s) { return s.type === 'Long sleeve' || /long sleeve/i.test(s.name) ? 'long' : 'short'; }
+  function wwGender(s) { var n = String(s.name).toLowerCase(); return /women|ladies/.test(n) ? 'w' : /youth|kids/.test(n) ? 'y' : /\bmen.?s\b/.test(n) ? 'm' : 'u'; }
+  function wwFamily(s) {
+    var m = WW_META[s.code]; if (m && m.family) return m.family.toLowerCase();
+    return String(s.name).toLowerCase().replace(/women.?s|ladies.?|\bmen.?s\b|youth|unisex|long sleeve|short sleeve|t-shirt|\btee\b|\b[a-z]*\d+[a-z]*\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function wwMatches(a, b) {
+    var ma = (WW_META[a.code] || {}).match, mb = (WW_META[b.code] || {}).match;
+    if (ma || mb) return ma === b.code || mb === a.code;
+    return wwCat(a) === wwCat(b) && wwFamily(a) === wwFamily(b) && wwSleeve(a) === wwSleeve(b) && wwGender(a) !== wwGender(b);
+  }
+  function wwHasColor(s, colors) {
+    return colors.length && s.colors.some(function (c) { var n = slug(c.name); return colors.some(function (k) { k = slug(k); return n === k || (' ' + n + ' ').indexOf(' ' + k + ' ') >= 0 || (' ' + k + ' ').indexOf(' ' + n + ' ') >= 0; }); });
+  }
+  function pickOrder() {
+    var inOrder = O.lines.map(function (l) { return l.code; }), refs = O.lines.map(function (l) { return byCode[l.code]; }).filter(Boolean), colors = O.lines.map(function (l) { return l.color; }).filter(Boolean);
+    return STYLES.map(function (s, i) {
+      if (inOrder.indexOf(s.code) >= 0) return null;
+      var g = 4, m = null;
+      refs.forEach(function (r) {
+        if (wwMatches(s, r)) { if (g > 1) { g = 1; m = r; } }
+        else if (wwCat(s) === wwCat(r) && wwFamily(s) === wwFamily(r) && wwSleeve(s) !== wwSleeve(r)) g = Math.min(g, 2);
+        else if (wwCat(s) === wwCat(r)) g = Math.min(g, 3);
+      });
+      return { s: s, g: g, m: m, c: wwHasColor(s, colors) ? 0 : 1, i: i };
+    }).filter(Boolean).sort(function (a, b) { return a.g - b.g || a.c - b.c || a.i - b.i; });
+  }
+  // one badge per card: "Matches your polo" wins over "Great for embroidery"; no badge for the other groups
+  function pickBadge(x) {
+    if (x.m) { var t = { 'Polo': 'polo', 'T-shirt': 'tee', 'Long sleeve': 'tee', 'Scrub top': 'scrub top', 'Hoodie': 'hoodie' }[x.m.type] || 'shirt'; return '<span class="ww-best">Matches your <b>' + t + '</b></span>'; }
+    return bestHtml(x.s);
+  }
   function renderPanel() {
     renderSteps();
     var p = document.getElementById('ww-panel'), h = '', m = method(), t = total();
@@ -975,9 +1022,9 @@
       else if (O.lines.length) h += '<div class="ww-q" style="margin-top:22px;display:flex;justify-content:space-between;align-items:center">Add another style<button class="ww-link" data-pick>Close</button></div>';
       if (!collapsed) {
       var inOrder = O.lines.map(function (l) { return l.code; });
-      var pick = STYLES.filter(function (s) { return inOrder.indexOf(s.code) < 0; }).concat(STYLES.filter(function (s) { return inOrder.indexOf(s.code) >= 0; }));
-      h += '<div class="ww-slider"><button class="ww-arrow prev" data-slide="-1" aria-label="Previous styles" hidden>\u2039</button><div class="ww-track" id="ww-track">' + pick.map(function (s) {
-        return '<div class="ww-mcard"><div class="ww-img">' + bestHtml(s) + imgHtml(s) + '</div><b>' + esc(s.name) + '</b><small>' + esc([s.type, s.fit].filter(Boolean).join(' · ')) + ' · ' + s.colors.length + ' colors</small>' + rateHtml(s) + '<button class="ww-add" data-add="' + esc(s.code) + '">+ Add to order</button></div>';
+      var pick = pickOrder();
+      h += '<div class="ww-slider"><button class="ww-arrow prev" data-slide="-1" aria-label="Previous styles" hidden>\u2039</button><div class="ww-track" id="ww-track">' + pick.map(function (x) { var s = x.s;
+        return '<div class="ww-mcard"><div class="ww-img">' + pickBadge(x) + imgHtml(s) + '</div><b>' + esc(s.name) + '</b><small>' + esc([s.type, s.fit].filter(Boolean).join(' · ')) + ' · ' + s.colors.length + ' colors</small>' + rateHtml(s) + '<button class="ww-add" data-add="' + esc(s.code) + '">+ Add to order</button></div>';
       }).join('')
         + '<div class="ww-mcard ww-more"><a class="ww-link" href="#">Browse the full catalog</a></div>'
         + '</div><button class="ww-arrow next" data-slide="1" aria-label="More styles">\u203a</button></div>';
@@ -1925,7 +1972,7 @@
     if (ds.zoompic) { var zl = lineById(ds.zoompic), zs = byCode[zl.code], zp = photoFor(zs, zl.color, ds.zside || 'front');
       openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(zs.name) + ' · ' + esc(zl.color) + '</b>' + (zp ? '<img src="' + esc(zp.url) + '" alt="">' : '<div style="width:min(70vw,420px);margin:auto">' + shapeSvg(zs.type, hexOf(zs, zl.color)) + '</div>') + '</div>'); return; }
     if (ds.specs) { var ss = byCode[ds.specs]; if (ss) openZoom(specsModal(ss)); return; }
-    if (ds.reviews) { var rs = byCode[ds.reviews]; if (rs && rs.rating && rs.rating.count) openZoom(reviewsModal(rs)); return; }
+    if (ds.reviews) { var wlh = document.getElementById('ww-wall-h'); if (wlh && location.hash.indexOf('#order') !== 0) { wlh.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } var rs = byCode[ds.reviews]; if (rs && rs.rating && rs.rating.count) openZoom(reviewsModal(rs)); return; }
     if (ds.wallf != null) { WALL.m = ds.wallf; WALL.n = 6; renderCatalog(); var wl = document.getElementById('ww-wall-h'); if (wl) wl.scrollIntoView({ block: 'start' }); return; }
     if ('wallmore' in ds) { WALL.n += 6; renderCatalog(); return; } if (ds.revpic) { openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><img src="' + esc(ds.revpic) + '" alt="Customer photo"></div>'); return; }
     if (ds.chart) { var cs = byCode[ds.chart]; if (cs && (cs.sizeTable || cs.sizeChart)) openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(cs.name) + ' · size chart</b>' + (cs.sizeTable ? sizeTableHtml(cs) : '<img src="' + esc(cs.sizeChart) + '" alt="Size chart for ' + esc(cs.name) + '">') + '</div>'); return; }

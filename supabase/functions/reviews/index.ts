@@ -4,6 +4,9 @@
 //                                           → 4–5 stars go live right away ("approved"); 1–3 stars wait as "pending" for Thami. Emails the studio either way.
 //   GET  ?list=workwear[&handle=ww-64000]   → approved reviews, newest first (max 300) + summary (avg, count, per star, per method)
 //   GET  ?summary=workwear                  → { handle: { avg, count } } for the stars on every style card
+//   GET  ?find=<order no>&email=            → review link for the "Leave a review" button on the site
+//   GET  ?moderate=<id>&do=approve|reject&k= → one-click links in the studio email (HMAC-signed)
+//   POST { token, line_item_id, add_photos:[dataURL] } → add photos to a review already posted
 // Tables: review_requests (one per delivered order, token = the private link), reviews; view reviews_public (approved only).
 // Photos go to the public bucket "review-photos" (only approved reviews ever point at them on the site).
 // Deployed on Supabase as a one-line import of this file pinned to a commit (same as apparel-checkout).
@@ -44,6 +47,16 @@ async function savePhoto(token: string, n: number, data: unknown) {
   return `${SB_URL}/storage/v1/object/public/review-photos/${path}`;
 }
 
+// one-click moderation links in the studio email, signed so only that email can use them
+const FN_URL = `${SB_URL}/functions/v1/reviews`;
+async function sign(id: string, action: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(SB_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${id}:${action}`));
+  return Array.from(new Uint8Array(sig)).slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const modLink = async (id: string, action: string) => `${FN_URL}?moderate=${id}&do=${action}&k=${await sign(id, action)}`;
+const page = (title: string, msg: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Arial,sans-serif;max-width:520px;margin:60px auto;padding:0 20px;color:#051024"><h2>${title}</h2><p>${msg}</p><p><a href="https://tbdezign.com/pages/workwear">tbdezign.com/pages/workwear</a></p></body>`, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+
 async function notifyStudio(rv: Record<string, unknown>, orderName: string) {
   if (!RESEND) return;
   const stars = "★".repeat(Number(rv.rating)) + "☆".repeat(5 - Number(rv.rating));
@@ -53,9 +66,12 @@ async function notifyStudio(rv: Record<string, unknown>, orderName: string) {
 <p><b>${esc(rv.title)}</b><br>${esc(rv.body).replace(/\n/g, "<br>")}</p>
 <p>${esc(rv.style)} · ${esc(rv.color)} · ${esc(rv.method)} · ${esc(rv.qty)} pcs</p>
 <p>${esc(rv.display_name)}${rv.business ? " · " + esc(rv.business) : ""}</p>
-<p>${(rv.photos as string[]).length} photo(s). ${rv.status === "approved"
-  ? "To take it down: Supabase → table <b>reviews</b> → status = rejected."
-  : "It stays hidden until you approve it: Supabase → table <b>reviews</b> → status = approved."}</p></div>`;
+<p>${(rv.photos as string[]).length} photo(s).</p>
+${rv.id ? (rv.status === "approved"
+  ? `<p><a href="${await modLink(String(rv.id), "reject")}" style="color:#a12622">Take it down</a> (only for spam, profanity or a review that isn't about a real order)</p>`
+  : `<p><a href="${await modLink(String(rv.id), "approve")}" style="display:inline-block;background:#6f9a2c;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Publish review</a>
+&nbsp; <a href="${await modLink(String(rv.id), "reject")}" style="color:#a12622">Reject</a></p>
+<p style="color:#5b6676;font-size:12px">Publish every genuine review, negative ones too. Reject only spam, profanity or reviews that aren't about a real order.</p>`) : ""}</div>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: FROM, to: [STUDIO], subject: `${rv.status === "approved" ? "New review (live)" : "Review to approve"} ${stars} — ${orderName}`, html }),
@@ -94,6 +110,16 @@ Deno.serve(async (req) => {
       return json({ order_name: rq.order_name, first_name: rq.first_name, display_as: maskName(rq.first_name), flow: rq.flow, items, reviewed: doneIds.size, tags: TAGS });
     }
 
+    // one-click Publish / Reject from the studio email
+    if (req.method === "GET" && u.searchParams.get("moderate")) {
+      const id = clip(u.searchParams.get("moderate"), 40), action = clip(u.searchParams.get("do"), 10);
+      if (!isUuid(id) || !["approve", "reject"].includes(action) || u.searchParams.get("k") !== await sign(id, action)) return page("Link not valid", "This moderation link isn't valid.");
+      const patch = action === "approve" ? { status: "approved", approved_at: new Date().toISOString() } : { status: "rejected" };
+      const rows = await db(`reviews?id=eq.${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+      if (!rows?.length) return page("Not found", "That review doesn't exist anymore.");
+      return page(action === "approve" ? "Review published" : "Review taken down", action === "approve" ? "It's live on the site now (may take 2 minutes to show)." : "It no longer shows on the site.");
+    }
+
     // "Leave a review" link on the site: find the review link from order number + email (only for orders that already got a request)
     if (req.method === "GET" && u.searchParams.get("find")) {
       const ord = clip(u.searchParams.get("find"), 20).replace(/[^0-9]/g, "");
@@ -122,6 +148,17 @@ Deno.serve(async (req) => {
 
     if (req.method === "POST") {
       const b = await req.json();
+      // photo added after posting ("Have a photo of your team? Add it to your review")
+      if (Array.isArray(b.add_photos)) {
+        const token = clip(b.token, 40), line = clip(b.line_item_id, 80);
+        if (!isUuid(token)) return json({ error: "This review link isn't valid." }, 400);
+        const [rv] = await db(`reviews?request_token=eq.${token}&line_item_id=eq.${encodeURIComponent(line)}&select=id,photos`);
+        if (!rv) return json({ error: "Review not found." }, 404);
+        const photos: string[] = rv.photos || [];
+        for (const [n, p] of b.add_photos.slice(0, 4 - photos.length).entries()) { const url = await savePhoto(token, 10 + n, p); if (url) photos.push(url); }
+        await db(`reviews?id=eq.${rv.id}`, { method: "PATCH", body: JSON.stringify({ photos }) });
+        return json({ ok: true, photos: photos.length });
+      }
       const token = clip(b.token, 40);
       if (!isUuid(token)) return json({ error: "This review link isn't valid." }, 400);
       const [rq] = await db(`review_requests?token=eq.${token}&select=*`);
@@ -146,11 +183,11 @@ Deno.serve(async (req) => {
         approved_at: rating >= 4 ? new Date().toISOString() : null,
         photos, display_name: clip(rq.first_name, 40) || clip(b.display_name, 60) || "Verified customer", business: clip(b.business, 80),
       };
-      await db("reviews", { method: "POST", body: JSON.stringify(rv) });
+      const [saved] = await db("reviews", { method: "POST", body: JSON.stringify(rv) });
       // the request is complete once every item has a review (stops the reminder)
       const count = (await db(`reviews?request_token=eq.${token}&select=id`)).length;
       if (count >= (rq.items || []).length) await db(`review_requests?token=eq.${token}`, { method: "PATCH", body: JSON.stringify({ completed_at: new Date().toISOString() }) });
-      await notifyStudio(rv, rq.order_name || "");
+      await notifyStudio({ ...rv, id: saved?.id }, rq.order_name || "");
       return json({ ok: true, remaining: Math.max(0, (rq.items || []).length - count) });
     }
 
