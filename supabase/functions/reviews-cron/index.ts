@@ -5,7 +5,7 @@
 // Sending is OFF until settings.reviews_email.enabled = true. While settings.reviews_email.test_to is set,
 // every email goes to that address instead of the customer (for testing).
 // Auth: header x-cron-key must match settings.reviews_email.cron_key (or a CRON_KEY secret, if set). pg_cron sends it.
-// Shopify access: same Dev Dashboard app as apparel-checkout (read_orders), client credentials grant.
+// Shopify access: same Dev Dashboard app as apparel-checkout (read_orders, write_products), client credentials grant.
 import { requestEmail, type Item } from "./email.ts";
 
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
@@ -114,6 +114,44 @@ async function sync() {
   return created;
 }
 
+// 3. ratings: each product's approved reviews → Shopify standard metafields reviews.rating + reviews.rating_count.
+//    The theme reads them for the stars on cards / product pages, and Shopify adds them to the product's Google data.
+//    Only changed products are written (last values kept in settings.reviews_ratings).
+async function syncRatings() {
+  const rows: any[] = await db(`reviews?select=product_handle,rating,status&product_handle=not.is.null`);
+  const by: Record<string, { n: number; sum: number }> = {};
+  for (const r of rows) {
+    const h = r.product_handle; by[h] ||= { n: 0, sum: 0 };
+    if (r.status === "approved") { by[h].n++; by[h].sum += r.rating; }
+  }
+  const [st] = await db(`settings?key=eq.reviews_ratings&select=value`);
+  const prev: Record<string, string> = st?.value || {}, next: Record<string, string> = { ...prev };
+  let written = 0;
+  for (const h of new Set([...Object.keys(by), ...Object.keys(prev)])) {
+    const b = by[h] || { n: 0, sum: 0 }, avg = b.n ? (Math.round((b.sum / b.n) * 10) / 10).toFixed(1) : "", sig = b.n ? `${avg}|${b.n}` : "";
+    if ((prev[h] || "") === sig) continue;
+    const d = await gql(`query($h:String!){ productByIdentifier(identifier:{handle:$h}){ id } }`, { h });
+    const id = d.productByIdentifier?.id;
+    if (!id) { delete next[h]; continue; }
+    if (b.n) {
+      const r = await gql(`mutation($m:[MetafieldsSetInput!]!){ metafieldsSet(metafields:$m){ userErrors{ field message } } }`, { m: [
+        { ownerId: id, namespace: "reviews", key: "rating", type: "rating", value: JSON.stringify({ value: avg, scale_min: "1.0", scale_max: "5.0" }) },
+        { ownerId: id, namespace: "reviews", key: "rating_count", type: "number_integer", value: String(b.n) },
+      ] });
+      if (r.metafieldsSet.userErrors.length) throw new Error("metafields " + JSON.stringify(r.metafieldsSet.userErrors));
+      next[h] = sig;
+    } else {
+      await gql(`mutation($m:[MetafieldIdentifierInput!]!){ metafieldsDelete(metafields:$m){ userErrors{ field message } } }`, { m: [
+        { ownerId: id, namespace: "reviews", key: "rating" }, { ownerId: id, namespace: "reviews", key: "rating_count" },
+      ] });
+      delete next[h];
+    }
+    written++;
+  }
+  if (written) await db(`settings?on_conflict=key`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ key: "reviews_ratings", value: next }) });
+  return written;
+}
+
 async function sendEmail(to: string, m: { subject: string; html: string }) {
   if (!RESEND) throw new Error("RESEND_API_KEY missing");
   const r = await fetch("https://api.resend.com/emails", {
@@ -150,7 +188,8 @@ Deno.serve(async (req) => {
     if (!key || req.headers.get("x-cron-key") !== key) return json({ error: "unauthorized" }, 401);
     const created = await sync();
     const out = await send(cfg);
-    return json({ ok: true, created, ...out });
+    const ratings = await syncRatings();
+    return json({ ok: true, created, ...out, ratings });
   } catch (e) {
     console.error(e);
     return json({ error: String(e).slice(0, 300) }, 500);

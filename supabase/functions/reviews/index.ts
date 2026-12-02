@@ -82,6 +82,7 @@ ${rv.id ? (rv.status === "approved"
 function maskName(n: unknown) {
   const w = String(n || "").trim().split(/\s+/)[0] || "";
   if (!w) return "Verified customer";
+  if (w.includes("*")) return w;   // already masked (imported from Doran)
   const a = w[0].toUpperCase();
   return w.length <= 2 ? a + "***" : a + "***" + w[w.length - 1].toLowerCase();
 }
