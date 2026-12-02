@@ -2,7 +2,7 @@
 // Public (the website calls it). Returns retail prices only — never costs, vendors or memos.
 // pricing.js is loaded straight from the calculators' repo, pinned to a commit: the function and the calculators run the same file.
 // When pricing.js changes: push, then change the commit below and redeploy.
-import "./pricing.js";  // the website's copy of pricing.js (next to this file). The root pricing.js has the newer silk rate table, not on the site yet.
+import "./pricing.js";  // the website's copy of pricing.js (next to this file): keep it the same as the root pricing.js.
 const P = (globalThis as any).TBDPricing;
 
 const CORS = {
@@ -93,6 +93,19 @@ async function catalog() {
     days: { silk: P.CONFIG.silk.days, dtf: P.CONFIG.dtf.days, emb: P.CONFIG.emb.days } };
 }
 
+// Silk screen: dark shirts get a flash. Decided here from the color saved for the style (the browser's value is not trusted).
+async function markDark(items: any[]) {
+  const codes = [...new Set(items.map((it: any) => String(it.code || "").toUpperCase()).filter(Boolean))];
+  let rows: any[] = [];
+  try { rows = codes.length ? await rest(`site_products?key=in.${inList(codes)}&select=key,data`) : []; } catch { rows = []; }
+  const by: Record<string, any[]> = {};
+  for (const r of rows) by[String(r.key).toUpperCase()] = (r.data && r.data.colors) || [];
+  return items.map((it: any) => {
+    const c = (by[String(it.code || "").toUpperCase()] || []).find((x: any) => x && x.name === it.color);
+    return { ...it, dark: P.isDark(c && c.hex, it.color) };
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
@@ -110,7 +123,8 @@ Deno.serve(async (req) => {
   try {
     const total = order.items.reduce((s: number, it: any) => s + (+it?.qty?.std || 0) + (+it?.qty?.x2 || 0) + (+it?.qty?.x3 || 0), 0);
     const method = order.method || P.chooseMethod({ deco: order.deco, logoType: order.logoType, colors: order.colors, mixedShades: !!order.mixedShades, total });
-    const q = P.quoteOrder({ ...order, method, dtfSrc: undefined }, { [method]: await products(method) });
+    const pricedItems = method === "silk" ? await markDark(order.items) : order.items;
+    const q = P.quoteOrder({ ...order, items: pricedItems, method, dtfSrc: undefined }, { [method]: await products(method) });
     // Public answer: no cost, no vendor data.
     const { cost, ...pub } = q;
     pub.lines = q.lines.map((l: any) => ({ code: l.code, name: l.name, color: l.color, size: l.size, q: l.q, unit: l.unit, amount: l.amount }));

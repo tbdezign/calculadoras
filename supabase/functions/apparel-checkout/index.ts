@@ -4,7 +4,7 @@
 // Shopify access: Dev Dashboard app "TBDezign Apparel Checkout" (write_draft_orders, read_orders, write_products, write_publications), client credentials grant.
 // Two ways out: mode "cart" returns cart lines (price variants on hidden products) for /cart/add.js; otherwise a draft-order checkout link.
 // Secrets: SHOPIFY_SHOP, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET. The token lasts 24h and is renewed here.
-import "./pricing.js";  // the website's copy of pricing.js (next to this file). The root pricing.js has the newer silk rate table, not on the site yet.
+import "./pricing.js";  // the website's copy of pricing.js (next to this file): keep it the same as the root pricing.js.
 const P = (globalThis as any).TBDPricing;
 
 const CORS = {
@@ -492,6 +492,20 @@ const SIZE_LABEL: Record<string, string> = { std: "", x2: "2XL", x3: "3XL" };
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 const clip = (s: unknown, n = 500) => String(s ?? "").slice(0, n);
 
+const inList = (codes: string[]) => "(" + codes.map(c => '"' + c.replace(/"/g, "") + '"').join(",") + ")";
+// Silk screen: dark shirts get a flash. Decided here from the color saved for the style (the browser's value is not trusted).
+async function markDark(items: any[]) {
+  const codes = [...new Set(items.map((it: any) => String(it.code || "").toUpperCase()).filter(Boolean))];
+  let rows: any[] = [];
+  try { rows = codes.length ? await rest(`site_products?key=in.${inList(codes)}&select=key,data`) : []; } catch { rows = []; }
+  const by: Record<string, any[]> = {};
+  for (const r of rows) by[String(r.key).toUpperCase()] = (r.data && r.data.colors) || [];
+  return items.map((it: any) => {
+    const c = (by[String(it.code || "").toUpperCase()] || []).find((x: any) => x && x.name === it.color);
+    return { ...it, dark: P.isDark(c && c.hex, it.color) };
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
@@ -559,7 +573,8 @@ Deno.serve(async (req) => {
     // 1. price again on the server
     const total = order.items.reduce((s: number, it: any) => s + (+it?.qty?.std || 0) + (+it?.qty?.x2 || 0) + (+it?.qty?.x3 || 0), 0);
     const method = order.method || P.chooseMethod({ deco: order.deco, logoType: order.logoType, colors: order.colors, mixedShades: !!order.mixedShades, total });
-    const q = P.quoteOrder({ ...order, method, dtfSrc: undefined }, { [method]: await products(method) });
+    const pricedItems = method === "silk" ? await markDark(order.items) : order.items;
+    const q = P.quoteOrder({ ...order, items: pricedItems, method, dtfSrc: undefined }, { [method]: await products(method) });
     if (q.errors.length) return json({ error: "pricing", detail: q.errors }, 400);
 
     // 2. logo files

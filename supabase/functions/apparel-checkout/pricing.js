@@ -12,9 +12,21 @@
   const CONFIG = {
     freeShipMin: 200,   // blanks from one supplier at this amount or more ship free
     silk: {
-      rates: { 1: 1.10, 2: 1.30, 3: 1.50, 4: 1.50 },  // vendor price per piece, per spot
-      mins:  { 1: 24, 2: 24, 3: 36, 4: 48 },           // vendor minimum (charged even if fewer pieces)
+      // Vendor rate table: each row = [minQty, {colors: rate per piece per spot}]
+      rateTable: [
+        [24,   {1: 0.90, 2: 1.10, 3: 1.30, 4: 1.50, 5: 1.70, 6: 1.90}],
+        [144,  {1: 0.80, 2: 1.00, 3: 1.20, 4: 1.40, 5: 1.60, 6: 1.80}],
+        [288,  {1: 0.70, 2: 0.90, 3: 1.10, 4: 1.30, 5: 1.50, 6: 1.70}],
+        [432,  {1: 0.60, 2: 0.80, 3: 1.00, 4: 1.20, 5: 1.40, 6: 1.60}],
+        [720,  {1: 0.50, 2: 0.70, 3: 0.90, 4: 1.10, 5: 1.30, 6: 1.50}],
+        [1008, {1: 0.45, 2: 0.60, 3: 0.80, 4: 1.00, 5: 1.20, 6: 1.40}],
+        [2501, {1: 0.35, 2: 0.50, 3: 0.70, 4: 0.90, 5: 1.10, 6: 1.30}],
+        [5000, {1: 0.30, 2: 0.40, 3: 0.60, 4: 0.80, 5: 1.00, 6: 1.20}],
+      ],
+      mins:  { 1: 24, 2: 24, 3: 36, 4: 48, 5: 60, 6: 72 },  // vendor minimum per color count
       screen: 15, shipIn: 30, shipOut: 25,
+      flash: 0.20,     // vendor: one flash per spot on dark shirts (underbase), per piece
+      metallic: 0.15,  // vendor: metallic ink, per piece (not per spot)
       minPieces: 10, tiers: [10, 15, 20, 25], days: [7, 12],
     },
     dtf: {
@@ -63,18 +75,35 @@
     v2: { blindShip: 10, shipping: 16, shipThreshold: 59, tiers: [2, 4, 8, 16] },
   };
 
+  // Dark shirt = needs a flash (white underbase) for silk screen. Anything but white and light tones.
+  function hexLum(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim()); if (!m) return null; const n = parseInt(m[1], 16); return (n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114; }
+  const LIGHT_WORDS = /\b(white|natural|cream|ivory|ash|silver|sand|khaki|tan|beige|oatmeal|light|pale|baby|pink|lemon|yellow|daisy|butter|banana|safety green|safety yellow|neon yellow|sport gr[ae]y|heather gr[ae]y|athletic heather|ice|mint|sky|carolina|powder|cloud|bone|stone|vanilla|peach)\b/i;
+  function isDark(hex, name) { const l = hexLum(hex); if (l != null) return l < 150; return name ? !LIGHT_WORDS.test(String(name)) : true; }
+
   // ── Silk Screen: blank ÷ divisor + supplier shipping, print = vendor rate × spots × 2 (vendor minimum absorbed) + client shipping
+  // Rate is looked up from the vendor's tiered table by effective quantity and color count.
+  function silkRate(colors, qty, cfg) {
+    const table = (cfg || CONFIG).silk.rateTable;
+    let rate = table[0][1][colors];  // fallback to first tier
+    for (const row of table) { if (qty >= row[0]) rate = row[1][colors]; else break; }
+    return rate;
+  }
+  // a.dark: dark shirt → one flash per spot; a.metallic: metallic ink, once per piece. Both are vendor costs (×2 like the rate, minimum absorbed).
   function silk(a, cfg) {
     const S = (cfg || CONFIG).silk;
     const tq = a.tq, shipQty = a.shipQty || tq, shipIn = a.shipIn == null ? S.shipIn : a.shipIn;
-    const rate = S.rates[a.colors], minQ = S.mins[a.colors], totalSpots = a.spots;
+    const minQ = S.mins[a.colors], totalSpots = a.spots;
+    const effectiveQty = tq < minQ ? minQ : tq;         // below minimum → vendor charges for minQ
+    const rate = silkRate(a.colors, effectiveQty, cfg);
+    const flash = a.dark ? (S.flash || 0) : 0, metallic = a.metallic ? (S.metallic || 0) : 0;
+    const vendorPiece = (rate + flash) * totalSpots + metallic;
     const divisor = a.blankCost < 3 ? 0.50 : 0.55;
     const blankRetail = ceil10(a.blankCost / divisor + shipIn / shipQty);
-    const printCostVendor = tq < minQ ? (rate * minQ * totalSpots) / tq : rate * totalSpots;
+    const printCostVendor = tq < minQ ? (vendorPiece * minQ) / tq : vendorPiece;
     const printAddon = ceil10(printCostVendor * 2 + S.shipOut / tq);
     const perPiece = blankRetail + printAddon;
     const unitCost = a.blankCost + shipIn / shipQty + printCostVendor + S.shipOut / tq;
-    return { perPiece, unitCost, divisor, shipQty, shipIn, blankRetail, printAddon };
+    return { perPiece, unitCost, divisor, shipQty, shipIn, blankRetail, printAddon, rate, flash, metallic };
   }
   function silkSetup(colors, spots, cfg) { return colors * spots * (cfg || CONFIG).silk.screen; }
 
@@ -140,8 +169,8 @@
   // ── Whole order, as the website and the agent send it ──
   // reorder: same artwork as a previous order → no screens / digitizing charged (only charged again if the artwork changes).
   // newLogos (embroidery): how many extra spots use a different logo; each one adds digitizing. Left out = every extra spot is digitized.
-  // order = { method?, deco, logoType, colors, mixedShades?, reorder?, newLogos?, placement: lc|lcb|ff|bk|fb|other, otherSpots: ["small"|"large",…], sleeves: 0|1|2,
-  //           items: [{ code, color, qty: { std, x2, x3 } }] }
+  // order = { method?, deco, logoType, colors, metallic?, mixedShades?, reorder?, newLogos?, placement: lc|lcb|ff|bk|fb|other, otherSpots: ["small"|"large",…], sleeves: 0|1|2,
+  //           items: [{ code, color, dark?, qty: { std, x2, x3 } }] }   dark: shirt needs a flash in silk screen (unknown = dark)
   // products = { silk: {CODE: product}, dtf: {...}, emb: {...} } (from the database)
   const SITE_PLACE = {
     lc:  { sides: 1, dtf: "lc" },
@@ -203,7 +232,7 @@
         if (method === "silk") {
           const spots = (other ? otherSpots.length : place.sides) + sleeves;
           spotsForSetup = spots;
-          r = silk({ blankCost: blankCost("silk", p, size), tq: total, shipQty: g.qty, shipIn: g.blanks >= C.freeShipMin ? 0 : C.silk.shipIn, colors: Math.max(1, Math.min(3, +order.colors || 1)), spots }, C);
+          r = silk({ blankCost: blankCost("silk", p, size), tq: total, shipQty: g.qty, shipIn: g.blanks >= C.freeShipMin ? 0 : C.silk.shipIn, colors: Math.max(1, Math.min(3, +order.colors || 1)), spots, dark: it.dark == null ? true : !!it.dark, metallic: !!order.metallic }, C);
         } else if (method === "dtf") {
           let pl, extras;
           if (other) { pl = C.dtf.extra[otherSpots[0] || "small"]; extras = otherSpots.slice(1); }
@@ -255,7 +284,7 @@
     return { from, up };
   }
 
-  const api = { CONFIG, stylePrices, embDeco, ceil10, round10, silk, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, supplierKey };
+  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, supplierKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
