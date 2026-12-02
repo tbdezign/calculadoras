@@ -2,6 +2,7 @@
 //   1. sync:  Shopify orders updated in the last 30 days whose ww-* lines are all in DELIVERED fulfillments (other products in the order don't count)
 //             → one review_requests row per order (send_at = delivered + 3 days). Never sends anything by itself.
 //   2. send:  due requests → "How did it turn out?" email; 7 days later one reminder if they haven't reviewed. Then it stops.
+// settings.reviews_email.all_products = true → every shipped product, not just workwear (turn on when Doran's emails are off).
 // Sending is OFF until settings.reviews_email.enabled = true. While settings.reviews_email.test_to is set,
 // every email goes to that address instead of the customer (for testing).
 // Auth: header x-cron-key must match settings.reviews_email.cron_key (or a CRON_KEY secret, if set). pg_cron sends it.
@@ -18,7 +19,8 @@ const CSECRET = (Deno.env.get("SHOPIFY_CLIENT_SECRET") || "").trim();
 const API_VERSION = "2026-10";
 const FROM = "TBDezign Print <info@tbdezign.com>";
 const REPLY_TO = "info@tbdezign.com";
-const FORM_URL = "https://tbdezign.com/pages/workwear?review=";   // opens the review popup over the workwear page (old /pages/review?t= links redirect there)
+// the review popup opens over the workwear page for workwear-only orders, over the home page for everything else
+const formUrl = (flow: string) => flow === "workwear" ? "https://tbdezign.com/pages/workwear?review=" : "https://tbdezign.com/?review=";
 const DAY = 24 * 3600 * 1000;
 const SEND_AFTER_DAYS = 3, REMIND_AFTER_DAYS = 7, MAX_AGE_DAYS = 21; // older deliveries never get a request
 
@@ -70,9 +72,18 @@ const ORDERS = `query($q:String!,$after:String){ orders(first:50, after:$after, 
   pageInfo{ hasNextPage endCursor }
   nodes{ id name email shippingAddress{ firstName } billingAddress{ firstName }
     fulfillments(first:10){ displayStatus deliveredAt fulfillmentLineItems(first:50){ nodes{ lineItem{ id } } } }
-    lineItems(first:50){ nodes{ id title variantTitle quantity image{ url(transform:{maxWidth:200}) } product{ handle } customAttributes{ key value } } } } } }`;
+    lineItems(first:50){ nodes{ id title variantTitle quantity requiresShipping image{ url(transform:{maxWidth:200}) } product{ handle } customAttributes{ key value } } } } } }`;
 
-async function sync() {
+// which line items get a review: workwear styles (ww-*), and — once settings.reviews_email.all_products is on (Doran switched off) —
+// every shipped product with its own product page. Not: setup fee, custom print lines, digital / design services.
+function reviewable(li: any, all: boolean) {
+  const h = li.product?.handle || "";
+  if (!h || h === "ww-setup" || h.startsWith("ww-print")) return false;
+  if (h.startsWith("ww-")) return true;
+  return all && li.requiresShipping !== false;
+}
+
+async function sync(all = false) {
   const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
   let after: string | null = null, created = 0;
   for (let page = 0; page < 6; page++) {
@@ -84,23 +95,25 @@ async function sync() {
         if (f.displayStatus !== "DELIVERED" || !f.deliveredAt) continue;
         for (const fl of f.fulfillmentLineItems?.nodes || []) if (fl.lineItem?.id) lineDelivered[fl.lineItem.id] = Math.max(lineDelivered[fl.lineItem.id] || 0, +new Date(f.deliveredAt));
       }
-      const items = o.lineItems.nodes.filter((li: any) => (li.product?.handle || "").startsWith("ww-") && li.product.handle !== "ww-setup").map((li: any) => {
+      const items = o.lineItems.nodes.filter((li: any) => reviewable(li, all)).map((li: any) => {
         const a: Record<string, string> = {};
         for (const p of li.customAttributes || []) a[p.key] = p.value;
         return {
           line_item_id: li.id, product_handle: li.product.handle, style: li.title,
-          color: String(li.variantTitle || "").split(" / ")[0], method: method(a["Decoration"] || ""),
-          location: location(a["Decoration"] || "", a["Logo"] || ""), qty: li.quantity, image: li.image?.url || "",
+          color: li.product.handle.startsWith("ww-") ? String(li.variantTitle || "").split(" / ")[0] : "",
+          method: li.product.handle.startsWith("ww-") ? method(a["Decoration"] || "") : "",
+          location: li.product.handle.startsWith("ww-") ? location(a["Decoration"] || "", a["Logo"] || "") : "",
+          qty: li.quantity, image: li.image?.url || "",
         };
       });
       if (!items.length) continue;
-      // wait until EVERY workwear line was delivered; the email goes 3 days after the last one
+      // one email per order: wait until EVERY reviewable line was delivered; the email goes 3 days after the last one
       if (items.some((it: any) => !lineDelivered[it.line_item_id])) continue;
       const deliveredAt = Math.max(...items.map((it: any) => lineDelivered[it.line_item_id]));
       if (Date.now() - deliveredAt > MAX_AGE_DAYS * DAY) continue;
       const row = {
         shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.shippingAddress?.firstName || o.billingAddress?.firstName || null,
-        flow: "workwear", items, delivered_at: new Date(deliveredAt).toISOString(),
+        flow: items.every((it: any) => it.product_handle.startsWith("ww-")) ? "workwear" : "products", items, delivered_at: new Date(deliveredAt).toISOString(),
         send_at: new Date(deliveredAt + SEND_AFTER_DAYS * DAY).toISOString(),
       };
       const res = await db("review_requests?on_conflict=shopify_order_id,flow", {
@@ -167,13 +180,13 @@ async function send(cfg: { enabled?: boolean; test_to?: string }) {
   let sent = 0, reminders = 0;
   const due = await db(`review_requests?sent_at=is.null&completed_at=is.null&send_at=lte.${now}&email=not.is.null&select=*&limit=25`);
   for (const rq of due) {
-    await sendEmail(cfg.test_to || rq.email, requestEmail(rq.first_name || "", rq.order_name || "", rq.items as Item[], FORM_URL + rq.token));
+    await sendEmail(cfg.test_to || rq.email, requestEmail(rq.first_name || "", rq.order_name || "", rq.items as Item[], formUrl(rq.flow) + rq.token, false, rq.flow));
     await db(`review_requests?token=eq.${rq.token}`, { method: "PATCH", body: JSON.stringify({ sent_at: now, reminder_at: new Date(Date.now() + REMIND_AFTER_DAYS * DAY).toISOString() }) });
     sent++;
   }
   const remind = await db(`review_requests?reminder_sent_at=is.null&completed_at=is.null&sent_at=not.is.null&reminder_at=lte.${now}&select=*&limit=25`);
   for (const rq of remind) {
-    await sendEmail(cfg.test_to || rq.email, requestEmail(rq.first_name || "", rq.order_name || "", rq.items as Item[], FORM_URL + rq.token, true));
+    await sendEmail(cfg.test_to || rq.email, requestEmail(rq.first_name || "", rq.order_name || "", rq.items as Item[], formUrl(rq.flow) + rq.token, true, rq.flow));
     await db(`review_requests?token=eq.${rq.token}`, { method: "PATCH", body: JSON.stringify({ reminder_sent_at: now }) });
     reminders++;
   }
@@ -186,7 +199,7 @@ Deno.serve(async (req) => {
     const cfg = (s?.value || {}) as { enabled?: boolean; test_to?: string; cron_key?: string };
     const key = CRON_KEY || String(cfg.cron_key || "");
     if (!key || req.headers.get("x-cron-key") !== key) return json({ error: "unauthorized" }, 401);
-    const created = await sync();
+    const created = await sync(!!(cfg as any).all_products);
     const out = await send(cfg);
     const ratings = await syncRatings();
     return json({ ok: true, created, ...out, ratings });

@@ -29,7 +29,8 @@ ${i.image ? `<td style="padding-right:14px"><img src="${esc(i.image)}" width="64
 const stars = (url: string) => [1, 2, 3, 4, 5].map((n) =>
   `<a href="${url}&r=${n}" style="text-decoration:none;font-size:34px;line-height:1;color:#e0a41c;padding:0 3px">★</a>`).join("");
 
-export function requestEmail(first: string, orderName: string, items: Item[], url: string, reminder = false) {
+export function requestEmail(first: string, orderName: string, items: Item[], url: string, reminder = false, flow = "workwear") {
+  const ww = flow === "workwear";
   const hi = first ? `Hi ${esc(first)},` : "Hi there,";
   const lead = reminder
     ? "Just a quick reminder — we'd love to hear how your order turned out. It only takes a minute."
@@ -42,8 +43,8 @@ export function requestEmail(first: string, orderName: string, items: Item[], ur
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemRows(items)}</table>
 </td></tr>
 <tr><td style="padding:10px 28px 0"><div style="background:#f4f6f8;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.6;color:${NAVY}">
-<b>A few things that help other businesses:</b><br>What was it for? How was the fit and print quality? Would you reorder?<br>
-<span style="color:#3f5a14;font-weight:600">Add a photo of your team in their new uniforms!</span></div></td></tr>
+<b>A few things that help other businesses:</b><br>${ww ? "What was it for? How was the fit and print quality? Would you reorder?" : "What was it for? How did the print quality and colors come out? Would you reorder?"}<br>
+<span style="color:#3f5a14;font-weight:600">${ww ? "Add a photo of your team in their new uniforms!" : "Add a photo of your finished order!"}</span></div></td></tr>
 <tr><td align="center" style="padding:18px 28px 6px"><p style="margin:0 0 6px;font-size:14px;color:#4a5566">Tap a star to start</p>${stars(url)}</td></tr>
 <tr><td align="center" style="padding:16px 28px 30px"><a href="${url}" style="display:inline-block;background:${NAVY};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 26px;border-radius:999px">Write a review</a>
 <p style="margin:14px 0 0;font-size:12px;color:#7a8594">Your review will show a <b>Verified purchase</b> badge.</p></td></tr>`;

@@ -118,7 +118,7 @@
     return '<div class="tbrp__item">' + (it.image ? '<img src="' + esc(it.image) + '" alt="">' : '') + '<div><div class="tbrp__name">' + esc(it.style) + '</div><div class="tbrp__pills">'
       + (it.color ? '<span class="tbrp__pill">' + esc(it.color) + '</span>' : '') + (m ? '<span class="tbrp__pill tbrp__pill--m">' + esc(m) + '</span>' : '') + (it.qty ? '<span class="tbrp__pill">' + esc(it.qty) + ' pcs</span>' : '') + '</div></div></div>';
   }
-  function err() { return error ? '<p class="tbrp__error">' + esc(error) + '</p>' : ''; }
+  var lastWW = true; function isWW() { return !!(current && String(current.product_handle || '').indexOf('ww-') === 0); } function err() { return error ? '<p class="tbrp__error">' + esc(error) + '</p>' : ''; }
 
   function render() {
     var order = data && data.order_name ? 'ORDER ' + data.order_name : 'YOUR ORDER', h = '';
@@ -129,9 +129,9 @@
       else {
         h += '<div><div class="tbrp__label">What stood out? <span class="tbrp__opt">(optional)</span></div><div class="tbrp__chips">'
           + (data.tags || []).map(function (t) { return '<button type="button" class="tbrp__chip" aria-pressed="' + (tags.indexOf(t) > -1) + '" data-tag="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></div>'
-          + '<textarea class="tbrp__text" maxlength="3000" placeholder="What was it for? How was the fit and print quality? Would you reorder?" data-text></textarea>'
+          + '<textarea class="tbrp__text" maxlength="3000" placeholder="' + (isWW() ? 'What was it for? How was the fit and print quality? Would you reorder?' : 'What was it for? How did the print quality and colors come out? Would you reorder?') + '" data-text></textarea>'
           + (photos.length ? '<div class="tbrp__thumbs">' + photos.map(function (p, i) { return '<div class="tbrp__thumb"><img src="' + p + '" alt=""><button type="button" aria-label="Remove photo" data-rmphoto="' + i + '">×</button></div>'; }).join('') + '</div>' : '')
-          + '<div class="tbrp__row">' + (photos.length < 4 ? '<label class="tbrp__link">+ Add a photo of your team in their new uniforms<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-photos></label>' : '<span></span>')
+          + '<div class="tbrp__row">' + (photos.length < 4 ? '<label class="tbrp__link">+ ' + (isWW() ? 'Add a photo of your team in their new uniforms' : 'Add a photo of your order') + '<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-photos></label>' : '<span></span>')
           + '<span class="tbrp__as">Posting as <b>' + esc(data.display_as || 'Verified customer') + '</b></span></div>'
           + err() + '<button type="button" class="tbrp__btn" data-submit' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : 'Submit review') + '</button>'
           + '<p class="tbrp__note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Shows a Verified purchase badge</p>';
@@ -140,7 +140,7 @@
       eyebrow.textContent = 'THANK YOU' + (data.first_name ? ', ' + String(data.first_name).split(' ')[0].toUpperCase() : '');
       if (lastRating >= 4) {
         h += '<h2 class="tbrp__h" id="tbrp-h">Review <em>posted.</em></h2><p class="tbrp__muted">It&#39;s live on our site now. Thanks for helping other businesses choose with confidence.</p>';
-        if (!lastPhotos || addPicMsg) h += '<div class="tbrp__addpic">' + (addPicMsg ? '<span>' + esc(addPicMsg) + '</span>' : '<label class="tbrp__link">Have a photo of your team in uniform? Add it to your review →<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-addpics></label>') + '</div>';
+        if (!lastPhotos || addPicMsg) h += '<div class="tbrp__addpic">' + (addPicMsg ? '<span>' + esc(addPicMsg) + '</span>' : '<label class="tbrp__link">' + (lastWW ? 'Have a photo of your team in uniform?' : 'Have a photo of your finished order?') + ' Add it to your review →<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-addpics></label>') + '</div>';
         if (data.items.length) {
           h += '<div><div class="tbrp__label">' + (data.items.length === 1 ? 'And the other one?' : 'And the rest of your order?') + '</div><p class="tbrp__muted">One tap each. Comments are optional.</p></div>';
           data.items.forEach(function (it) {
@@ -151,7 +151,7 @@
           });
           h += err() + '<button type="button" class="tbrp__btn" data-qsend' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : (data.items.length === 1 ? 'Send rating' : 'Send ratings')) + '</button>';
         }
-        h += '<button type="button" class="tbrp__btn' + (data.items.length ? ' tbrp__btn--line' : '') + '" data-close data-shop>Shop more styles</button>';
+        h += '<button type="button" class="tbrp__btn' + (data.items.length ? ' tbrp__btn--line' : '') + '" data-close data-shop>' + (lastWW ? 'Shop more styles' : 'Keep shopping') + '</button>';
       } else {
         h += '<h2 class="tbrp__h" id="tbrp-h">Review <em>received.</em></h2><p class="tbrp__muted">Thanks for the honest feedback. We&#39;ll review it and post it shortly. If something went wrong with your order, reply to your order email and we&#39;ll make it right.</p>'
           + '<button type="button" class="tbrp__btn tbrp__btn--line" data-close>Close</button>';
@@ -213,7 +213,7 @@
           if (!res.ok) { error = res.j.error || 'Something went wrong. Please try again.'; render(); return; }
           var done = current.line_item_id;
           data.items = data.items.filter(function (it) { return it.line_item_id !== done; });
-          lastRating = rating; lastPhotos = photos.length; lastLine = done; addPicMsg = ''; step = 'quick'; quick = {}; render(); body.parentNode.scrollTop = 0;
+          lastRating = rating; lastPhotos = photos.length; lastLine = done; lastWW = isWW(); addPicMsg = ''; step = 'quick'; quick = {}; render(); body.parentNode.scrollTop = 0;
         })
         .catch(function () { busy = false; error = 'Connection problem. Please try again.'; render(); });
       return;
