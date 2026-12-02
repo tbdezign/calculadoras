@@ -24,7 +24,7 @@
   .tbrp[hidden] { display: none; }
   .tbrp * { box-sizing: border-box; }
   .tbrp [hidden] { display: none !important; }
-  .tbrp__bg { position: absolute; inset: 0; background: rgba(5, 16, 36, .55); }
+  .tbrp__bg { position: absolute; inset: 0; display: block !important; } .tbrp { background: rgba(5, 16, 36, .55); }
   .tbrp__sheet { position: relative; width: min(560px, calc(100vw - 32px)); max-height: 90vh; overflow-y: auto; background: #fff; border-radius: 20px; padding: 18px 22px 24px; box-shadow: 0 20px 60px rgba(5, 16, 36, .3); }
   .tbrp__grip { display: none; width: 40px; height: 4px; border-radius: 2px; background: #dde3ea; margin: 0 auto 12px; }
   .tbrp__top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -105,7 +105,7 @@
     root.hidden = true; document.documentElement.style.overflow = '';
     if (history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
   }
-  root.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) close(); });
+  root.addEventListener('click', function (e) { if (e.target === root || e.target.closest('[data-close]')) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !root.hidden) close(); });
 
   function stars(n, id, small) {
