@@ -362,19 +362,33 @@
   .ww-wall-sum .big { font-family: 'Montserrat', sans-serif; font-size: 32px; font-weight: 800; color: #051024; }
   .ww-wall-sum .ww-stars { font-size: 16px; }
   .ww-wall-sum small { display: block; font-size: 12px; color: #4b5563; margin-top: 3px; }
-  .ww-wall-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
-  .ww-wcard { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 22px; border: 1px solid #e8ebef; border-radius: 14px; padding: 18px 20px; background: #fff; }
-  .ww-wcard .who { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #4b5563; }
-  .ww-wcard .ava-row { display: flex; gap: 10px; align-items: center; }
+  .ww-wall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px; align-items: stretch; }
+  .ww-wcard { display: flex; flex-direction: column; gap: 10px; border: 1px solid #e8ebef; border-radius: 14px; padding: 18px; background: #fff; min-width: 0; }
+  .ww-wcard .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .ww-wcard .ava-row { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .ww-wcard .ava { width: 38px; height: 38px; border-radius: 50%; background: #ecebfb; color: #5b4fc4; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; flex-shrink: 0; }
   .ww-wcard .nm { font-weight: 600; color: #051024; font-size: 14px; }
-  .ww-wcard .who .ww-stars { font-size: 16px; }
-  .ww-wcard .t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; margin-bottom: 4px; }
+  .ww-wcard .sd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; color: #4b5563; flex-shrink: 0; }
+  .ww-wcard .sd .ww-stars { font-size: 15px; }
+  .ww-wcard .t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; }
   .ww-wcard p { margin: 0; font-size: 14px; line-height: 1.6; color: #1f2937; }
-  .ww-wcard .style { font-size: 12.5px; color: #4b5563; margin-top: 10px; }
-  .ww-wcard .style b { color: #051024; font-weight: 600; }
+  .ww-wcard .ww-rev-pics { margin-top: 0; }
+  .ww-rpic { border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: 8px; line-height: 0; }
+  .ww-wcard .buy { margin-top: auto; display: flex; gap: 12px; align-items: center; padding-top: 12px; border-top: 1px solid #eef0f3; }
+  .ww-wcard .th { width: 72px; height: 72px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: #f4f6f8; display: flex; align-items: center; justify-content: center; }
+  .ww-wcard .th img, .ww-wcard .th svg { width: 100%; height: 100%; object-fit: contain; }
+  .ww-wcard .bi { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ww-wcard .style { font-size: 12.5px; color: #4b5563; }
+  .ww-wcard .style a { color: #051024; font-weight: 600; text-decoration: none; }
+  .ww-wcard .style a:hover { text-decoration: underline; }
+  .ww-wcard .ww-rev-buy { margin-top: 4px; }
+  .ww-wcard .go { font-size: 13px; font-weight: 600; color: #1a7698; text-decoration: none; margin-top: 6px; }
+  .ww-wcard .go:hover { text-decoration: underline; }
   .ww-wall-more { display: flex; justify-content: center; margin-top: 18px; }
-  @media (max-width: 640px) { .ww-wcard { grid-template-columns: 1fr; gap: 10px; padding: 16px; } }
+  .ww-wall-cta { text-align: center; margin: 22px 0 0; font-size: 14px; color: #4b5563; }
+  .ww-wall-cta a { color: #1a7698; font-weight: 600; }
+  @media (max-width: 1000px) { .ww-wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .ww-wall-grid { grid-template-columns: 1fr; } .ww-wcard { padding: 16px; } }
   .ww-tbl { overflow-x: auto; }
   .ww-tbl table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
   .ww-tbl th, .ww-tbl td { padding: 9px 12px; text-align: center; border-bottom: 1px solid #eceef1; white-space: nowrap; }
@@ -568,7 +582,7 @@
     var chip = function (m, label) { return '<button type="button" class="' + ((mf || '') === m ? 'on' : '') + '" onclick="window.__wwRevF(\'' + esc(s.code) + '\',\'' + esc(m) + '\')">' + esc(label) + '</button>'; };
     return '<div class="ww-revs" onclick="event.stopPropagation()"><h3>' + esc(s.name) + '</h3>'
       + '<div class="ww-revsum"><span class="big">' + (+r.avg).toFixed(1) + '</span><span>' + starsHtml(r.avg) + '<br>' + r.count + ' review' + (r.count === 1 ? '' : 's') + '</span></div>'
-      + (keys.length ? '<div class="ww-revf">' + chip('', 'All') + keys.map(function (k) { return chip(k, k + ' (' + ms[k] + ')'); }).join('') + '</div>' : '')
+      + (keys.length >= 2 ? '<div class="ww-revf">' + chip('', 'All') + keys.map(function (k) { return chip(k, k + ' (' + ms[k] + ')'); }).join('') + '</div>' : '')
       + list.map(function (v) {
         return '<div class="ww-rev"><div class="ww-rev-h">' + starsHtml(v.stars) + '<b>' + esc(v.name || 'Customer') + '</b>' + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '<span>' + esc(revDate(v.date)) + '</span></div>'
           + (v.title || v.text ? '<p>' + (v.title ? '<span class="t">' + esc(v.title) + '</span><br>' : '') + esc(v.text || '') + '</p>' : '')
@@ -581,7 +595,7 @@
 
   // ── our own reviews (Supabase function "reviews", sent from /pages/review): merged into each style's rating, next to Doran's ──
   var REV_API = 'https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/reviews';
-  var WALL = { m: '', n: 6 };
+  var WALL = { m: '', n: 6 }, REV_MIN = 3;   // summary + count show from 3 reviews; method filter from 2 decoration types
   function loadOwnReviews() {
     fetch(REV_API + '?list=workwear').then(function (r) { return r.json(); }).then(function (d) {
       var by = {};
@@ -602,27 +616,30 @@
       if (location.hash.indexOf('#order') !== 0) renderCatalog();
     }).catch(function () {});
   }
-  // reviews wall at the end of the catalog: every style's reviews together, newest first, filter by decoration
+  // reviews wall at the end of the catalog (written reviews only, newest first): each card shows the style + color ordered and links to it
   function wallHtml() {
     var all = [];
     STYLES.forEach(function (s) { ((s.rating && s.rating.reviews) || []).forEach(function (v) { if (v.title || v.text) all.push({ v: v, s: s }); }); });
-    if (!all.length || !DATA.reviews) return '';
+    if (!all.length) return '';
     all.sort(function (a, b) { return (+b.v.date || 0) - (+a.v.date || 0); });
-    var ms = revMethods(all.map(function (x) { return x.v; })), keys = Object.keys(ms);
+    var ms = revMethods(all.map(function (x) { return x.v; })), keys = Object.keys(ms), tot = DATA.reviews;
     var list = WALL.m ? all.filter(function (x) { return x.v.method === WALL.m; }) : all;
-    var h = '<section class="ww-wall" aria-labelledby="ww-wall-h"><div class="ww-wall-h"><div><div class="eb">CLIENT REVIEWS</div><h2 id="ww-wall-h">Real teams, <em>real uniforms.</em></h2><p>Every review shows the style and decoration the client ordered.</p></div>'
-      + '<div class="ww-wall-sum"><span class="big">' + (+DATA.reviews.avg).toFixed(1) + '</span><span>' + starsHtml(DATA.reviews.avg) + '<small>' + DATA.reviews.count + ' customer review' + (DATA.reviews.count === 1 ? '' : 's') + '</small></span></div></div>';
-    if (keys.length) h += '<div class="ww-revf">' + [['', 'All']].concat(keys.map(function (k) { return [k, k + ' (' + ms[k] + ')']; })).map(function (o) { return '<button type="button" class="' + (WALL.m === o[0] ? 'on' : '') + '" data-wallf="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    var h = '<section class="ww-wall" aria-labelledby="ww-wall-h"><div class="ww-wall-h"><div><div class="eb">FROM OUR CLIENTS</div><h2 id="ww-wall-h">Worn by businesses <em>like yours.</em></h2><p>See exactly what each client ordered: style, color, and print.</p></div>'
+      + (tot && tot.count >= REV_MIN ? '<div class="ww-wall-sum"><span class="big">' + (+tot.avg).toFixed(1) + '</span><span>' + starsHtml(tot.avg) + '<small>' + tot.count + ' customer review' + (tot.count === 1 ? '' : 's') + '</small></span></div>' : '') + '</div>';
+    if (keys.length >= 2) h += '<div class="ww-revf">' + [['', 'All']].concat(keys.map(function (k) { return [k, k + ' (' + ms[k] + ')']; })).map(function (o) { return '<button type="button" class="' + (WALL.m === o[0] ? 'on' : '') + '" data-wallf="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
     h += '<div class="ww-wall-grid">' + list.slice(0, WALL.n).map(function (x) {
-      var v = x.v, nm = v.name || 'Customer', dt = v.date ? new Date(+v.date) : null;
-      return '<article class="ww-wcard"><div class="who"><div class="ava-row"><span class="ava" aria-hidden="true">' + esc(nm.charAt(0).toUpperCase()) + '</span><div><div class="nm">' + esc(nm) + '</div>'
-        + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '</div></div>' + starsHtml(v.stars)
-        + (dt && !isNaN(dt) ? '<span>' + esc(dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') + '</div>'
-        + '<div>' + (v.title ? '<div class="t">' + esc(v.title) + '</div>' : '') + (v.text ? '<p>' + esc(v.text) + '</p>' : '')
-        + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 4).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '')
-        + '<div class="style">Purchased: <b>' + esc(x.s.name) + '</b></div>' + revBuyHtml(v) + '</div></article>';
+      var v = x.v, s = x.s, nm = v.name || 'Customer', dt = v.date ? new Date(+v.date) : null, link = '#order/' + encodeURIComponent(s.code);
+      return '<article class="ww-wcard"><div class="top"><div class="ava-row"><span class="ava" aria-hidden="true">' + esc(nm.charAt(0).toUpperCase()) + '</span><div><div class="nm">' + esc(nm) + '</div>'
+        + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '</div></div>'
+        + '<div class="sd">' + starsHtml(v.stars) + (dt && !isNaN(dt) ? '<span>' + esc(dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') + '</div></div>'
+        + (v.title ? '<div class="t">' + esc(v.title) + '</div>' : '') + (v.text ? '<p>' + esc(v.text) + '</p>' : '')
+        + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 4).map(function (u) { return '<button type="button" class="ww-rpic" data-revpic="' + esc(u) + '" aria-label="Enlarge photo"><img src="' + esc(u) + '" alt="Customer photo" loading="lazy"></button>'; }).join('') + '</div>' : '')
+        + '<div class="buy"><a class="th" href="' + link + '" aria-label="Order the ' + esc(s.name) + '">' + imgHtml(s, v.color || null) + '</a>'
+        + '<div class="bi"><div class="style">Purchased: <a href="' + link + '">' + esc(s.name) + '</a></div>' + revBuyHtml(v)
+        + '<a class="go" href="' + link + '">Order this style →</a></div></div></article>';
     }).join('') + '</div>';
     if (list.length > WALL.n) h += '<div class="ww-wall-more"><button type="button" class="ww-link" data-wallmore>Show more reviews</button></div>';
+    h += '<p class="ww-wall-cta">Ordered from us? <a href="?review=find">Leave a review</a></p>';
     return h + '</section>';
   }
   function heroHtml(order) {
@@ -630,7 +647,7 @@
       + '<span class="ww-tag">' + (order ? 'Order custom shirts' : 'Workwear &amp; Apparel') + '</span>'
       + (order ? '<h1 class="ww-h1">Your team, your logo<br><em>ready in a few clicks.</em></h1><p class="ww-sub">Pick your shirts and upload your logo. We choose the best print method for your order and show your price right away.</p>'
                : '<h1 class="ww-h1">Branded workwear<br><em>your team will actually wear.</em></h1><p class="ww-sub">Pick a style, add your logo and see your price right away. Printed or embroidered, we choose the best method for your order.</p>')
-      + '<div class="ww-trust">' + (DATA.reviews && DATA.reviews.count ? '<span class="ww-trate">' + starsHtml(DATA.reviews.avg) + ' <b>' + (+DATA.reviews.avg).toFixed(1) + '</b>&nbsp;· ' + DATA.reviews.count + ' customer review' + (DATA.reviews.count === 1 ? '' : 's') + '</span>' : '') + '<span>Mix styles &amp; colors</span><span>From ' + DATA.minimums.dtf + ' pieces</span><span>Free shipping</span><span>Every file checked by our team</span><span>Free proof before printing</span></div>';
+      + '<div class="ww-trust">' + (DATA.reviews && DATA.reviews.count >= REV_MIN ? '<span class="ww-trate">' + starsHtml(DATA.reviews.avg) + ' <b>' + (+DATA.reviews.avg).toFixed(1) + '</b>&nbsp;· ' + DATA.reviews.count + ' customer review' + (DATA.reviews.count === 1 ? '' : 's') + '</span>' : '') + '<span>Mix styles &amp; colors</span><span>From ' + DATA.minimums.dtf + ' pieces</span><span>Free shipping</span><span>Every file checked by our team</span><span>Free proof before printing</span></div>';
   }
 
   // ════════ CATALOG ════════
@@ -1910,7 +1927,7 @@
     if (ds.specs) { var ss = byCode[ds.specs]; if (ss) openZoom(specsModal(ss)); return; }
     if (ds.reviews) { var rs = byCode[ds.reviews]; if (rs && rs.rating && rs.rating.count) openZoom(reviewsModal(rs)); return; }
     if (ds.wallf != null) { WALL.m = ds.wallf; WALL.n = 6; renderCatalog(); var wl = document.getElementById('ww-wall-h'); if (wl) wl.scrollIntoView({ block: 'start' }); return; }
-    if ('wallmore' in ds) { WALL.n += 6; renderCatalog(); return; }
+    if ('wallmore' in ds) { WALL.n += 6; renderCatalog(); return; } if (ds.revpic) { openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><img src="' + esc(ds.revpic) + '" alt="Customer photo"></div>'); return; }
     if (ds.chart) { var cs = byCode[ds.chart]; if (cs && (cs.sizeTable || cs.sizeChart)) openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(cs.name) + ' · size chart</b>' + (cs.sizeTable ? sizeTableHtml(cs) : '<img src="' + esc(cs.sizeChart) + '" alt="Size chart for ' + esc(cs.name) + '">') + '</div>'); return; }
     if (ds.dd) { F.open = F.open === ds.dd ? null : ds.dd; renderCatalog(); return; }
     if (ds.f) { var a = F[ds.f], i = a.indexOf(ds.v); if (i >= 0) a.splice(i, 1); else a.push(ds.v); renderCatalog(); return; }

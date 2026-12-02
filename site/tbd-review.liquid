@@ -54,7 +54,7 @@
   .tbrp__chip { font: inherit; font-size: 13px; padding: 7px 13px; min-height: 36px; border-radius: 20px; border: 1px solid #cfd6de; background: #fff; color: #2d3644; cursor: pointer; }
   .tbrp__chip[aria-pressed="true"] { border: 1.5px solid #6f9a2c; background: #f1f7e6; color: #3f5a14; font-weight: 600; }
   .tbrp__text { width: 100%; height: 92px; border: 1px solid #cfd6de; border-radius: 12px; padding: 12px 14px; font: inherit; font-size: 15px; resize: vertical; }
-  .tbrp__text:focus { outline: none; border-color: #41a9cc; }
+  .tbrp__text:focus, .tbrp__in:focus { outline: none; border-color: #41a9cc; } .tbrp__in { width: 100%; height: 48px; border: 1px solid #cfd6de; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 15px; }
   .tbrp__row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tbrp__link { background: none; border: 0; padding: 6px 0; font: inherit; font-size: 14px; font-weight: 600; color: #2b7fa0; cursor: pointer; }
   .tbrp__link--muted { color: #5b6676; font-weight: 500; }
@@ -96,7 +96,7 @@
 
   var API = root.getAttribute('data-api');
   var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
-  var data = null, total = 0, current = null, step = 'rate', rating = 0, tags = [], photos = [], text = '', quick = {}, lastRating = 0, busy = false, error = '';
+  var data = null, total = 0, current = null, step = 'rate', rating = 0, tags = [], photos = [], text = '', quick = {}, lastRating = 0, busy = false, error = '', fo = '', fe = '';
   var body = root.querySelector('[data-body]'), eyebrow = root.querySelector('[data-eyebrow]');
 
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
@@ -129,9 +129,9 @@
       else {
         h += '<div><div class="tbrp__label">What stood out? <span class="tbrp__opt">(optional)</span></div><div class="tbrp__chips">'
           + (data.tags || []).map(function (t) { return '<button type="button" class="tbrp__chip" aria-pressed="' + (tags.indexOf(t) > -1) + '" data-tag="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></div>'
-          + '<textarea class="tbrp__text" maxlength="3000" placeholder="Tell us more (optional)" data-text></textarea>'
+          + '<textarea class="tbrp__text" maxlength="3000" placeholder="What was it for? How was the fit and print quality? Would you reorder?" data-text></textarea>'
           + (photos.length ? '<div class="tbrp__thumbs">' + photos.map(function (p, i) { return '<div class="tbrp__thumb"><img src="' + p + '" alt=""><button type="button" aria-label="Remove photo" data-rmphoto="' + i + '">×</button></div>'; }).join('') + '</div>' : '')
-          + '<div class="tbrp__row">' + (photos.length < 4 ? '<label class="tbrp__link">+ Add photos<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-photos></label>' : '<span></span>')
+          + '<div class="tbrp__row">' + (photos.length < 4 ? '<label class="tbrp__link">+ Add a photo of your team in their new uniforms<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-photos></label>' : '<span></span>')
           + '<span class="tbrp__as">Posting as <b>' + esc(data.display_as || 'Verified customer') + '</b></span></div>'
           + err() + '<button type="button" class="tbrp__btn" data-submit' + (busy ? ' disabled' : '') + '>' + (busy ? 'Sending…' : 'Submit review') + '</button>'
           + '<p class="tbrp__note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Shows a Verified purchase badge</p>';
@@ -155,7 +155,7 @@
     } else if (step === 'thanks') {
       eyebrow.textContent = 'THANK YOU';
       h += '<h2 class="tbrp__h" id="tbrp-h">You\'re <em>all set.</em></h2><p class="tbrp__muted">' + esc(error || "That's your whole order rated. We really appreciate it.") + '</p><button type="button" class="tbrp__btn tbrp__btn--line" data-close>Done</button>';
-    } else if (step === 'error') {
+    } else if (step === 'find') { eyebrow.textContent = 'LEAVE A REVIEW'; h += '<h2 class="tbrp__h" id="tbrp-h">Find your <em>order.</em></h2><p class="tbrp__muted">Enter your order number and the email you used. We\'ll pull up what you ordered.</p><input class="tbrp__in" data-fo inputmode="numeric" placeholder="Order number, e.g. 1120" value="' + esc(fo) + '"><input class="tbrp__in" data-fe type="email" placeholder="Email" value="' + esc(fe) + '">' + err() + '<button type="button" class="tbrp__btn" data-find' + (busy ? ' disabled' : '') + '>' + (busy ? 'Looking…' : 'Continue') + '</button>'; } else if (step === 'error') {
       eyebrow.textContent = 'REVIEW';
       h += '<h2 class="tbrp__h" id="tbrp-h">We couldn\'t open this <em>review link.</em></h2><p class="tbrp__muted">' + esc(error) + '</p><p class="tbrp__muted">Need help? <a href="mailto:info@tbdezign.com">info@tbdezign.com</a> · <a href="https://wa.me/19548714646">WhatsApp</a></p>';
     }
@@ -249,8 +249,8 @@
   });
 
   open();
-  if (!/^[0-9a-f-]{36}$/i.test(token)) { step = 'error'; error = "This review link isn't valid."; render(); return; }
-  fetch(API + '?form=' + encodeURIComponent(token))
+  if (token === 'find') { step = 'find'; render(); return; } if (!/^[0-9a-f-]{36}$/i.test(token)) { step = 'error'; error = "This review link isn't valid."; render(); return; } load();
+  function load() { fetch(API + '?form=' + encodeURIComponent(token))
     .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
     .then(function (res) {
       if (!res.ok) { step = 'error'; error = res.j.error || "This review link isn't valid."; render(); return; }
@@ -260,7 +260,7 @@
       if (preset >= 1 && preset <= 5) { rating = preset; step = 'more'; }
       render();
     })
-    .catch(function () { step = 'error'; error = 'Connection problem. Please refresh the page.'; render(); });
+    .catch(function () { step = 'error'; error = 'Connection problem. Please refresh the page.'; render(); }); }
 })();
 </script>
 

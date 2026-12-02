@@ -94,6 +94,17 @@ Deno.serve(async (req) => {
       return json({ order_name: rq.order_name, first_name: rq.first_name, display_as: maskName(rq.first_name), flow: rq.flow, items, reviewed: doneIds.size, tags: TAGS });
     }
 
+    // "Leave a review" link on the site: find the review link from order number + email (only for orders that already got a request)
+    if (req.method === "GET" && u.searchParams.get("find")) {
+      const ord = clip(u.searchParams.get("find"), 20).replace(/[^0-9]/g, "");
+      const email = clip(u.searchParams.get("email"), 120).trim().toLowerCase();
+      const notFound = { error: "We couldn't find that order with this email. Review links open a few days after your order is delivered. Need help? info@tbdezign.com" };
+      if (!ord || !email) return json(notFound, 404);
+      const rows = await db(`review_requests?order_name=eq.${encodeURIComponent("#" + ord)}&select=token,email`);
+      const hit = rows.find((r: any) => String(r.email || "").toLowerCase() === email);
+      return hit ? json({ token: hit.token }) : json(notFound, 404);
+    }
+
     if (req.method === "GET" && (u.searchParams.get("list") || u.searchParams.get("summary"))) {
       const flow = clip(u.searchParams.get("list") || u.searchParams.get("summary"), 20);
       const handle = clip(u.searchParams.get("handle"), 60);
