@@ -95,6 +95,42 @@ function summarize(rows: any[]) {
   return { count: rows.length, avg: rows.length ? Math.round((sum / rows.length) * 10) / 10 : null, per_star: per, methods };
 }
 
+// order tags on the product page, from the options the client chose (max 3):
+// 1 artwork / decoration (highlighted), 2 material / paper / finish, 3 size or color, 4 quantity.
+// Only options with more than one choice: variant options with 1 value are dropped, and so is an option every order of that product chose the same way.
+// File uploads, notes and other free text never get here (the cron leaves them out) and unknown option names are skipped.
+function optGroup(k: string) {
+  if (/artwork|design|decoration|imprint|embroider/i.test(k)) return 1;
+  if (/material|paper|stock|finish|coating|lamination|thickness|fabric/i.test(k)) return 2;
+  if (/size|colou?r|shape|sides|printing/i.test(k)) return 3;
+  if (/quantity|qty|bundle|pack/i.test(k)) return 4;
+  return 0;
+}
+function cleanVal(g: number, v: string) {
+  let s = String(v).replace(/⭐/g, "").replace(/\(.*?\)/g, "").split(/\s+[—–]\s+/)[0].replace(/\b(most popular|best value|recommended)\b/gi, "").replace(/\s+/g, " ").trim();
+  if (/upload.*ready.*print/i.test(s)) s = "Print-ready file";
+  if (g === 4 && /^[\d,]+$/.test(s)) s = Number(s.replace(/,/g, "")).toLocaleString("en-US") + " pcs";
+  return s;
+}
+function orderTags(opts: any[], same: Set<string>) {
+  const out: { t: string; g: number }[] = [];
+  for (const o of Array.isArray(opts) ? opts : []) {
+    const g = optGroup(String(o.k || "")), v = cleanVal(g, o.v);
+    if (!g || !v || o.n === 1 || same.has(o.k)) continue;
+    if (g === 3 && out.some((x) => x.g === 3)) continue;   // size OR color, not both
+    out.push({ t: v, g });
+  }
+  return out.sort((a, b) => a.g - b.g).slice(0, 3).map((x) => ({ t: x.t, hi: x.g === 1 }));
+}
+// options every order of this product chose the same way (needs at least 2 orders)
+async function sameEverywhere(handle: string) {
+  const reqs = await db(`review_requests?items=cs.${encodeURIComponent(JSON.stringify([{ product_handle: handle }]))}&select=items&limit=500`).catch(() => []);
+  const seen: Record<string, Set<string>> = {}, cnt: Record<string, number> = {};
+  for (const r of reqs) for (const it of r.items || []) if (it.product_handle === handle)
+    for (const o of it.options || []) { (seen[o.k] ||= new Set()).add(cleanVal(optGroup(o.k), o.v)); cnt[o.k] = (cnt[o.k] || 0) + 1; }
+  return new Set(Object.keys(seen).filter((k) => cnt[k] >= 2 && seen[k].size === 1));
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -144,7 +180,8 @@ Deno.serve(async (req) => {
         for (const [h, rs] of Object.entries(by)) { const s = summarize(rs); out[h] = { avg: s.avg, count: s.count }; }
         return json({ styles: out, all: (({ avg, count }) => ({ avg, count }))(summarize(rows)) }, 200, "public, max-age=300");
       }
-      return json({ summary: summarize(rows), reviews: rows.slice(0, 300).map((r: any) => ({ ...r, display_name: maskName(r.display_name) })) }, 200, "public, max-age=120");
+      const same = handle && flow === "products" ? await sameEverywhere(handle) : new Set<string>();
+      return json({ summary: summarize(rows), reviews: rows.slice(0, 300).map(({ options, ...r }: any) => ({ ...r, display_name: maskName(r.display_name), order_tags: orderTags(options, same) })) }, 200, "public, max-age=120");
     }
 
     if (req.method === "POST") {
@@ -178,7 +215,7 @@ Deno.serve(async (req) => {
       const rv = {
         request_token: token, flow: String(item.product_handle || "").startsWith("ww-") ? "workwear" : "products", status: rating >= 4 ? "approved" : "pending", verified: true,
         shopify_order_id: rq.shopify_order_id, line_item_id: item.line_item_id, product_handle: item.product_handle,
-        style: item.style, color: item.color, method: item.method, location: item.location, qty: item.qty,
+        style: item.style, color: item.color, method: item.method, location: item.location, qty: item.qty, options: Array.isArray(item.options) ? item.options : [],
         rating, title: clip(b.title, 120), body: clip(b.body, 3000),
         tags: list(b.tags, 5).filter((t) => TAGS.includes(t)),
         approved_at: rating >= 4 ? new Date().toISOString() : null,

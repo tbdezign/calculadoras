@@ -72,7 +72,7 @@ const ORDERS = `query($q:String!,$after:String){ orders(first:50, after:$after, 
   pageInfo{ hasNextPage endCursor }
   nodes{ id name email shippingAddress{ firstName } billingAddress{ firstName }
     fulfillments(first:10){ displayStatus deliveredAt fulfillmentLineItems(first:50){ nodes{ lineItem{ id } } } }
-    lineItems(first:50){ nodes{ id title variantTitle quantity requiresShipping image{ url(transform:{maxWidth:200}) } product{ handle } customAttributes{ key value } } } } } }`;
+    lineItems(first:50){ nodes{ id title variantTitle quantity requiresShipping image{ url(transform:{maxWidth:200}) } variant{ selectedOptions{ name value } } product{ handle options{ name optionValues{ name } } } customAttributes{ key value } } } } } }`;
 
 // which line items get a review: workwear styles (ww-*), and — once settings.reviews_email.all_products is on (Doran switched off) —
 // every shipped product with its own product page. Not: setup fee, custom print lines, digital / design services.
@@ -104,6 +104,13 @@ async function sync(all = false) {
           method: li.product.handle.startsWith("ww-") ? method(a["Decoration"] || "") : "",
           location: li.product.handle.startsWith("ww-") ? location(a["Decoration"] || "", a["Logo"] || "") : "",
           qty: li.quantity, image: li.image?.url || "",
+          // what the client chose, for the order tags on the product page (n = how many choices the option has; 0 = unknown, from the options app)
+          options: li.product.handle.startsWith("ww-") ? [] : [
+            ...(li.variant?.selectedOptions || []).filter((o: any) => o.value !== "Default Title").map((o: any) => ({
+              k: o.name, v: o.value, n: (li.product.options || []).find((p: any) => p.name === o.name)?.optionValues?.length || 0 })),
+            ...(li.customAttributes || []).filter((p: any) => !/file|upload|note|change|comment|instruction|message|^_/i.test(p.key) && !/https?:|@/.test(p.value) && String(p.value).length <= 60)
+              .map((p: any) => ({ k: p.key, v: p.value, n: 0 })),
+          ],
         };
       });
       if (!items.length) continue;
