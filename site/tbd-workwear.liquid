@@ -362,17 +362,19 @@
   .ww-wall-sum .big { font-family: 'Montserrat', sans-serif; font-size: 32px; font-weight: 800; color: #051024; }
   .ww-wall-sum .ww-stars { font-size: 16px; }
   .ww-wall-sum small { display: block; font-size: 12px; color: #4b5563; margin-top: 3px; }
-  .ww-wall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 8px; }
-  .ww-wcard { border: 1px solid #e2e2e2; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 8px; background: #fff; }
-  .ww-wcard .ww-rev-h { justify-content: space-between; }
-  .ww-wcard .t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; }
-  .ww-wcard p { margin: 0; font-size: 13.5px; line-height: 1.6; color: #1f2937; }
-  .ww-wcard .style { font-size: 13px; font-weight: 600; color: #051024; margin-top: 2px; }
-  .ww-wcard .who { font-size: 12px; color: #4b5563; margin-top: auto; padding-top: 4px; }
-  .ww-wcard .who b { color: #051024; }
+  .ww-wall-grid { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+  .ww-wcard { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 22px; border: 1px solid #e8ebef; border-radius: 14px; padding: 18px 20px; background: #fff; }
+  .ww-wcard .who { display: flex; flex-direction: column; gap: 7px; font-size: 12.5px; color: #4b5563; }
+  .ww-wcard .ava-row { display: flex; gap: 10px; align-items: center; }
+  .ww-wcard .ava { width: 38px; height: 38px; border-radius: 50%; background: #ecebfb; color: #5b4fc4; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; flex-shrink: 0; }
+  .ww-wcard .nm { font-weight: 600; color: #051024; font-size: 14px; }
+  .ww-wcard .who .ww-stars { font-size: 16px; }
+  .ww-wcard .t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; margin-bottom: 4px; }
+  .ww-wcard p { margin: 0; font-size: 14px; line-height: 1.6; color: #1f2937; }
+  .ww-wcard .style { font-size: 12.5px; color: #4b5563; margin-top: 10px; }
+  .ww-wcard .style b { color: #051024; font-weight: 600; }
   .ww-wall-more { display: flex; justify-content: center; margin-top: 18px; }
-  @media (max-width: 900px) { .ww-wall-grid { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 600px) { .ww-wall-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .ww-wcard { grid-template-columns: 1fr; gap: 10px; padding: 16px; } }
   .ww-tbl { overflow-x: auto; }
   .ww-tbl table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
   .ww-tbl th, .ww-tbl td { padding: 9px 12px; text-align: center; border-bottom: 1px solid #eceef1; white-space: nowrap; }
@@ -612,12 +614,13 @@
       + '<div class="ww-wall-sum"><span class="big">' + (+DATA.reviews.avg).toFixed(1) + '</span><span>' + starsHtml(DATA.reviews.avg) + '<small>' + DATA.reviews.count + ' customer review' + (DATA.reviews.count === 1 ? '' : 's') + '</small></span></div></div>';
     if (keys.length) h += '<div class="ww-revf">' + [['', 'All']].concat(keys.map(function (k) { return [k, k + ' (' + ms[k] + ')']; })).map(function (o) { return '<button type="button" class="' + (WALL.m === o[0] ? 'on' : '') + '" data-wallf="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
     h += '<div class="ww-wall-grid">' + list.slice(0, WALL.n).map(function (x) {
-      var v = x.v;
-      return '<article class="ww-wcard"><div class="ww-rev-h">' + starsHtml(v.stars) + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '</div>'
-        + (v.title ? '<div class="t">' + esc(v.title) + '</div>' : '') + (v.text ? '<p>' + esc(v.text) + '</p>' : '')
-        + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 3).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '')
-        + '<div class="style">' + esc(x.s.name) + '</div>' + revBuyHtml(v)
-        + '<div class="who"><b>' + esc(v.name || 'Customer') + '</b>' + (v.biz ? ' · ' + esc(v.biz) : '') + (v.date ? ' · ' + esc(revDate(v.date)) : '') + '</div></article>';
+      var v = x.v, nm = v.name || 'Customer', dt = v.date ? new Date(+v.date) : null;
+      return '<article class="ww-wcard"><div class="who"><div class="ava-row"><span class="ava" aria-hidden="true">' + esc(nm.charAt(0).toUpperCase()) + '</span><div><div class="nm">' + esc(nm) + '</div>'
+        + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '</div></div>' + starsHtml(v.stars)
+        + (dt && !isNaN(dt) ? '<span>' + esc(dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') + '</div>'
+        + '<div>' + (v.title ? '<div class="t">' + esc(v.title) + '</div>' : '') + (v.text ? '<p>' + esc(v.text) + '</p>' : '')
+        + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 4).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '')
+        + '<div class="style">Purchased: <b>' + esc(x.s.name) + '</b></div>' + revBuyHtml(v) + '</div></article>';
     }).join('') + '</div>';
     if (list.length > WALL.n) h += '<div class="ww-wall-more"><button type="button" class="ww-link" data-wallmore>Show more reviews</button></div>';
     return h + '</section>';

@@ -18,7 +18,7 @@ const CSECRET = (Deno.env.get("SHOPIFY_CLIENT_SECRET") || "").trim();
 const API_VERSION = "2026-10";
 const FROM = "TBDezign Print <info@tbdezign.com>";
 const REPLY_TO = "info@tbdezign.com";
-const FORM_URL = "https://tbdezign.com/pages/review?t=";
+const FORM_URL = "https://tbdezign.com/pages/workwear?review=";   // opens the review popup over the workwear page (old /pages/review?t= links redirect there)
 const DAY = 24 * 3600 * 1000;
 const SEND_AFTER_DAYS = 3, REMIND_AFTER_DAYS = 7, MAX_AGE_DAYS = 21; // older deliveries never get a request
 

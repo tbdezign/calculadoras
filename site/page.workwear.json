@@ -1,7 +1,15 @@
 {
   "sections": {
     "main": { "type": "main-page", "disabled": true, "settings": { "padding_top": 36, "padding_bottom": 36 } },
-    "workwear": { "type": "tbd-workwear", "settings": {} }
+    "tbd_workwear_XKfNPF": {
+      "type": "tbd-workwear", "name": "TBD Workwear",
+      "settings": {
+        "api_url": "https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/apparel-quote",
+        "deco_print": "shopify://shop_images/Navy_G28_Group_Performance_Shirts.png",
+        "deco_emb": "shopify://shop_images/Mahalo_Home_Works_Polo_Embroidery.png"
+      }
+    },
+    "review_popup": { "type": "tbd-review", "settings": {} }
   },
-  "order": ["main", "workwear"]
+  "order": ["main", "tbd_workwear_XKfNPF", "review_popup"]
 }

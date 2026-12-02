@@ -62,6 +62,14 @@ async function notifyStudio(rv: Record<string, unknown>, orderName: string) {
   }).catch(() => {});
 }
 
+// public name, Doran style: first letter + *** + last letter of the first name ("Murillo" → "M***o")
+function maskName(n: unknown) {
+  const w = String(n || "").trim().split(/\s+/)[0] || "";
+  if (!w) return "Verified customer";
+  const a = w[0].toUpperCase();
+  return w.length <= 2 ? a + "***" : a + "***" + w[w.length - 1].toLowerCase();
+}
+
 function summarize(rows: any[]) {
   const per: Record<string, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   const methods: Record<string, number> = {};
@@ -83,7 +91,7 @@ Deno.serve(async (req) => {
       const done = await db(`reviews?request_token=eq.${token}&select=line_item_id`);
       const doneIds = new Set(done.map((d: any) => d.line_item_id));
       const items = (rq.items || []).filter((i: any) => !doneIds.has(i.line_item_id));
-      return json({ order_name: rq.order_name, first_name: rq.first_name, flow: rq.flow, items, reviewed: doneIds.size, tags: TAGS });
+      return json({ order_name: rq.order_name, first_name: rq.first_name, display_as: maskName(rq.first_name), flow: rq.flow, items, reviewed: doneIds.size, tags: TAGS });
     }
 
     if (req.method === "GET" && (u.searchParams.get("list") || u.searchParams.get("summary"))) {
@@ -98,7 +106,7 @@ Deno.serve(async (req) => {
         for (const [h, rs] of Object.entries(by)) { const s = summarize(rs); out[h] = { avg: s.avg, count: s.count }; }
         return json({ styles: out, all: (({ avg, count }) => ({ avg, count }))(summarize(rows)) }, 200, "public, max-age=300");
       }
-      return json({ summary: summarize(rows), reviews: rows.slice(0, 300) }, 200, "public, max-age=120");
+      return json({ summary: summarize(rows), reviews: rows.slice(0, 300).map((r: any) => ({ ...r, display_name: maskName(r.display_name) })) }, 200, "public, max-age=120");
     }
 
     if (req.method === "POST") {
@@ -125,7 +133,7 @@ Deno.serve(async (req) => {
         rating, title: clip(b.title, 120), body: clip(b.body, 3000),
         tags: list(b.tags, 5).filter((t) => TAGS.includes(t)),
         approved_at: rating >= 4 ? new Date().toISOString() : null,
-        photos, display_name: clip(b.display_name, 60) || clip(rq.first_name, 40) || "Verified customer", business: clip(b.business, 80),
+        photos, display_name: clip(rq.first_name, 40) || clip(b.display_name, 60) || "Verified customer", business: clip(b.business, 80),
       };
       await db("reviews", { method: "POST", body: JSON.stringify(rv) });
       // the request is complete once every item has a review (stops the reminder)
