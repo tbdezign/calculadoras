@@ -603,7 +603,7 @@
   // reviews wall at the end of the catalog: every style's reviews together, newest first, filter by decoration
   function wallHtml() {
     var all = [];
-    STYLES.forEach(function (s) { ((s.rating && s.rating.reviews) || []).forEach(function (v) { all.push({ v: v, s: s }); }); });
+    STYLES.forEach(function (s) { ((s.rating && s.rating.reviews) || []).forEach(function (v) { if (v.title || v.text) all.push({ v: v, s: s }); }); });
     if (!all.length || !DATA.reviews) return '';
     all.sort(function (a, b) { return (+b.v.date || 0) - (+a.v.date || 0); });
     var ms = revMethods(all.map(function (x) { return x.v; })), keys = Object.keys(ms);

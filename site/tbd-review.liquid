@@ -90,7 +90,19 @@
     <div class="tbr__state" data-state="thanks" hidden>
       <h1 class="tbr__h1">Thank you<span data-thanks-name></span>! <em>Review received.</em></h1>
       <p class="tbr__lead" data-thanks-text></p>
-      <button type="button" class="tbr__btn tbr__btn--green" data-next hidden>Review the next item</button>
+      <div class="tbr__quick" data-quick hidden>
+        <div>
+          <div class="tbr__qtitle">How about the rest of your order?</div>
+          <p class="tbr__muted">One tap each. Comments are optional.</p>
+        </div>
+        <div class="tbr__items" data-qitems></div>
+        <p class="tbr__error" data-qerror hidden></p>
+        <div class="tbr__qact">
+          <button type="button" class="tbr__btn tbr__btn--green" data-qsend>Send ratings</button>
+          <button type="button" class="tbr__link" data-qskip>Skip for now</button>
+        </div>
+        <button type="button" class="tbr__link" data-next>Or write a full review with photos</button>
+      </div>
       <a class="tbr__btn" href="/pages/workwear" data-back>Back to Workwear</a>
     </div>
 
@@ -123,7 +135,7 @@
   .tbr__opt { font-weight: 400; color: #5b6676; }
   .tbr__stars { display: flex; gap: 6px; }
   .tbr__star { width: 48px; height: 48px; border: 0; background: none; padding: 0; cursor: pointer; }
-  .tbr__star svg { width: 40px; height: 40px; fill: #fff; stroke: #d9a21a; stroke-width: 1.2; stroke-linejoin: round; }
+  .tbr__star svg { width: 40px; height: 40px; fill: #e3e7ec; }
   .tbr__star.is-on svg { fill: #f2b72b; }
   .tbr__chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .tbr__chip { font: inherit; font-size: 13px; padding: 9px 14px; min-height: 40px; border-radius: 20px; border: 1px solid #cfd6de; background: #fff; color: #2d3644; cursor: pointer; }
@@ -144,6 +156,16 @@
   .tbr__note { margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 12px; color: #4a5566; }
   .tbr__note svg { width: 16px; height: 16px; fill: none; stroke: #2b7fa0; stroke-width: 2; }
   .tbr__error { margin: 0; padding: 12px 14px; border-radius: 10px; background: #fdecec; color: #a12622; font-size: 14px; }
+  .tbr__quick { display: flex; flex-direction: column; gap: 14px; }
+  .tbr__qtitle { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 18px; color: #051024; margin-bottom: 4px; }
+  .tbr__qitem { background: #fff; border: 1px solid #dde3ea; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .tbr__qtop { display: flex; gap: 14px; align-items: center; }
+  .tbr__qtop img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; background: #eef1f4; flex-shrink: 0; }
+  .tbr__qrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tbr__stars--sm .tbr__star { width: 40px; height: 40px; }
+  .tbr__stars--sm .tbr__star svg { width: 34px; height: 34px; }
+  .tbr__link { background: none; border: 0; padding: 8px 0; font: inherit; font-size: 14px; font-weight: 600; color: #2b7fa0; cursor: pointer; text-align: left; }
+  .tbr__qact { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
   @media (max-width: 560px) { .tbr__grid { grid-template-columns: 1fr; } .tbr__card { padding: 18px; } .tbr__star { width: 44px; } }
 </style>
 
@@ -171,6 +193,43 @@
     });
   }
 
+  function itemHtml(it) {
+    var method = it.method ? it.method + (it.location ? ' · ' + it.location : '') : '';
+    return (it.image ? '<img src="' + esc(it.image) + '" alt="">' : '') +
+      '<div><div class="tbr__item-name">' + esc(it.style) + '</div><div class="tbr__pills">' +
+      (it.color ? '<span class="tbr__pill">' + esc(it.color) + '</span>' : '') +
+      (method ? '<span class="tbr__pill tbr__pill--method">' + esc(method) + '</span>' : '') +
+      (it.qty ? '<span class="tbr__pill">' + esc(it.qty) + ' pcs</span>' : '') + '</div></div>';
+  }
+
+  // ── quick ratings: after the first review, the rest of the order gets one-tap stars (comment optional) ──
+  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>';
+  var quick = {};
+  function renderQuick() {
+    var box = $('[data-qitems]');
+    box.innerHTML = '';
+    data.items.forEach(function (it) {
+      var q = quick[it.line_item_id] || (quick[it.line_item_id] = { r: 0, c: '', open: false });
+      var d = document.createElement('div');
+      d.className = 'tbr__qitem';
+      var st = '';
+      for (var n = 1; n <= 5; n++) st += '<button type="button" class="tbr__star' + (n <= q.r ? ' is-on' : '') + '" role="radio" aria-checked="' + (n === q.r) + '" aria-label="' + n + ' star' + (n > 1 ? 's' : '') + '" data-qstar="' + n + '">' + STAR + '</button>';
+      d.innerHTML = '<div class="tbr__qtop">' + itemHtml(it) + '</div>'
+        + '<div class="tbr__qrow"><div class="tbr__stars tbr__stars--sm" role="radiogroup" aria-label="Rating for ' + esc(it.style) + '">' + st + '</div>'
+        + (q.open ? '' : '<button type="button" class="tbr__link" data-qc>+ Add a comment</button>') + '</div>'
+        + (q.open ? '<textarea class="tbr__input tbr__textarea" maxlength="3000" placeholder="What stood out?" data-qtext></textarea>' : '');
+      d.addEventListener('click', function (e) {
+        var s = e.target.closest('[data-qstar]');
+        if (s) { q.r = +s.getAttribute('data-qstar'); renderQuick(); return; }
+        if (e.target.closest('[data-qc]')) { q.open = true; renderQuick(); var t = box.querySelectorAll('.tbr__qitem')[data.items.indexOf(it)].querySelector('[data-qtext]'); if (t) t.focus(); }
+      });
+      box.appendChild(d);
+      var ta = d.querySelector('[data-qtext]');
+      if (ta) { ta.value = q.c; ta.addEventListener('input', function () { q.c = ta.value; }); }
+    });
+    $('[data-quick]').hidden = !data.items.length;
+  }
+
   function renderItems() {
     var box = $('[data-items]');
     box.innerHTML = '';
@@ -178,12 +237,7 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'tbr__item';
       b.setAttribute('aria-pressed', current && current.line_item_id === it.line_item_id ? 'true' : 'false');
-      var method = it.method ? it.method + (it.location ? ' · ' + it.location : '') : '';
-      b.innerHTML = (it.image ? '<img src="' + esc(it.image) + '" alt="">' : '') +
-        '<div><div class="tbr__item-name">' + esc(it.style) + '</div><div class="tbr__pills">' +
-        (it.color ? '<span class="tbr__pill">' + esc(it.color) + '</span>' : '') +
-        (method ? '<span class="tbr__pill tbr__pill--method">' + esc(method) + '</span>' : '') +
-        (it.qty ? '<span class="tbr__pill">' + esc(it.qty) + ' pcs</span>' : '') + '</div></div>';
+      b.innerHTML = itemHtml(it);
       b.addEventListener('click', function () { current = it; renderItems(); });
       box.appendChild(b);
     });
@@ -281,13 +335,44 @@
         $('[data-thanks-text]').textContent = rating >= 4
           ? 'Your review is now live on our site. It really helps other small businesses — and it helps us too.'
           : "We read every review personally. If anything wasn't right, we'll reach out to make it right.";
-        $('[data-next]').hidden = !data.items.length;
+        quick = {}; $('[data-qerror]').hidden = true;
+        renderQuick();
         show('thanks');
       })
       .catch(function () { btn.disabled = false; btn.textContent = 'Submit review'; err.textContent = 'Connection problem. Please try again.'; err.hidden = false; });
   });
 
   $('[data-next]').addEventListener('click', function () { resetForm(); show('form'); });
+
+  $('[data-qskip]').addEventListener('click', function () { $('[data-quick]').hidden = true; });
+
+  $('[data-qsend]').addEventListener('click', function () {
+    var err = $('[data-qerror]'), btn = $('[data-qsend]'), f = $('form');
+    var todo = data.items.filter(function (it) { return quick[it.line_item_id] && quick[it.line_item_id].r; });
+    err.hidden = true;
+    if (!todo.length) { err.textContent = 'Tap the stars for at least one item, or skip.'; err.hidden = false; return; }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    var sent = [];
+    todo.reduce(function (p, it) {
+      return p.then(function () {
+        var q = quick[it.line_item_id];
+        return fetch(API, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: token, line_item_id: it.line_item_id, rating: q.r, tags: [], title: '', body: q.c, display_name: f.display_name.value, business: f.business.value, photos: [] })
+        }).then(function (r) { if (r.ok || r.status === 409) sent.push(it.line_item_id); else throw new Error('save'); });
+      });
+    }, Promise.resolve()).then(function () {
+      btn.disabled = false; btn.textContent = 'Send ratings';
+      data.items = data.items.filter(function (it) { return sent.indexOf(it.line_item_id) < 0; });
+      $('[data-thanks-text]').textContent = data.items.length ? 'Ratings received. Thank you!' : "That's your whole order rated. Thank you, it really helps.";
+      renderQuick();
+    }).catch(function () {
+      btn.disabled = false; btn.textContent = 'Send ratings';
+      data.items = data.items.filter(function (it) { return sent.indexOf(it.line_item_id) < 0; });
+      renderQuick();
+      err.textContent = 'Connection problem. Please try again.'; err.hidden = false;
+    });
+  });
 
   if (!/^[0-9a-f-]{36}$/i.test(token)) { fail(); return; }
   fetch(API + '?form=' + encodeURIComponent(token))
