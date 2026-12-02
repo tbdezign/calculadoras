@@ -204,7 +204,7 @@
     var qc = e.target.closest('[data-qc]');
     if (qc) { quick[qc.getAttribute('data-qc')].open = true; render(); var qt = body.querySelector('[data-qtext="' + qc.getAttribute('data-qc') + '"]'); if (qt) qt.focus(); return; }
 
-    if (e.target.closest('[data-submit]') && !busy) {
+    if (e.target.closest('[data-find]') && !busy) { fo = body.querySelector('[data-fo]').value.trim(); fe = body.querySelector('[data-fe]').value.trim(); if (!fo || !fe) { error = 'Enter your order number and email.'; render(); return; } busy = true; error = ''; render(); fetch(API + '?find=' + encodeURIComponent(fo) + '&email=' + encodeURIComponent(fe)).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (res) { busy = false; if (!res.ok || !res.j.token) { error = res.j.error || 'Order not found.'; render(); return; } token = res.j.token; if (history.replaceState) history.replaceState(null, '', location.pathname + '?review=' + token); step = 'rate'; error = ''; body.innerHTML = '<p class="tbrp__muted">Loading your order…</p>'; load(); }).catch(function () { busy = false; error = 'Connection problem. Please try again.'; render(); }); return; } if (e.target.closest('[data-submit]') && !busy) {
       if (!rating) { error = 'Choose a star rating.'; render(); return; }
       busy = true; error = ''; render();
       post({ token: token, line_item_id: current.line_item_id, rating: rating, tags: tags, title: '', body: text, photos: photos })
@@ -244,7 +244,7 @@
   });
 
   body.addEventListener('change', function (e) {
-    if (!e.target.matches('[data-photos]')) return;
+    if (e.target.matches('[data-addpics]')) { addPicMsg = 'Uploading…'; render(); var fl = Array.prototype.slice.call(e.target.files || []).slice(0, 4); Promise.all(fl.map(shrink)).then(function (list) { return post({ token: token, line_item_id: lastLine, add_photos: list.filter(Boolean) }); }).then(function (res) { addPicMsg = res.ok ? 'Photo added. Thank you!' : 'Could not add the photo. Please try again.'; if (res.ok) lastPhotos = 1; render(); }).catch(function () { addPicMsg = 'Connection problem. Please try again.'; render(); }); return; } if (!e.target.matches('[data-photos]')) return;
     var files = Array.prototype.slice.call(e.target.files || []).slice(0, 4 - photos.length);
     Promise.all(files.map(shrink)).then(function (list) {
       list.forEach(function (p) { if (p && photos.length < 4) photos.push(p); });
