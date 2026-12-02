@@ -3,27 +3,29 @@
   File: sections/tbd-product-reviews.liquid · add to product templates where the Doran "product-widget" was.
   Summary (average + count) comes from the product's standard review metafields (reviews.rating / reviews.rating_count),
   which the Supabase cron keeps in sync; the review list loads from the Supabase function "reviews".
-  "Write a review" opens the review popup (sections/tbd-review.liquid, rendered in the layout) in "find my order" mode.
+  Layout follows the number of reviews: 1 → header left, card right · 2 → header on top, 2 cards · 3+ → 2 per row (1 on mobile).
+  The rating summary (5.0 ★★★★★ X reviews) shows from 3 reviews up; "Write a review" always shows.
+  Order tags under each review (artwork, material, size/color, quantity) come from the options the client chose (the function picks them).
+  This file also styles the stars under the product title (theme "rating" block): solid gold, and clicking them scrolls here.
 {%- endcomment -%}
 {%- liquid
   assign rv_avg = product.metafields.reviews.rating.value.rating | default: 0
   assign rv_count = product.metafields.reviews.rating_count.value | default: 0
+  assign rv_pct = rv_avg | divided_by: 5.0 | times: 100 | round
 -%}
 <section class="tpr" id="tbd-reviews" data-handle="{{ product.handle }}" data-api="https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/reviews" aria-labelledby="tpr-h-{{ section.id }}">
   <div class="tpr__wrap page-width">
     <div class="tpr__head">
-      <div>
+      <div class="tpr__intro">
         <div class="tpr__eb">{{ section.settings.eyebrow | escape }}</div>
         <h2 class="tpr__h" id="tpr-h-{{ section.id }}">{{ section.settings.heading | escape }}</h2>
-        {%- if rv_count > 0 -%}
+        {%- if rv_count >= 3 -%}
           <div class="tpr__sum">
             <span class="tpr__big">{{ rv_avg | round: 1 }}</span>
-            <span>
-              <span class="tpr__stars" aria-hidden="true">★★★★★<i style="width:{{ rv_avg | divided_by: 5.0 | times: 100 | round }}%">★★★★★</i></span>
-              <small>{{ rv_count }} review{% if rv_count != 1 %}s{% endif %}</small>
-            </span>
+            <span class="tpr__stars tpr__stars--lg" style="--p: {{ rv_pct }}%" role="img" aria-label="{{ rv_avg | round: 1 }} out of 5 stars"></span>
+            <span class="tpr__cnt">{{ rv_count }} reviews</span>
           </div>
-        {%- else -%}
+        {%- elsif rv_count == 0 -%}
           <p class="tpr__empty">{{ section.settings.empty_text | escape }}</p>
         {%- endif -%}
       </div>
@@ -35,31 +37,38 @@
 </section>
 
 {%- if rv_count > 0 -%}<script type="application/ld+json">{"@context":"http://schema.org/","@id":{{ product.url | append: '#product' | json }},"@type":"{% if product.has_only_default_variant %}Product{% else %}ProductGroup{% endif %}","name":{{ product.title | json }},"aggregateRating":{"@type":"AggregateRating","ratingValue":{{ rv_avg | round: 1 | json }},"reviewCount":{{ rv_count | json }},"bestRating":5,"worstRating":1}}</script>{%- endif -%}<style>
+  :root { --tpr-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 23 20'%3E%3Cpath d='M10 1.4l2.7 5.5 6 .9-4.35 4.25 1.03 6L10 15.2l-5.38 2.85 1.03-6L1.3 7.8l6-.9z' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .tpr { padding: 40px 0 48px; font-family: 'Poppins', sans-serif; color: #0d1b2a; }
   .tpr * { box-sizing: border-box; }
   .tpr [hidden] { display: none !important; }
+  /* solid stars: one gold bar masked by 5 star shapes; --p = how much is gold */
+  .tpr__stars { --s: 16px; display: inline-block; flex-shrink: 0; width: calc(var(--s) * 5.6); height: var(--s); vertical-align: middle;
+    background: linear-gradient(90deg, #f5a623 var(--p, 100%), #dfe2e7 var(--p, 100%));
+    -webkit-mask: var(--tpr-star) repeat-x left center / calc(var(--s) * 1.15) var(--s); mask: var(--tpr-star) repeat-x left center / calc(var(--s) * 1.15) var(--s); }
+  .tpr__stars--lg { --s: 22px; }
   .tpr__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; padding-bottom: 20px; border-bottom: 1px solid #eef0f3; }
   .tpr__eb { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #5f8a1f; }
   .tpr__h { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: clamp(22px, 3vw, 28px); color: #051024; margin: 6px 0 10px; }
-  .tpr__sum { display: flex; align-items: center; gap: 12px; }
-  .tpr__big { font-family: 'Montserrat', sans-serif; font-size: 34px; font-weight: 800; color: #051024; line-height: 1; }
-  .tpr__sum small { display: block; font-size: 13px; color: #4b5563; margin-top: 4px; }
-  .tpr__stars { position: relative; display: inline-block; font-size: 18px; line-height: 1; letter-spacing: 2px; color: #d7dbe0; white-space: nowrap; }
-  .tpr__stars i { position: absolute; left: 0; top: 0; overflow: hidden; color: #f5a623; font-style: normal; white-space: nowrap; }
+  .tpr__sum { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tpr__big { font-family: 'Montserrat', sans-serif; font-size: 30px; font-weight: 800; color: #051024; line-height: 1; }
+  .tpr__cnt { font-size: 14px; color: #4b5563; }
   .tpr__empty { margin: 0; font-size: 14px; color: #4b5563; }
   .tpr__btn { display: inline-flex; align-items: center; height: 46px; padding: 0 22px; border-radius: 12px; border: 1.5px solid #051024; color: #051024; font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 14px; text-decoration: none; }
   .tpr__btn:hover { background: #051024; color: #fff; }
   .tpr__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+  .tpr__list:empty { display: none; }
   .tpr__card { border: 1px solid #e8ebef; border-radius: 14px; padding: 18px; background: #fff; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .tpr__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
   .tpr__who { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .tpr__ava { width: 38px; height: 38px; border-radius: 50%; background: #ecebfb; color: #5b4fc4; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; flex-shrink: 0; }
   .tpr__nm { font-weight: 600; font-size: 14px; color: #051024; }
   .tpr__v { font-size: 12px; color: #3f5a14; }
-  .tpr__sd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; color: #4b5563; flex-shrink: 0; }
-  .tpr__sd .tpr__stars { font-size: 15px; letter-spacing: 1px; }
+  .tpr__sd { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; font-size: 12px; color: #4b5563; flex-shrink: 0; }
   .tpr__t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; }
-  .tpr__card p { margin: 0; font-size: 14px; line-height: 1.6; color: #1f2937; }
+  .tpr__card p { margin: 0; font-size: 14px; line-height: 1.6; color: #1f2937; overflow-wrap: anywhere; }
+  .tpr__tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tpr__tags span { font-size: 11.5px; padding: 3px 9px; border-radius: 20px; background: #f3f5f7; color: #2d3644; }
+  .tpr__tags span.hi { background: #e6f0d6; color: #3f5a14; font-weight: 600; }
   .tpr__pics { display: flex; gap: 6px; flex-wrap: wrap; }
   .tpr__pics button { border: 0; padding: 0; background: none; cursor: zoom-in; line-height: 0; }
   .tpr__pics img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; }
@@ -67,9 +76,23 @@
   .tpr__link { background: none; border: 0; font: inherit; font-size: 14px; font-weight: 600; color: #1a7698; cursor: pointer; padding: 8px; }
   .tpr__zoom { position: fixed; inset: 0; z-index: 2147483000; background: rgba(5, 16, 36, .8); display: flex; align-items: center; justify-content: center; padding: 20px; cursor: zoom-out; }
   .tpr__zoom img { max-width: 100%; max-height: 90vh; border-radius: 12px; }
+  /* 1 review: header on the left, the card on the right */
+  @media (min-width: 750px) {
+    .tpr--one .tpr__wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 48px; align-items: center; }
+    .tpr--one .tpr__head { flex-direction: column; align-items: flex-start; border-bottom: 0; padding-bottom: 0; }
+    .tpr--one .tpr__list { grid-template-columns: 1fr; margin-top: 0; }
+  }
   @media (max-width: 749px) { .tpr__list { grid-template-columns: 1fr; } .tpr__btn { width: 100%; justify-content: center; } }
-  /* stars under the product title (theme "rating" block) jump to the reviews */
-  .product__info-container .rating-wrapper { cursor: pointer; } .product__info-container .rating-star { --color-rating-star: #f5a623; }
+  /* stars under the product title (theme "rating" block): solid gold, average next to them, click scrolls to the reviews */
+  .product__info-container .rating-wrapper { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .product__info-container .rating { display: inline-flex; align-items: center; }
+  .product__info-container .rating-star { --s: 20px; display: inline-block; width: calc(var(--s) * 5.6); height: var(--s); font-size: 0; letter-spacing: 0; line-height: 0; }
+  .product__info-container .rating-star::before { content: ""; display: block; width: 100%; height: 100%; -webkit-text-fill-color: initial; -webkit-background-clip: border-box; background-clip: border-box;
+    background: linear-gradient(90deg, #f5a623 calc((var(--rating) + var(--rating-decimal)) / var(--rating-max) * 100%), #dfe2e7 calc((var(--rating) + var(--rating-decimal)) / var(--rating-max) * 100%));
+    -webkit-mask: var(--tpr-star) repeat-x left center / calc(var(--s) * 1.15) var(--s); mask: var(--tpr-star) repeat-x left center / calc(var(--s) * 1.15) var(--s); }
+  .product__info-container .tpr-avg { font-family: 'Poppins', sans-serif; font-size: 15px; font-weight: 600; color: #051024; }
+  .product__info-container .rating-wrapper .rating-text { display: none; }
+  .product__info-container .rating-wrapper .rating-count { margin: 0; font-size: 15px; color: #4b5563; }
 </style>
 
 <script>
@@ -79,21 +102,25 @@
   var API = root.getAttribute('data-api'), handle = root.getAttribute('data-handle');
   var list = root.querySelector('[data-tpr-list]'), more = root.querySelector('[data-tpr-more]'), all = [], shown = 6;
   function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
-  function stars(n) { return '<span class="tpr__stars" aria-label="' + n + ' out of 5">★★★★★<i style="width:' + Math.round(n / 5 * 100) + '%">★★★★★</i></span>'; }
+  function stars(n) { return '<span class="tpr__stars" style="--p:' + Math.round(n / 5 * 100) + '%" role="img" aria-label="' + n + ' out of 5 stars"></span>'; }
+  function tags(t) { return t && t.length ? '<div class="tpr__tags">' + t.map(function (x) { return '<span' + (x.hi ? ' class="hi"' : '') + '>' + esc(x.t) + '</span>'; }).join('') + '</div>' : ''; }
   function render() {
+    root.classList.toggle('tpr--one', all.length === 1);
+    root.classList.toggle('tpr--two', all.length === 2);
     list.innerHTML = all.slice(0, shown).map(function (v) {
       var nm = v.display_name || 'Customer', d = new Date(v.created_at);
       return '<article class="tpr__card"><div class="tpr__top"><div class="tpr__who"><span class="tpr__ava" aria-hidden="true">' + esc(nm.charAt(0).toUpperCase()) + '</span><div><div class="tpr__nm">' + esc(nm) + '</div>'
         + (v.verified ? '<div class="tpr__v">✓ Verified purchase</div>' : '') + '</div></div>'
         + '<div class="tpr__sd">' + stars(v.rating) + (isNaN(d) ? '' : '<span>' + esc(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>') + '</div></div>'
         + (v.title ? '<div class="tpr__t">' + esc(v.title) + '</div>' : '') + (v.body ? '<p>' + esc(v.body) + '</p>' : '')
+        + tags(v.order_tags)
         + (v.photos && v.photos.length ? '<div class="tpr__pics">' + v.photos.slice(0, 4).map(function (u) { return '<button type="button" data-tpr-pic="' + esc(u) + '" aria-label="Enlarge photo"><img src="' + esc(u) + '" alt="Customer photo" loading="lazy"></button>'; }).join('') + '</div>' : '')
         + '</article>';
     }).join('');
     more.hidden = all.length <= shown;
   }
   fetch(API + '?list=products&handle=' + encodeURIComponent(handle)).then(function (r) { return r.json(); }).then(function (d) {
-    all = (d.reviews || []).filter(function (v) { return v.title || v.body; });
+    all = (d.reviews || []).filter(function (v) { return v.title || v.body || (v.photos && v.photos.length); });
     render();
   }).catch(function () {});
   more.addEventListener('click', function () { shown += 6; render(); });
@@ -113,8 +140,8 @@
   "name": "Product reviews",
   "tag": "div",
   "settings": [
-    { "type": "text", "id": "eyebrow", "label": "Label", "default": "CUSTOMER REVIEWS" },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "What our clients say" },
+    { "type": "text", "id": "eyebrow", "label": "Label", "default": "FROM OUR CLIENTS" },
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Trusted by small businesses" },
     { "type": "text", "id": "empty_text", "label": "Text when there are no reviews yet", "default": "No reviews yet. Ordered this? Tell us how it turned out." },
     { "type": "text", "id": "button", "label": "Button", "default": "Write a review" }
   ],
