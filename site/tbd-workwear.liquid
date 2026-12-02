@@ -622,6 +622,17 @@
   function rgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(h || ''); var n = m ? parseInt(m[1], 16) : 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
   function cdist(a, b) { a = rgb(a); b = rgb(b); return Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2)); }
   function lum(h) { var c = rgb(h); return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; }
+  // a yellow / gold color in the logo → we can offer metallic gold ink (silk screen only)
+  function goldIn() {
+    return ((O.logo && O.logo.colors) || []).filter(function (h) {
+      var c = rgb(h).map(function (v) { return v / 255; }), mx = Math.max.apply(null, c), mn = Math.min.apply(null, c), l = (mx + mn) / 2, d = mx - mn;
+      if (!d) return false;
+      var sat = d / (1 - Math.abs(2 * l - 1)), hue = mx === c[0] ? 60 * (((c[1] - c[2]) / d) % 6) : mx === c[1] ? 60 * ((c[2] - c[0]) / d + 2) : 60 * ((c[0] - c[1]) / d + 4);
+      if (hue < 0) hue += 360;
+      return hue >= 35 && hue <= 65 && sat >= 0.35 && l >= 0.3 && l <= 0.85;
+    })[0] || null;
+  }
+  function metallicOn() { return !!O.metallic && O.deco === 'print' && method() === 'silk' && !!goldIn(); }
   function shirtTone() {
     var ls = O.lines.filter(function (l) { return qtyOf(l) > 0; }); if (!ls.length) return null;
     var hx = ls.map(function (l) { return hexOf(byCode[l.code], l.color); });
@@ -761,7 +772,7 @@
     return polo || m === 'emb' ? 'lc' : 'lcb';
   }
   function orderBody(overrides) {
-    var o = { deco: O.deco === 'emb' ? 'emb' : 'print', logoType: O.logoType || 'unsure', colors: inks(), mixedShades: mixedShades(), reorder: (method() === 'silk' || method() === 'emb') && O.reorder, chargeDigitizing: method() === 'emb', reorderNo: O.reorder ? O.reorderNo : '', placement: O.placement, otherSpots: O.placement === 'other' ? O.otherSpots : [], sleeves: O.sleeves, sleeveSide: O.sleeves === 1 ? O.sleeveSide : '', newLogos: newLogos(),
+    var o = { deco: O.deco === 'emb' ? 'emb' : 'print', logoType: O.logoType || 'unsure', colors: inks(), metallic: metallicOn(), mixedShades: mixedShades(), reorder: (method() === 'silk' || method() === 'emb') && O.reorder, chargeDigitizing: method() === 'emb', reorderNo: O.reorder ? O.reorderNo : '', placement: O.placement, otherSpots: O.placement === 'other' ? O.otherSpots : [], sleeves: O.sleeves, sleeveSide: O.sleeves === 1 ? O.sleeveSide : '', newLogos: newLogos(),
       items: O.lines.filter(function (l) { return qtyOf(l) > 0; }).map(function (l) {
         var q = { std: 0, x2: 0, x3: 0 }; SIZES.forEach(function (s) { q[s[1]] += +l.sizes[s[0]] || 0; });
         return { code: l.code, color: l.color, qty: q };
@@ -948,6 +959,12 @@
         printBlends().forEach(function (b, i) {
           h += '<div class="ww-msg amber" style="margin-top:' + (i ? 8 : 16) + 'px">On your ' + esc(b.shirt.name) + ' shirts, the ' + colorWord(b.c, b.shirt) + ' part of your logo blends in. Our team will adjust it on the proof and message you if anything changes.</div>';
         });
+        var gold = O.logoType === 'solid' && method() === 'silk' ? goldIn() : null;
+        if (gold) {
+          var tq = total(), extra = 0.30 * Math.max(24, tq) / Math.max(1, tq);
+          h += '<div class="ww-msg ' + (O.metallic ? 'green' : 'grey') + '" style="margin-top:16px"><div class="ww-save"><div><b>Make it shine?</b> We can print the <span class="ww-dotc" style="background:' + esc(gold) + '"></span> part of your logo in metallic gold ink. Adds about ' + money(extra) + ' per shirt.</div>'
+            + '<div class="ww-pills" style="margin:0"><button class="ww-pill' + (!O.metallic ? ' on' : '') + '" data-metal="0">Regular ink</button><button class="ww-pill' + (O.metallic ? ' on' : '') + '" data-metal="1">Metallic gold</button></div></div></div>';
+        }
         if (O.logoType === 'full') h += '<div class="ww-fine" style="margin-top:12px;color:#051024">Full color logos print with DTF, so the number of colors doesn\u2019t change your price.</div>';
         if (O.logoType === 'unsure') h += '<div class="ww-fine" style="margin-top:12px;color:#051024">No problem. We\u2019ll check your file and confirm the price before anything prints.</div>';
         if (O.logoType && !(O.logo && O.logo.text)) h += '<div class="ww-review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b>Real people check every order.</b> Our team creates a final proof with correct sizing, edits and adjustments as needed, and sends it for your approval within 1 business day. Nothing prints until you say it looks right.</div></div>';
@@ -1032,7 +1049,7 @@
     saveState();
   }
   // ── keep the order if the page is refreshed (this browser only, 7 days). Cleared when the checkout opens. ──
-  var SAVE_KEY = 'tbd-workwear-order', SAVE_FIELDS = ['briefRef', 'logoMode', 'noLogo', 'tl', 'reorder', 'reorderNo', 'step', 'lines', 'deco', 'decoPicked', 'logoType', 'inks', 'manualInks', 'placement', 'sleeves', 'sleeveSide', 'otherText', 'otherSpots', 'nextId', 'pick', 'dropAns', 'majorFix', 'threadNote', 'threadOpen', 'keepEmb', 'custNote'];
+  var SAVE_KEY = 'tbd-workwear-order', SAVE_FIELDS = ['briefRef', 'logoMode', 'noLogo', 'tl', 'reorder', 'reorderNo', 'step', 'lines', 'deco', 'decoPicked', 'logoType', 'inks', 'manualInks', 'placement', 'sleeves', 'sleeveSide', 'otherText', 'otherSpots', 'nextId', 'pick', 'dropAns', 'majorFix', 'threadNote', 'threadOpen', 'keepEmb', 'custNote', 'metallic'];
   function keepData(lg, file) { if (!file || file.size > 4 * 1024 * 1024) return; var r = new FileReader(); r.onload = function () { lg.data = r.result; saveState(); }; r.readAsDataURL(file); }
   function slimLogo(lg, withData) { if (!lg) return null; var o = {}; for (var k in lg) if (k !== 'img' && k !== 'file' && k !== 'cutUrl' && (withData || (k !== 'data' && k !== 'url'))) o[k] = k === 'alt' ? slimLogo(lg.alt, withData) : lg[k]; return o; }
   var saveTimer = null;
@@ -1271,6 +1288,7 @@
     if (O.deco === 'emb') logo = 'Embroidery';
     else logo = O.logoType === 'solid' ? O.inks + ' solid color' + (O.inks === 1 ? '' : 's') + (inks() !== O.inks ? ' (' + inks() + ' printed: shirt shows through)' : '') : O.logoType === 'full' ? 'Full color / effects' : 'Not sure';
     if (O.logo && O.logo.colors && O.logo.colors.length) logo += ' · detected ' + O.logo.colors.join(' ');
+    if (metallicOn()) { logo += ' · METALLIC GOLD ink (' + goldIn() + ')'; notes.push('Metallic gold ink for the ' + goldIn() + ' part'); }
     var dc = dropColor(); if (dc) notes.push(dc.on ? 'Same-color part: shirt shows through (customer: looks good)' : dc.fix === 'swap' ? 'Same-color part: print it in ' + (lum(dc.shirt.hex) < 128 ? 'white' : 'black') : 'Same-color part: customer chose Fix it');
     var ts = threadSwap(); if (ts) notes.push(O.threadNote ? 'Thread color requested: ' + O.threadNote : ts.knock ? 'Low-contrast color left unstitched (shirt shows through)' : 'Low-contrast color stitched in ' + ts.alt + ' thread');
     if (O.pick && ruleMethod() === 'silk') notes.push('Customer picked ' + (O.pick === 'dtf' ? 'DTF' : 'Silk Screen'));
@@ -1893,6 +1911,7 @@
     if (ds.inks) { O.inks = +ds.inks; O.manualInks = true; renderPanel(); requote(); return; }
     if (ds.fix) { var fc = dropColor(); if (ds.fix === 'shirt') { go(1); return; } if (fc) { O.majorFix = O.majorFix || {}; O.majorFix[fc.key] = ds.fix; } renderPanel(); return; }
     if (ds.embans) { var ea = ds.embans.lastIndexOf('|'); O.dropAns = O.dropAns || {}; O.dropAns[ds.embans.slice(0, ea)] = ds.embans.slice(ea + 1); renderPanel(); return; }
+    if (ds.metal) { O.metallic = ds.metal === '1'; renderPanel(); requote(); return; }
     if (ds.drop) { var dc = dropColor(); if (dc) { O.dropAns = O.dropAns || {}; O.dropAns[dc.key] = ds.drop; } renderPanel(); requote(); return; }
     if (ds.place) { O.placement = ds.place; renderPanel(); requote(); return; }
     if (ds.sleeves != null) { O.sleeves = +ds.sleeves; renderPanel(); requote(); return; }
