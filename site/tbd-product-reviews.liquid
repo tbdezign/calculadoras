@@ -34,7 +34,7 @@
   </div>
 </section>
 
-<style>
+{%- if rv_count > 0 -%}<script type="application/ld+json">{"@context":"http://schema.org/","@id":{{ product.url | append: '#product' | json }},"@type":"{% if product.has_only_default_variant %}Product{% else %}ProductGroup{% endif %}","name":{{ product.title | json }},"aggregateRating":{"@type":"AggregateRating","ratingValue":{{ rv_avg | round: 1 | json }},"reviewCount":{{ rv_count | json }},"bestRating":5,"worstRating":1}}</script>{%- endif -%}<style>
   .tpr { padding: 40px 0 48px; font-family: 'Poppins', sans-serif; color: #0d1b2a; }
   .tpr * { box-sizing: border-box; }
   .tpr [hidden] { display: none !important; }
