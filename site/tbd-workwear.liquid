@@ -870,7 +870,7 @@
       else if (O.lines.length) h += '<div class="ww-q" style="margin-top:22px;display:flex;justify-content:space-between;align-items:center">Add another style<button class="ww-link" data-pick>Close</button></div>';
       if (!collapsed) {
       var inOrder = O.lines.map(function (l) { return l.code; });
-      var pick = STYLES.filter(function (s) { return inOrder.indexOf(s.code) < 0; }).concat(STYLES.filter(function (s) { return inOrder.indexOf(s.code) >= 0; }));
+      var pick = STYLES.filter(function (s) { return inOrder.indexOf(s.code) < 0; });  // styles already in the order are left out ("+ Another color" on the line adds the same style)
       h += '<div class="ww-slider"><button class="ww-arrow prev" data-slide="-1" aria-label="Previous styles" hidden>\u2039</button><div class="ww-track" id="ww-track">' + pick.map(function (s) {
         return '<div class="ww-mcard"><div class="ww-img">' + bestHtml(s) + imgHtml(s) + '</div><b>' + esc(s.name) + '</b><small>' + esc([s.type, s.fit].filter(Boolean).join(' · ')) + ' · ' + s.colors.length + ' colors</small>' + rateHtml(s) + '<button class="ww-add" data-add="' + esc(s.code) + '">+ Add to order</button></div>';
       }).join('')
