@@ -213,7 +213,7 @@ Deno.serve(async (req) => {
         if (url) photos.push(url);
       }
       const rv = {
-        request_token: token, flow: String(item.product_handle || "").startsWith("ww-") ? "workwear" : "products", status: rating >= 4 ? "approved" : "pending", verified: true,
+        request_token: token, flow: /^ww-(?!print|setup)/.test(String(item.product_handle || "")) ? "workwear" : "products", status: rating >= 4 ? "approved" : "pending", verified: true,
         shopify_order_id: rq.shopify_order_id, line_item_id: item.line_item_id, product_handle: item.product_handle,
         style: item.style, color: item.color, method: item.method, location: item.location, qty: item.qty, options: Array.isArray(item.options) ? item.options : [],
         rating, title: clip(b.title, 120), body: clip(b.body, 3000),

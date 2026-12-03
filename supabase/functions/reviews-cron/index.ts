@@ -74,13 +74,31 @@ const ORDERS = `query($q:String!,$after:String){ orders(first:50, after:$after, 
     fulfillments(first:10){ displayStatus deliveredAt fulfillmentLineItems(first:50){ nodes{ lineItem{ id } } } }
     lineItems(first:50){ nodes{ id title variantTitle quantity requiresShipping image{ url(transform:{maxWidth:200}) } variant{ selectedOptions{ name value } } product{ handle options{ name optionValues{ name } } } customAttributes{ key value } } } } } }`;
 
-// which line items get a review: workwear styles (ww-*), and — once settings.reviews_email.all_products is on (Doran switched off) —
-// every shipped product with its own product page. Not: setup fee, custom print lines, digital / design services.
+// workwear styles are the hidden "ww-<code>" products; "ww-print-*" are print products from the Pricing calculator (not workwear)
+const isWW = (h: string) => h.startsWith("ww-") && h !== "ww-setup" && !h.startsWith("ww-print");
+// which line items get a review: workwear styles, and — once settings.reviews_email.all_products is on (Doran switched off) —
+// every shipped product, calculator print products included. Not: setup fee, digital / design services.
 function reviewable(li: any, all: boolean) {
   const h = li.product?.handle || "";
-  if (!h || h === "ww-setup" || h.startsWith("ww-print")) return false;
-  if (h.startsWith("ww-")) return true;
+  if (!h || h === "ww-setup" || h === "ww-print") return false;
+  if (isWW(h)) return true;
   return all && li.requiresShipping !== false;
+}
+// calculator print products ("ww-print-custom-car-magnets") are hidden copies made only for the checkout price:
+// their reviews go to the official product with the same name when the site has one (else they stay on the hidden handle)
+const official: Record<string, string> = {};
+async function officialHandle(title: string) {
+  const t = String(title || "").trim();
+  if (!t) return "";
+  if (t in official) return official[t];
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/s\b/g, "").trim();
+  let hit = "";
+  try {
+    const d: any = await gql(`query($q:String!){ products(first:20, query:$q){ nodes{ handle title productType status onlineStoreUrl } } }`, { q: `title:"${t.replace(/"/g, "")}"` });
+    const p = (d.products?.nodes || []).find((n: any) => n.status === "ACTIVE" && n.onlineStoreUrl && !n.handle.startsWith("ww-") && !/checkout only/i.test(n.productType || "") && norm(n.title) === norm(t));
+    hit = p ? p.handle : "";
+  } catch (e) { console.log("official handle", String(e)); }
+  return (official[t] = hit);
 }
 
 // allSince: products other than workwear only count when delivered after Doran was switched off (its customers already got Doran's email)
@@ -101,12 +119,12 @@ async function sync(all = false, allSince = 0) {
         for (const p of li.customAttributes || []) a[p.key] = p.value;
         return {
           line_item_id: li.id, product_handle: li.product.handle, style: li.title,
-          color: li.product.handle.startsWith("ww-") ? String(li.variantTitle || "").split(" / ")[0] : "",
-          method: li.product.handle.startsWith("ww-") ? method(a["Decoration"] || "") : "",
-          location: li.product.handle.startsWith("ww-") ? location(a["Decoration"] || "", a["Logo"] || "") : "",
+          color: isWW(li.product.handle) ? String(li.variantTitle || "").split(" / ")[0] : "",
+          method: isWW(li.product.handle) ? method(a["Decoration"] || "") : "",
+          location: isWW(li.product.handle) ? location(a["Decoration"] || "", a["Logo"] || "") : "",
           qty: li.quantity, image: li.image?.url || "",
           // what the client chose, for the order tags on the product page (n = how many choices the option has; 0 = unknown, from the options app)
-          options: li.product.handle.startsWith("ww-") ? [] : [
+          options: isWW(li.product.handle) ? [] : [
             ...(li.variant?.selectedOptions || []).filter((o: any) => o.value !== "Default Title").map((o: any) => ({
               k: o.name, v: o.value, n: (li.product.options || []).find((p: any) => p.name === o.name)?.optionValues?.length || 0 })),
             ...(li.customAttributes || []).filter((p: any) => !/file|upload|note|change|comment|instruction|message|^_/i.test(p.key) && !/https?:|@/.test(p.value) && String(p.value).length <= 60)
@@ -114,16 +132,17 @@ async function sync(all = false, allSince = 0) {
           ],
         };
       });
-      const kept = items.filter((it: any) => it.product_handle.startsWith("ww-") || !lineDelivered[it.line_item_id] || lineDelivered[it.line_item_id] >= allSince);
+      const kept = items.filter((it: any) => isWW(it.product_handle) || !lineDelivered[it.line_item_id] || lineDelivered[it.line_item_id] >= allSince);
       items.length = 0; items.push(...kept);
       if (!items.length) continue;
+      for (const it of items) if (it.product_handle.startsWith("ww-print-")) { const h = await officialHandle(it.style); if (h) { it.print_handle = it.product_handle; it.product_handle = h; } }
       // one email per order: wait until EVERY reviewable line was delivered; the email goes 3 days after the last one
       if (items.some((it: any) => !lineDelivered[it.line_item_id])) continue;
       const deliveredAt = Math.max(...items.map((it: any) => lineDelivered[it.line_item_id]));
       if (Date.now() - deliveredAt > MAX_AGE_DAYS * DAY) continue;
       const row = {
         shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.shippingAddress?.firstName || o.billingAddress?.firstName || null,
-        flow: items.every((it: any) => it.product_handle.startsWith("ww-")) ? "workwear" : "products", items, delivered_at: new Date(deliveredAt).toISOString(),
+        flow: items.every((it: any) => isWW(it.product_handle)) ? "workwear" : "products", items, delivered_at: new Date(deliveredAt).toISOString(),
         send_at: new Date(deliveredAt + SEND_AFTER_DAYS * DAY).toISOString(),
       };
       const res = await db("review_requests?on_conflict=shopify_order_id,flow", {
