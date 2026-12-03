@@ -83,7 +83,8 @@ function reviewable(li: any, all: boolean) {
   return all && li.requiresShipping !== false;
 }
 
-async function sync(all = false) {
+// allSince: products other than workwear only count when delivered after Doran was switched off (its customers already got Doran's email)
+async function sync(all = false, allSince = 0) {
   const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
   let after: string | null = null, created = 0;
   for (let page = 0; page < 6; page++) {
@@ -113,6 +114,8 @@ async function sync(all = false) {
           ],
         };
       });
+      const kept = items.filter((it: any) => it.product_handle.startsWith("ww-") || !lineDelivered[it.line_item_id] || lineDelivered[it.line_item_id] >= allSince);
+      items.length = 0; items.push(...kept);
       if (!items.length) continue;
       // one email per order: wait until EVERY reviewable line was delivered; the email goes 3 days after the last one
       if (items.some((it: any) => !lineDelivered[it.line_item_id])) continue;
@@ -206,7 +209,7 @@ Deno.serve(async (req) => {
     const cfg = (s?.value || {}) as { enabled?: boolean; test_to?: string; cron_key?: string };
     const key = CRON_KEY || String(cfg.cron_key || "");
     if (!key || req.headers.get("x-cron-key") !== key) return json({ error: "unauthorized" }, 401);
-    const created = await sync(!!(cfg as any).all_products);
+    const created = await sync(!!(cfg as any).all_products, +new Date((cfg as any).all_products_since || 0) || 0);
     const out = await send(cfg);
     const ratings = await syncRatings();
     return json({ ok: true, created, ...out, ratings });
