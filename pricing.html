@@ -604,11 +604,11 @@ const SUFFIX = ' dias úteis após aprovação da arte';
 const LANG_KEY = 'tbdezign-pricing-lang';
 let qLang = (() => { try { return ['pt', 'en', 'es'].includes(localStorage.getItem(LANG_KEY)) ? localStorage.getItem(LANG_KEY) : 'pt'; } catch (e) { return 'pt'; } })();
 const L10N = {
-  pt: { qtyNote: 'Quantidade', size: 'Tamanho', stock: 'Material', printing: 'Impressão', finish: 'Acabamento', lamination: 'Laminação', pieceSize: 'Medida de cada '
+  pt: { qtyNote: 'Quantidade', size: 'Tamanho', stock: 'Material', printing: 'Impressão', finish: 'Acabamento', lamination: 'Laminação', pieceSize: 'Medida de cada ',
         artFee: 'Criação da arte: ', artIncl: 'Criação da arte inclusa', artOnce: ' (valor único)', free: 'Frete grátis', due: 'Prazo: ', suffix: ' dias úteis após aprovação da arte', anyQty: ' (qualquer quantidade)', noExtra: 'Sem custo adicional', noCost: 'sem custo', unit: 'un', total: 'Total', shipEach: 'Cada item é enviado assim que fica pronto' },
-  en: { qtyNote: 'Quantity', size: 'Size', stock: 'Material', printing: 'Printing', finish: 'Finish', lamination: 'Lamination', pieceSize: 'Size of each '
+  en: { qtyNote: 'Quantity', size: 'Size', stock: 'Material', printing: 'Printing', finish: 'Finish', lamination: 'Lamination', pieceSize: 'Size of each ',
         artFee: 'Artwork design: ', artIncl: 'Artwork design included', artOnce: ' (one-time)', free: 'Free shipping', due: 'Turnaround: ', suffix: ' business days after artwork approval', anyQty: ' (any quantity)', noExtra: 'No extra cost', noCost: 'no extra cost', unit: 'pcs', total: 'Total', shipEach: 'Each item ships as soon as it is ready' },
-  es: { qtyNote: 'Cantidad', size: 'Tamaño', stock: 'Material', printing: 'Impresión', finish: 'Acabado', lamination: 'Laminado', pieceSize: 'Medida de cada '
+  es: { qtyNote: 'Cantidad', size: 'Tamaño', stock: 'Material', printing: 'Impresión', finish: 'Acabado', lamination: 'Laminado', pieceSize: 'Medida de cada ',
         artFee: 'Diseño del arte: ', artIncl: 'Diseño del arte incluido', artOnce: ' (pago único)', free: 'Envío gratis', due: 'Plazo: ', suffix: ' días hábiles después de aprobar el arte', anyQty: ' (cualquier cantidad)', noExtra: 'Sin costo adicional', noCost: 'sin costo', unit: 'uds', total: 'Total', shipEach: 'Cada artículo se envía en cuanto esté listo' },
 };
 const LT = () => L10N[qLang] || L10N.pt;
