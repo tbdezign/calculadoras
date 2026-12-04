@@ -604,11 +604,11 @@ const SUFFIX = ' dias úteis após aprovação da arte';
 const LANG_KEY = 'tbdezign-pricing-lang';
 let qLang = (() => { try { return ['pt', 'en', 'es'].includes(localStorage.getItem(LANG_KEY)) ? localStorage.getItem(LANG_KEY) : 'pt'; } catch (e) { return 'pt'; } })();
 const L10N = {
-  pt: { qtyNote: 'Quantidade', size: 'Tamanho', stock: 'Material', printing: 'Impressão', finish: 'Acabamento', lamination: 'Laminação',
+  pt: { qtyNote: 'Quantidade', size: 'Tamanho', stock: 'Material', printing: 'Impressão', finish: 'Acabamento', lamination: 'Laminação', pieceSize: 'Medida de cada '
         artFee: 'Criação da arte: ', artIncl: 'Criação da arte inclusa', artOnce: ' (valor único)', free: 'Frete grátis', due: 'Prazo: ', suffix: ' dias úteis após aprovação da arte', anyQty: ' (qualquer quantidade)', noExtra: 'Sem custo adicional', noCost: 'sem custo', unit: 'un', total: 'Total', shipEach: 'Cada item é enviado assim que fica pronto' },
-  en: { qtyNote: 'Quantity', size: 'Size', stock: 'Material', printing: 'Printing', finish: 'Finish', lamination: 'Lamination',
+  en: { qtyNote: 'Quantity', size: 'Size', stock: 'Material', printing: 'Printing', finish: 'Finish', lamination: 'Lamination', pieceSize: 'Size of each '
         artFee: 'Artwork design: ', artIncl: 'Artwork design included', artOnce: ' (one-time)', free: 'Free shipping', due: 'Turnaround: ', suffix: ' business days after artwork approval', anyQty: ' (any quantity)', noExtra: 'No extra cost', noCost: 'no extra cost', unit: 'pcs', total: 'Total', shipEach: 'Each item ships as soon as it is ready' },
-  es: { qtyNote: 'Cantidad', size: 'Tamaño', stock: 'Material', printing: 'Impresión', finish: 'Acabado', lamination: 'Laminado',
+  es: { qtyNote: 'Cantidad', size: 'Tamaño', stock: 'Material', printing: 'Impresión', finish: 'Acabado', lamination: 'Laminado', pieceSize: 'Medida de cada '
         artFee: 'Diseño del arte: ', artIncl: 'Diseño del arte incluido', artOnce: ' (pago único)', free: 'Envío gratis', due: 'Plazo: ', suffix: ' días hábiles después de aprobar el arte', anyQty: ' (cualquier cantidad)', noExtra: 'Sin costo adicional', noCost: 'sin costo', unit: 'uds', total: 'Total', shipEach: 'Cada artículo se envía en cuanto esté listo' },
 };
 const LT = () => L10N[qLang] || L10N.pt;
@@ -711,7 +711,7 @@ const newChoice = () => ({ id: uid(), name: '', add: {} });
 const newOption = () => ({ id: uid(), name: '', choices: [newChoice(), newChoice()] });
 const newQuote = () => ({
   cat: '', sub: '', title: '', qtyNote: '', size: '', stock: '', printing: '', finish: '', lamination: '',
-  vendor: '', memo: '', turnaround: '', freeShip: true, showUnit: false, unitName: '', perUnit: '', pieceName: '', images: [], custom: [], notes: [], options: [], optMode: 'combos',
+  vendor: '', memo: '', turnaround: '', freeShip: true, showUnit: false, unitName: '', perUnit: '', pieceName: '', pieceW: '', pieceH: '', images: [], custom: [], notes: [], options: [], optMode: 'combos',
   lines: [newLine()], collapsed: false, tr: {}
 });
 // Fill in anything missing from older saved data
@@ -801,12 +801,34 @@ const perUnit = q => (q && parseFloat(q.perUnit)) || 0;
 const unitName = q => ((q && q.unitName) || '').trim() ? tr(q.unitName.trim(), q) : LT().unit;
 const pieceName = q => ((q && q.pieceName) || '').trim() ? tr(q.pieceName.trim(), q) : 'item';
 const plural = w => /s$/i.test(w) ? w : w + 's';
+// Pieces per sheet from the piece size: the sheet size comes from the line's group ("Folha 8.5" x 11"") or the product size.
+// Grid layout with 1/8" sheet margin and 1/16" between pieces; tries the piece rotated too.
+const FIT_MARGIN = 0.125, FIT_GAP = 0.0625;
+const dimsOf = s => { const m = String(s || '').match(/(\d+(?:\.\d+)?)\s*["”']{0,2}\s*[x×]\s*(\d+(?:\.\d+)?)/i); return m ? [+m[1], +m[2]] : null; };
+const pieceDims = q => { const w = parseFloat(q && q.pieceW), h = parseFloat(q && q.pieceH); return w > 0 && h > 0 ? [w, h] : null; };
+function fitCount(W, H, w, h) {
+  const one = (a, b) => Math.max(0, Math.floor((W - 2 * FIT_MARGIN + FIT_GAP) / (a + FIT_GAP))) * Math.max(0, Math.floor((H - 2 * FIT_MARGIN + FIT_GAP) / (b + FIT_GAP)));
+  return Math.max(one(w, h), one(h, w));
+}
+const sheetOf = (q, l) => dimsOf(l && l.group) || dimsOf(q && q.size);
+function perFor(q, l) {
+  const pc = pieceDims(q), sh = pc && sheetOf(q, l);
+  return sh ? fitCount(sh[0], sh[1], pc[0], pc[1]) : perUnit(q);
+}
+const inStr = n => +(+n).toFixed(3) + '"';
+function fitHint(q) {
+  const pc = pieceDims(q);
+  if (!pc) return '—';
+  const seen = {}, out = [];
+  q.lines.forEach(l => { const sh = sheetOf(q, l); if (!sh) return; const k = sh.join('x'); if (seen[k]) return; seen[k] = 1; out.push(esc(sh[0] + ' x ' + sh[1]) + ': <strong>' + fitCount(sh[0], sh[1], pc[0], pc[1]) + '</strong>'); });
+  return out.length ? out.join(' · ') : 'no sheet size found';
+}
 // Price per unit (or per piece when a unit holds several, e.g. labels per sheet)
 // → "$0.38/etiqueta". 3 decimals when under 10 cents.
 function unitPrice(l, price, q) {
   const n = qtyNum(l);
   if (!(n > 0)) return '';
-  const per = perUnit(q);
+  const per = perFor(q, l);
   const u = price / (per > 0 ? n * per : n);
   return '$' + u.toFixed(u < 0.1 ? 3 : 2) + '/' + (per > 0 ? pieceName(q) : unitName(q));
 }
@@ -814,7 +836,7 @@ function unitPrice(l, price, q) {
 function qtyLabel(l, q) {
   const raw = String(l.qty).trim();
   if (!raw) return '';
-  const per = perUnit(q), n = qtyNum(l);
+  const per = perFor(q, l), n = qtyNum(l);
   let txt = raw + ' ' + unitName(q);
   if (per > 0 && n > 0) txt += ' (' + Math.round(n * per) + ' ' + plural(pieceName(q)) + ')';
   return txt;
@@ -932,6 +954,8 @@ function specLines(q) {
   OUT_ORDER.forEach(k => {
     if ((q[k] || '').trim()) L.push(X[k] + ': ' + T(q[k].trim()));
   });
+  const pc = pieceDims(q);
+  if (pc) L.push(X.pieceSize + pieceName(q) + ': ' + inStr(pc[0]) + ' x ' + inStr(pc[1]));
   q.custom.forEach(c => {
     const v = c.value.trim(), lb = c.label.trim();
     if (v) L.push(lb ? T(lb) + ': ' + T(v) : T(v));
@@ -1227,11 +1251,15 @@ function quoteHTML(q, qi) {
           <div class="field"><label>Vendor (where this price came from)</label><input type="text" data-f="vendor" list="dl-vendors" value="${esc(q.vendor)}" placeholder="e.g. YMQ"></div>
           <div class="field"><label>Memo</label><textarea data-f="memo" rows="2" placeholder="e.g. price checked 11/03, item #, contact…">${esc(q.memo)}</textarea></div></div>
           <datalist id="dl-vendors">${[...new Set(catalog.map(c => (c.data.vendor || '').trim()).filter(Boolean))].sort().map(v => `<option value="${esc(v)}">`).join('')}</datalist>`)}
-        ${sec('units', 'Sheets / kits', perUnit(q) ? perUnit(q) + ' per ' + esc(q.unitName || 'un') : '', `<div class="grid3">
+        ${sec('units', 'Sheets / kits', pieceDims(q) ? esc(inStr(q.pieceW) + ' x ' + inStr(q.pieceH)) + ' pieces' : perUnit(q) ? perUnit(q) + ' per ' + esc(q.unitName || 'un') : '', `<div class="grid3">
           <div class="field"><label>Unit name</label><input type="text" data-f="unitName" value="${esc(q.unitName)}" placeholder="un"></div>
           <div class="field"><label>Pieces per unit</label><input type="number" data-f="perUnit" value="${esc(q.perUnit)}" placeholder="—"></div>
           <div class="field"><label>Piece name</label><input type="text" data-f="pieceName" value="${esc(q.pieceName)}" placeholder="etiqueta"></div></div>
-          <div class="suffix-hint">folhas · 5 · etiqueta → "50 folhas (250 etiquetas)" and price per label. Empty = "un".</div>`)}
+          <div class="suffix-hint">folhas · 5 · etiqueta → "50 folhas (250 etiquetas)" and price per label. Empty = "un".</div>
+          <div class="grid3"><div class="field"><label>Piece width (in)</label><input type="number" step="0.125" min="0" data-f="pieceW" value="${esc(q.pieceW)}" placeholder="e.g. 2"></div>
+          <div class="field"><label>Piece height (in)</label><input type="number" step="0.125" min="0" data-f="pieceH" value="${esc(q.pieceH)}" placeholder="e.g. 2"></div>
+          <div class="field"><label>Fits per sheet</label><div class="suffix-hint" data-fithint style="margin:10px 0 0">${fitHint(q)}</div></div></div>
+          <div class="suffix-hint">Final piece size → counts how many fit on each sheet (sheet size read from the group, e.g. "Folha 8.5" x 11"", or from Size). 1/8" margin, 1/16" gap. Overrides "Pieces per unit".</div>`)}
         ${sec('notes', 'Notes', q.notes.length || '', `${notes}<div class="ed-chips"><button class="chip" data-act="addn">+ Add note</button><span class="suffix-hint" style="margin:0">Internal notes stay out of the quote</span></div>`)}
         ${sec('mockups', 'Mockups', q.images.length || '', `<div class="mock-grid">${q.images.map(im => mockHTML(im, true)).join('')}</div>
           <label class="drop" data-drop>+ Upload mockup <span>— or drag &amp; drop / paste (Ctrl+V)</span><input type="file" accept="image/*,application/pdf" multiple data-upload hidden></label>`)}
@@ -1392,6 +1420,7 @@ function onInput(e) {
     c.add = c.add || {};
     (c.add[t.dataset.line] = c.add[t.dataset.line] || {})[t.dataset.add] = val;
   }
+  if (t.dataset.f === 'pieceW' || t.dataset.f === 'pieceH' || t.dataset.lf === 'group') { const fh = qEl.querySelector('[data-fithint]'); if (fh) fh.innerHTML = fitHint(q); }
   update();
 }
 wrap.addEventListener('input', onInput);
@@ -1681,8 +1710,7 @@ function shopifyPayload(q) {
     const T = s => tr(s, q), X = LT();
     const groups = [...new Set(q.lines.filter(l => calcLine(l) && qtyNum(l) > 0).map(l => l.group.trim()))];
     const useGroup = groups.length > 1 || (groups.length === 1 && groups[0]);
-    const per = perUnit(q);
-    const qtyValue = l => per > 0 ? qtyLabel(l, q) : String(l.qty).trim();
+    const qtyValue = l => perFor(q, l) > 0 ? qtyLabel(l, q) : String(l.qty).trim();
     const variants = q.lines.filter(l => calcLine(l) && qtyNum(l) > 0).map(l => ({ values: useGroup ? [qtyValue(l), T(l.group.trim()) || 'Standard'] : [qtyValue(l)], price: calcLine(l).price }));
     const li = [];
     OUT_ORDER.forEach(k => { if ((q[k] || '').trim()) li.push('<li><strong>' + escH(X[k]) + ':</strong> ' + escH(T(q[k].trim())) + '</li>'); });
@@ -1895,8 +1923,7 @@ function ymqPlan(q) {
     const T = s => tr(s, q);
     const lines = q.lines.filter(l => calcLine(l) && qtyNum(l) > 0);
     const groups = [...new Set(lines.map(l => l.group.trim()))], useGroup = groups.length > 1 || (groups.length === 1 && groups[0]);
-    const per = perUnit(q);
-    const variantOf = l => { const qv = per > 0 ? qtyLabel(l, q) : String(l.qty).trim(); return useGroup ? qv + ' / ' + (T(l.group.trim()) || 'Standard') : qv; };
+    const variantOf = l => { const qv = perFor(q, l) > 0 ? qtyLabel(l, q) : String(l.qty).trim(); return useGroup ? qv + ' / ' + (T(l.group.trim()) || 'Standard') : qv; };
     return pricedOptions(q).map(o => {
       const ch = o.choices.filter((c, i) => i === 0 || c.name.trim());
       const copies = [];
