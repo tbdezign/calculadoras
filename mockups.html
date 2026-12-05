@@ -316,20 +316,20 @@
         { id: '24x12', w: 24, h: 12, label: '24″ × 12″' }
       ],
       custom: { w: 24, h: 18, min: 1, max: 60, step: 0.5 },
-      orient: 'h', sides: ['front', 'm2'], bleed: 0, dimsDef: true,
+      sides: ['front', 'm2'], bleed: 0, dimsDef: true,
       // a 2nd magnet (optional): same size, its own artwork and its own position (horizontal / vertical)
       sideNames: { front: 'Magnet 1', m2: 'Magnet 2' }, sideNotes: { front: 'PNG, JPG or PDF', m2: 'Optional · 2nd magnet' }, bothLabel: 'Both', bothName: 'Magnets 1 & 2',
       styles: [['flat', 'Flat'], ['angled', 'Angled'], ['3d', '3D']],
       opts: [
         { id: 'size2', label: 'Magnet 2 size', type: 'seg', def: 'same', choices: [['same', 'Same as Magnet 1'], ['own', 'Different size']],
           after: s => s.size2 === 'own' ? `<div class="custom">W <input type="number" data-n="cw2" value="${s.cw2}" min="1" max="60" step="0.5"> × H <input type="number" data-n="ch2" value="${s.ch2}" min="1" max="60" step="0.5"> inches</div>` : '' },
-        // 'same' = follows Magnet 1 (the Horizontal / Vertical under Size); pick one to turn only Magnet 2
-        { id: 'orient2', label: 'Magnet 2 position', type: 'seg', def: 'same', choices: [['same', 'Same as 1'], ['h', 'Horizontal'], ['v', 'Vertical']] },
+        // how the two magnets sit in the mockup (their sizes stay exactly as typed)
+        { id: 'layout', label: 'Layout (both magnets)', type: 'seg', def: 'h', choices: [['h', 'Side by side'], ['v', 'One above the other']] },
         { id: 'cw2', def: 24, hidden: true }, { id: 'ch2', def: 18, hidden: true }
       ],
       scene: 'desk', note: '½″ rounded corners · one side print',
-      artDims: (side, s) => { const b = side === 'm2' && s.size2 === 'own' ? { w: Math.max(1, +s.cw2 || 24), h: Math.max(1, +s.ch2 || 18) } : baseSize(P.magnet, s), lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h);
-        return (side === 'm2' && s.orient2 !== 'same' ? s.orient2 : s.orient) === 'v' ? { w: lo, h: hi } : { w: hi, h: lo }; },
+      artDims: (side, s) => side === 'm2' && s.size2 === 'own' ? { w: Math.max(1, +s.cw2 || 24), h: Math.max(1, +s.ch2 || 18) } : baseSize(P.magnet, s),
+      stack: s => s.layout === 'v',
       radius: () => 0.5,
       check: { dpi: [150, 100], safe: 0.5, minIn: 0.75 }, names: { pt: 'Ímã de carro', es: 'Magneto para auto' }
     },
@@ -795,7 +795,7 @@
     const dimsOn = s.dims && s.style === 'flat';
     const frac = dimsOn ? 0.72 : s.style === '3d' ? 0.80 : s.style === 'stacked' ? 0.66 : 0.82;
     const gap = (s.style === '3d' ? 120 : 90) * S;
-    const col = n > 1 && sd.every(z => z.e.w > z.e.h);         // wide pieces stack top/bottom
+    const col = n > 1 && (p.stack ? p.stack(s) : sd.every(z => z.e.w > z.e.h));   // wide pieces stack top/bottom (magnets: the layout picked)
     const maxW = CW * (dimsOn ? 0.74 : s.style === 'stacked' ? 0.70 : 0.84), maxH = ZONE_H * frac;
     const sumW = sd.reduce((t, z) => t + z.e.w, 0), sumH = sd.reduce((t, z) => t + z.e.h, 0);
     const bigW = Math.max(...sd.map(z => z.e.w)), bigH = Math.max(...sd.map(z => z.e.h));
