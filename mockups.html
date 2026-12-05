@@ -320,9 +320,14 @@
       // a 2nd magnet (optional): same size, its own artwork and its own position (horizontal / vertical)
       sideNames: { front: 'Magnet 1', m2: 'Magnet 2' }, sideNotes: { front: 'PNG, JPG or PDF', m2: 'Optional · 2nd magnet' }, bothLabel: 'Both', bothName: 'Magnets 1 & 2',
       styles: [['flat', 'Flat'], ['angled', 'Angled'], ['3d', '3D']],
-      opts: [{ id: 'orient2', label: 'Magnet 2 position', type: 'seg', def: 'h', choices: [['h', 'Horizontal'], ['v', 'Vertical']] }],
-      scene: 'desk', note: '½″ rounded corners · one side print · Magnet 2 is the same size as Magnet 1',
-      artDims: (side, s) => { const b = baseSize(P.magnet, s), lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h);
+      opts: [
+        { id: 'size2', label: 'Magnet 2 size', type: 'seg', def: 'same', choices: [['same', 'Same as Magnet 1'], ['own', 'Different size']],
+          after: s => s.size2 === 'own' ? `<div class="custom">W <input type="number" data-n="cw2" value="${s.cw2}" min="1" max="60" step="0.5"> × H <input type="number" data-n="ch2" value="${s.ch2}" min="1" max="60" step="0.5"> inches</div>` : '' },
+        { id: 'orient2', label: 'Magnet 2 position', type: 'seg', def: 'h', choices: [['h', 'Horizontal'], ['v', 'Vertical']] },
+        { id: 'cw2', def: 24, hidden: true }, { id: 'ch2', def: 18, hidden: true }
+      ],
+      scene: 'desk', note: '½″ rounded corners · one side print',
+      artDims: (side, s) => { const b = side === 'm2' && s.size2 === 'own' ? { w: Math.max(1, +s.cw2 || 24), h: Math.max(1, +s.ch2 || 18) } : baseSize(P.magnet, s), lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h);
         return (side === 'm2' ? s.orient2 : s.orient) === 'v' ? { w: lo, h: hi } : { w: hi, h: lo }; },
       radius: () => 0.5,
       check: { dpi: [150, 100], safe: 0.5, minIn: 0.75 }, names: { pt: 'Ímã de carro', es: 'Magneto para auto' }
@@ -1123,7 +1128,7 @@
       h.push(`<section><span class="lbl">${p.name}</span>`);
       p.opts.forEach(o => {
         if (o.type === 'toggle') h.push(toggle(o.id, o.label, s[o.id], o.id === 'stake' && s.style === 'lawn', o.id === 'stake' && s.style === 'lawn' ? '(always in lawn)' : ''));
-        else if (o.type === 'seg') h.push(`<div style="font-size:12px;color:var(--muted);margin:6px 0 6px">${o.label}</div>${seg(o.id, o.choices, s[o.id])}`);
+        else if (o.type === 'seg') h.push(`<div style="font-size:12px;color:var(--muted);margin:6px 0 6px">${o.label}</div>${seg(o.id, o.choices, s[o.id])}${o.after ? o.after(s) : ''}`);
         else if (o.type === 'swatch') {
           const isCustom = !o.choices.some(c => c[0] === s[o.id]);
           h.push(`<div style="font-size:12px;color:var(--muted);margin:6px 0 6px">${o.label}</div><div class="swatches" data-sw="${o.id}">${o.choices.map(([v, l]) =>
