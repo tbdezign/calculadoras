@@ -323,12 +323,13 @@
       opts: [
         { id: 'size2', label: 'Magnet 2 size', type: 'seg', def: 'same', choices: [['same', 'Same as Magnet 1'], ['own', 'Different size']],
           after: s => s.size2 === 'own' ? `<div class="custom">W <input type="number" data-n="cw2" value="${s.cw2}" min="1" max="60" step="0.5"> × H <input type="number" data-n="ch2" value="${s.ch2}" min="1" max="60" step="0.5"> inches</div>` : '' },
-        { id: 'orient2', label: 'Magnet 2 position', type: 'seg', def: 'h', choices: [['h', 'Horizontal'], ['v', 'Vertical']] },
+        // 'same' = follows Magnet 1 (the Horizontal / Vertical under Size); pick one to turn only Magnet 2
+        { id: 'orient2', label: 'Magnet 2 position', type: 'seg', def: 'same', choices: [['same', 'Same as 1'], ['h', 'Horizontal'], ['v', 'Vertical']] },
         { id: 'cw2', def: 24, hidden: true }, { id: 'ch2', def: 18, hidden: true }
       ],
       scene: 'desk', note: '½″ rounded corners · one side print',
       artDims: (side, s) => { const b = side === 'm2' && s.size2 === 'own' ? { w: Math.max(1, +s.cw2 || 24), h: Math.max(1, +s.ch2 || 18) } : baseSize(P.magnet, s), lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h);
-        return (side === 'm2' ? s.orient2 : s.orient) === 'v' ? { w: lo, h: hi } : { w: hi, h: lo }; },
+        return (side === 'm2' && s.orient2 !== 'same' ? s.orient2 : s.orient) === 'v' ? { w: lo, h: hi } : { w: hi, h: lo }; },
       radius: () => 0.5,
       check: { dpi: [150, 100], safe: 0.5, minIn: 0.75 }, names: { pt: 'Ímã de carro', es: 'Magneto para auto' }
     },
