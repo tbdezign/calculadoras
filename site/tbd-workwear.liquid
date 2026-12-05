@@ -54,6 +54,10 @@
   .ww-dots small { font-size: 12px; color: #4b5563; }
   .ww-from { font-size: 14px; color: #4b5563; margin-top: auto; }
   .ww-from b { color: #051024; font-size: 17px; }
+  .ww-from b.ww-salep, .ww-salep { color: #c0392b; }
+  .ww-was { color: #6b7280; text-decoration: line-through; font-size: .9em; font-weight: 400; margin-right: 4px; }
+  .ww-sale { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: #fff; background: #c0392b; border-radius: 4px; padding: 2px 7px; vertical-align: 2px; }
+  .ww-saleend { display: block; font-size: 12px; color: #c0392b; margin-top: 2px; }
   .ww-cta { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 9px 10px; border-radius: 999px; border: 1.5px solid #051024; background: #fff; color: #051024 !important; text-decoration: none; font-weight: 600; font-size: 13px; white-space: nowrap; transition: background .15s, color .15s; }
   .ww-cta::after { content: "→"; transition: transform .15s; }
   .ww-cta:hover, .ww-card:hover .ww-cta { background: #051024; color: #fff !important; }
@@ -443,6 +447,12 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pcs(n) { return n + (n === 1 ? ' pc' : ' pcs'); }
   function money(n) { return '$' + (+n).toFixed(2); }
+  // style on sale at the supplier: "Sale ends Dec 31" under the price (only when the sale has an end date)
+  function saleEnd(s) {
+    if (!(s && s.sale && s.saleUntil)) return '';
+    var d = new Date(s.saleUntil + 'T12:00:00'); if (isNaN(d)) return '';
+    return '<span class="ww-saleend">Sale ends ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '</span>';
+  }
   function slug(s) { return String(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
 
   // photo for a style + color + side: exact color, then a color that shares the last word (Navy ↔ Sport Dark Navy)
@@ -590,13 +600,13 @@
     h += '<div class="ww-grid">' + list.map(function (s) {
       var shown = null;
       if (F.fam.length) { var m = s.colors.filter(function (c) { return F.fam.indexOf(fam(c.name)) >= 0; }); if (m.length) shown = m[0].name; }
-      var mb = MAT[s.material], badges = (mb ? '<span class="ww-badge" style="color:' + mb[0] + ';background:' + mb[1] + '">' + esc(s.material) + '</span>' : '');
+      var mb = MAT[s.material], badges = (s.sale ? '<span class="ww-sale">SALE</span>' : '') + (mb ? '<span class="ww-badge" style="color:' + mb[0] + ';background:' + mb[1] + '">' + esc(s.material) + '</span>' : '');
       return '<article class="ww-card"><a class="ww-img" href="#order/' + encodeURIComponent(s.code) + '" tabindex="-1">' + bestHtml(s) + imgHtml(s, shown) + '</a><div class="ww-cbody">'
         + '<div class="ww-badges">' + badges + '</div><h2 class="ww-cname">' + esc(s.name) + '</h2>' + rateHtml(s)
         + '<div class="ww-dots" aria-label="Available colors">' + s.colors.slice(0, 8).map(function (c) { return '<span class="d" title="' + esc(c.name) + '" style="background:' + esc(c.hex) + '"></span>'; }).join('')
         + (s.colors.length > 8 ? '<small>+' + (s.colors.length - 8) + '</small>' : '') + '</div>'
         + ((s.sizeChart || s.sizeTable) || specsOf(s).length ? '<span style="display:flex;gap:14px">' + (specsOf(s).length ? '<button class="ww-link" style="padding:0;font-size:13px;text-align:left" data-specs="' + esc(s.code) + '">Specs</button>' : '') + (s.sizeChart || s.sizeTable ? '<button class="ww-link" style="padding:0;font-size:13px;text-align:left" data-chart="' + esc(s.code) + '">Size chart</button>' : '') + '</span>' : '')
-        + (s.from ? '<div class="ww-from">From <b>' + money(s.from) + '</b> / piece</div>' : '<div class="ww-from"></div>')
+        + (s.from ? '<div class="ww-from">From ' + (s.sale && s.fromRegular > s.from ? '<span class="ww-was">' + money(s.fromRegular) + '</span><b class="ww-salep">' + money(s.from) + '</b>' : '<b>' + money(s.from) + '</b>') + ' / piece' + saleEnd(s) + '</div>' : '<div class="ww-from"></div>')
         + '<a class="ww-cta" href="#order/' + encodeURIComponent(s.code) + '" aria-label="Customize ' + esc(s.name) + '">Customize</a></div></article>';
     }).join('') + '</div>';
     h += '<p class="ww-note">"From" price: 25+ pieces with a 1-color left chest print. Your exact price shows as you build your order.</p>';
@@ -871,7 +881,7 @@
       if (!O.lines.length) h += '<div class="ww-dash" style="margin-bottom:16px">Add a shirt below to start your order.</div>';
       O.lines.forEach(function (l) {
         var st = byCode[l.code];
-        h += '<div class="ww-line">' + linePicHtml(st, l) + '<div class="ww-lbody"><div class="ww-lhead"><div><div><b style="font-size:15px">' + esc(st.name) + '</b><br><small style="color:#4b5563" id="pcs' + l.id + '">' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small>' + (st.from ? '<br><small style="color:#4b5563">From <b style="color:#051024">' + money(Math.min.apply(null, [st.from].concat(Object.keys(st.fromBy || {}).map(function (k) { return st.fromBy[k]; }).filter(function (x) { return x != null; })))) + '</b> / shirt with your logo</small>' : '') + (specsOf(st).length ? '<br><small class="ww-spec1">' + esc(specsOf(st)[0]) + '</small>' : '') + '</div></div>'
+        h += '<div class="ww-line">' + linePicHtml(st, l) + '<div class="ww-lbody"><div class="ww-lhead"><div><div><b style="font-size:15px">' + esc(st.name) + '</b>' + (st.sale ? ' <span class="ww-sale">SALE</span>' : '') + '<br><small style="color:#4b5563" id="pcs' + l.id + '">' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small>' + (st.from ? '<br><small style="color:#4b5563">From <b style="color:#051024">' + money(Math.min.apply(null, [st.from].concat(Object.keys(st.fromBy || {}).map(function (k) { return st.fromBy[k]; }).filter(function (x) { return x != null; })))) + '</b> / shirt with your logo</small>' : '') + (specsOf(st).length ? '<br><small class="ww-spec1">' + esc(specsOf(st)[0]) + '</small>' : '') + '</div></div>'
           + '<span class="ww-llinks">' + (specsOf(st).length ? '<button class="ww-link" data-specs="' + esc(st.code) + '">Specs</button>' : '') + (st.sizeChart || st.sizeTable ? '<button class="ww-link" data-chart="' + esc(st.code) + '">Size chart</button>' : '') + '<button class="ww-link" data-dup="' + l.id + '">+ Another color</button><button class="ww-link" style="color:#4b5563" data-rm="' + l.id + '">Remove</button></span></div>'
           + '<div class="ww-lsec"><span class="ww-lab">Color</span><div class="ww-sw" role="group" aria-label="Color">' + st.colors.map(function (c) { return '<button class="' + (c.name === l.color ? 'on' : '') + '" style="background:' + esc(c.hex) + '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '" data-line="' + l.id + '" data-color="' + esc(c.name) + '"></button>'; }).join('') + '</div></div>'
           + '<div class="ww-lsec bottom"><span class="ww-lab">Quantity per size</span>' + sizesHtml(l) + '</div></div></div>';
@@ -1268,8 +1278,14 @@
   function priceRows(q, m) {
     if (!(q && q.total)) return fromPrice('print') ? '<div class="ww-row"><span>Per piece</span><b>from ' + money(Math.min(fromPrice('print'), fromPrice('emb') || 1e9)) + '</b></div>' : '<div class="ww-row"><span>Per piece</span><b>—</b></div>';
     var units = q.lines.map(function (l) { return l.unit; }), lo = Math.min.apply(null, units), hi = Math.max.apply(null, units), same = hi - lo < 0.005;
-    var h = '<div class="ww-row" style="margin-top:6px;border-top:1px solid #eef0f3;padding-top:10px"><span>Per piece</span><b>' + (same ? money(lo) : money(lo) + '–' + money(hi)) + '</b></div>'
-      + '<div class="ww-row"><span>' + (same ? q.total + ' × ' + money(lo) : q.total + ' pieces') + '</span><b>' + money(q.subtotal) + '</b></div>';
+    // styles on sale: the regular price crossed out next to the sale price
+    var regs = q.lines.map(function (l) { return l.regular || l.unit; }), rlo = Math.min.apply(null, regs), rhi = Math.max.apply(null, regs);
+    var allSale = q.lines.every(function (l) { return l.regular; }), rsame = rhi - rlo < 0.005;
+    var was = function (t) { return '<span class="ww-was">' + t + '</span>'; };
+    var h = '<div class="ww-row" style="margin-top:6px;border-top:1px solid #eef0f3;padding-top:10px"><span>Per piece' + (q.regularSubtotal ? ' <span class="ww-sale">SALE</span>' : '') + '</span><b' + (q.regularSubtotal ? ' class="ww-salep"' : '') + '>'
+      + (allSale && same && rsame ? was(money(rlo)) : '') + (same ? money(lo) : money(lo) + '–' + money(hi)) + '</b></div>'
+      + '<div class="ww-row"><span>' + (same ? q.total + ' × ' + money(lo) : q.total + ' pieces') + '</span><b>' + (q.regularSubtotal ? was(money(q.regularSubtotal)) : '') + money(q.subtotal) + '</b></div>'
+      + (q.regularSubtotal ? '<div class="ww-row ww-salep"><span>You save</span><b>' + money(q.regularSubtotal - q.subtotal) + '</b></div>' : '');
     if (q.design) h += '<div class="ww-row"><span>Custom Logo Design (one-time)</span><b>' + money(q.design) + '</b></div>';
     if (q.setup || q.reorder) {
       var fee = m === 'emb' ? 'Digitizing (one-time)' : 'Screen setup (one-time)';

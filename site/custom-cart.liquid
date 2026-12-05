@@ -780,7 +780,7 @@
                           </div>
                           <div class="tbd-ww__amt">
                             <div class="tbd-ww__pcs">{{ item.quantity }} pcs</div>
-                            <div class="tbd-ww__meta">{{ item.original_price | money }} / pc · {{ item.original_line_price | money }}</div>
+                            <div class="tbd-ww__meta">{%- if item.variant.compare_at_price > item.original_price -%}<s>{{ item.variant.compare_at_price | money }}</s> <span style="color:#c0392b;font-weight:600">{{ item.original_price | money }}</span> / pc · SALE · {{ item.original_line_price | money }}{%- else -%}{{ item.original_price | money }} / pc · {{ item.original_line_price | money }}{%- endif -%}</div>
                           </div>
                         </div>
                       {%- endif -%}

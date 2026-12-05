@@ -84,6 +84,8 @@ async function catalog() {
       sizeTable: d.sizeTable || null,
       bestFor: ["emb", "silk", "dtf"].includes(d.bestFor) ? d.bestFor : null,
       from, fromBy: sp.from, up: sp.up,
+      // on sale at the supplier: the regular "from" price (shown crossed out) and the last day of the sale
+      ...(sp.fromReg && sp.fromReg[meth] != null ? { sale: true, fromRegular: sp.fromReg[meth], fromRegBy: sp.fromReg, saleUntil: sp.saleUntil || null } : {}),
       rating: rev[s.key] || null,
     };
   }).filter(Boolean);
@@ -127,7 +129,7 @@ Deno.serve(async (req) => {
     const q = P.quoteOrder({ ...order, items: pricedItems, method, dtfSrc: undefined }, { [method]: await products(method) });
     // Public answer: no cost, no vendor data.
     const { cost, ...pub } = q;
-    pub.lines = q.lines.map((l: any) => ({ code: l.code, name: l.name, color: l.color, size: l.size, q: l.q, unit: l.unit, amount: l.amount }));
+    pub.lines = q.lines.map((l: any) => ({ code: l.code, name: l.name, color: l.color, size: l.size, q: l.q, unit: l.unit, amount: l.amount, ...(l.regular ? { regular: l.regular } : {}) }));
     return json(pub);
   } catch (e) {
     return json({ error: "pricing failed", detail: String((e as Error).message || e) }, 500);

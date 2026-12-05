@@ -222,13 +222,14 @@ async function ensureStyle(code: string, name: string, orderColors: string[]) {
   return out;
 }
 // one variant per color + price, made the first time that price is needed
-async function priceVariant(st: any, code: string, color: string, unit: number, label: string, opt = "Color", extra: Record<string, unknown> = {}) {
+// compareAt: the regular price of a style on sale (Shopify shows it crossed out)
+async function priceVariant(st: any, code: string, color: string, unit: number, label: string, opt = "Color", extra: Record<string, unknown> = {}, compareAt = 0) {
   const key = color + "|" + label;
   if (st.prices && st.prices[key] && st.prices[key].id) return st.prices[key].id;
   const optionValues = opt === "Color" ? [{ optionName: "Color", name: color }, { optionName: "Unit", name: label }] : [{ optionName: opt, name: label }];
   const make = (withPic: boolean) => gql(`mutation($p: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkCreate(productId: $p, variants: $v) { productVariants { id } userErrors { field message } } }`, {
     p: st.product_id,
-    v: [{ optionValues, price: money(unit), taxable: true, inventoryPolicy: "CONTINUE", inventoryItem: { tracked: false, sku: code, ...extra }, ...(withPic && st.media && st.media[color] ? { mediaId: st.media[color] } : {}) }],
+    v: [{ optionValues, price: money(unit), taxable: true, inventoryPolicy: "CONTINUE", inventoryItem: { tracked: false, sku: code, ...extra }, ...(compareAt > unit ? { compareAtPrice: money(compareAt) } : {}), ...(withPic && st.media && st.media[color] ? { mediaId: st.media[color] } : {}) }],
   });
   let r = (await make(true)).productVariantsBulkCreate;
   if (r.userErrors && r.userErrors.length && st.media && st.media[color]) { console.log("variant with photo failed, retry without", JSON.stringify(r.userErrors).slice(0, 200)); r = (await make(false)).productVariantsBulkCreate; }
@@ -602,7 +603,7 @@ Deno.serve(async (req) => {
       ["Logo", clip(d.placement, 120)],
       ...((d.colorNotes && Array.isArray(d.colorNotes[l.color])) ? d.colorNotes[l.color].slice(0, 2).filter((x: any) => Array.isArray(x) && x[0] && x[1]).map((x: any) => [clip(x[0], 30), clip(x[1], 120)]) : []),
       ...(Array.isArray(d.lineNotes) ? d.lineNotes.slice(0, 3).filter((x: any) => Array.isArray(x) && x[0] && x[1]).map((x: any) => [clip(x[0], 30), clip(x[1], 120)]) : []),
-      ["Price per piece", "$" + money(l.unit)],
+      ["Price per piece", "$" + money(l.unit) + (l.regular ? " (sale, regular $" + money(l.regular) + ")" : "")],
     ].filter(([, v]) => v).map(([key, value]) => ({ key, value }));
     // ── cart: one variant per color + price on the hidden product, the page adds them with /cart/add.js ──
     if (body.mode === "cart") try {
@@ -618,7 +619,9 @@ Deno.serve(async (req) => {
       const num = (gid: string) => +String(gid).split("/").pop()!;
       const items: any[] = [];
       for (const l of q.lines) {
-        const vid = await priceVariant(sts[l.code], l.code, l.color, l.unit, "$" + money(l.unit) + " each");
+        // on sale: its own variant ("$11.00 each · was $15.00") with the regular price as compare-at
+        const vid = l.regular ? await priceVariant(sts[l.code], l.code, l.color, l.unit, "$" + money(l.unit) + " each · was $" + money(l.regular), "Color", {}, l.regular)
+          : await priceVariant(sts[l.code], l.code, l.color, l.unit, "$" + money(l.unit) + " each");
         const props: Record<string, string> = {};
         for (const p of lineProps(l, sizesOf(l.code, l.color, l.size))) if (p.key !== "Price per piece") props[p.key as string] = p.value as string;
         props._ww = ref;

@@ -184,12 +184,24 @@
   function supplierKey(v) { const k = String(v || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return /^ss/.test(k) ? "ss" : /^sanmar/.test(k) ? "sanmar" : k; }
   const CAP_WORDS = /\b(cap|caps|bon[eé]s?|hat|hats|snapback|trucker|visor|beanie)\b/i;
   const SIZE_FIELDS = { silk: { std: "costStd", x2: "cost2xl", x3: "cost3xl" }, emb: { std: "cStd", x2: "c2xl", x3: "c3xl" } };
-  function blankCost(method, p, size) {
-    if (method === "dtf") return p.cost || 0;
-    const f = SIZE_FIELDS[method]; return p[f[size || "std"]] || p[f.std] || 0;
+  // ── Sale: the blank is on sale at the supplier. p.sale = { std: sale XS–XL cost, until?: "YYYY-MM-DD" (last day of the sale) }.
+  // The sale cost replaces the regular XS–XL cost (2XL/3XL keep their difference) while the date hasn't passed (Florida time).
+  // The regular price is still worked out, so the website can show it crossed out next to the sale price.
+  function todayNY() { try { return new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function regStd(method, p) { return method === "dtf" ? +p.cost || 0 : SIZE_FIELDS[method] ? +p[SIZE_FIELDS[method].std] || 0 : 0; }
+  function saleCost(method, p, today) {
+    const s = p && p.sale; if (!s || !(+s.std > 0) || !(method === "dtf" || SIZE_FIELDS[method])) return 0;
+    if (s.until && String(today || todayNY()) > String(s.until)) return 0;
+    return +s.std < regStd(method, p) ? +s.std : 0;
+  }
+  // regular = true: the price without the sale
+  function blankCost(method, p, size, regular) {
+    const reg = method === "dtf" ? p.cost || 0 : (p[SIZE_FIELDS[method][size || "std"]] || p[SIZE_FIELDS[method].std] || 0);
+    const s = regular ? 0 : saleCost(method, p);
+    return s ? Math.round((reg - regStd(method, p) + s) * 100) / 100 : reg;
   }
   function quoteOrder(order, products, cfg) {
-    const C0 = cfg || CONFIG;
+    const C0 = cfg || CONFIG, R = !!order._regular;
     const items = (order.items || []).map(it => ({ ...it, qty: { std: +((it.qty || {}).std) || 0, x2: +((it.qty || {}).x2) || 0, x3: +((it.qty || {}).x3) || 0 } }));
     const pcs = it => it.qty.std + it.qty.x2 + it.qty.x3;
     const total = items.reduce((s, it) => s + pcs(it), 0);
@@ -215,7 +227,7 @@
     // Supplier shipping is free when the blanks from one supplier reach freeShipMin.
     // Styles from different suppliers (product Vendor) ship separately: each supplier's shipping is split over its own pieces
     // and waived on its own subtotal (Silk Screen + DTF; Embroidery ships as one order).
-    const itemBlanks = it => { const p = cat[String(it.code).toUpperCase()]; return ["std", "x2", "x3"].reduce((a, z) => a + blankCost(method, p, z) * it.qty[z], 0); };
+    const itemBlanks = it => { const p = cat[String(it.code).toUpperCase()]; return ["std", "x2", "x3"].reduce((a, z) => a + blankCost(method, p, z, R) * it.qty[z], 0); };
     const known = it => supplierKey(String(it.supplier || "").trim() || (cat[String(it.code).toUpperCase()] || {}).vendor);
     const split = method !== "emb" && new Set(items.map(known).filter(Boolean)).size > 1;
     const groupOf = it => split ? (known(it) || DEFAULT_SUPPLIER) : "all";
@@ -232,18 +244,18 @@
         if (method === "silk") {
           const spots = (other ? otherSpots.length : place.sides) + sleeves;
           spotsForSetup = spots;
-          r = silk({ blankCost: blankCost("silk", p, size), tq: total, shipQty: g.qty, shipIn: g.blanks >= C.freeShipMin ? 0 : C.silk.shipIn, colors: Math.max(1, Math.min(3, +order.colors || 1)), spots, dark: it.dark == null ? true : !!it.dark, metallic: !!order.metallic }, C);
+          r = silk({ blankCost: blankCost("silk", p, size, R), tq: total, shipQty: g.qty, shipIn: g.blanks >= C.freeShipMin ? 0 : C.silk.shipIn, colors: Math.max(1, Math.min(3, +order.colors || 1)), spots, dark: it.dark == null ? true : !!it.dark, metallic: !!order.metallic }, C);
         } else if (method === "dtf") {
           let pl, extras;
           if (other) { pl = C.dtf.extra[otherSpots[0] || "small"]; extras = otherSpots.slice(1); }
           else { pl = C.dtf.placements[place.dtf]; extras = []; }
           for (let i = 0; i < sleeves; i++) extras.push("small");
-          r = dtf({ cost: blankCost("dtf", p), pl, tq: total, shipQty: g.qty, extras, shipIn: g.blanks >= C.freeShipMin ? 0 : C.dtf.shipIn }, C);
+          r = dtf({ cost: blankCost("dtf", p, "std", R), pl, tq: total, shipQty: g.qty, extras, shipIn: g.blanks >= C.freeShipMin ? 0 : C.dtf.shipIn }, C);
         } else {
           const extra = (other ? otherSpots.length - 1 : 0) + sleeves;
           // Digitizing is per different logo: the same logo in more spots is digitized once (newLogos = extra spots with a different logo).
           spotsForSetup = 1 + (order.newLogos != null ? Math.max(0, Math.min(+order.newLogos || 0, extra)) : extra);
-          r = emb({ blank: blankCost("emb", p, size), tq: total, extra, stitches: order.stitches, suppShip: g.blanks >= C.freeShipMin ? 0 : C.emb.suppShip }, C);
+          r = emb({ blank: blankCost("emb", p, size, R), tq: total, extra, stitches: order.stitches, suppShip: g.blanks >= C.freeShipMin ? 0 : C.emb.suppShip }, C);
         }
         out.lines.push({ code: p.code, name: p.name, color: it.color || "", size, q, unit: Math.round(r.perPiece * 100) / 100, amount: Math.round(r.perPiece * q * 100) / 100 });
         out.subtotal += r.perPiece * q; out.cost += r.unitCost * q;
@@ -269,22 +281,33 @@
     out.total$ = Math.round((out.subtotal + out.setup + (out.design || 0)) * 100) / 100;
     out.cost = Math.round(out.cost * 100) / 100;
     if (other) out.note = "Other placement: confirm the price difference with the client.";
+    // Styles on sale: the same order at the regular blank cost, so each line can show its regular price crossed out.
+    if (!R && items.some(it => saleCost(method, cat[String(it.code).toUpperCase()]))) {
+      const r = quoteOrder({ ...order, items: order.items, method, _regular: true }, products, cfg);
+      if (r.lines.length === out.lines.length) {
+        out.lines.forEach((l, i) => { if (r.lines[i].unit > l.unit + 0.005) l.regular = r.lines[i].unit; });
+        if (r.subtotal > out.subtotal + 0.005) out.regularSubtotal = r.subtotal;
+      }
+    }
     return out;
   }
 
   // Website catalog: "from" price per method (25 pcs, 1-color left chest) and the extra per piece for 2XL / 3XL+.
   // prods = { silk?: product, dtf?: product, emb?: product } for one style.
   function stylePrices(code, prods, cfg) {
-    const one = (m, qty) => { try { const q = quoteOrder({ method: m, colors: 1, placement: "lc", items: [{ code, qty }] }, { [m]: { [String(code).toUpperCase()]: prods[m] } }, cfg); return q.lines[0] ? q.lines[0].unit : null; } catch (e) { return null; } };
-    const from = {};
-    ["silk", "dtf", "emb"].forEach(m => { if (prods[m]) from[m] = one(m, { std: 25 }); });
+    const line = (m, qty) => { try { const q = quoteOrder({ method: m, colors: 1, placement: "lc", items: [{ code, qty }] }, { [m]: { [String(code).toUpperCase()]: prods[m] } }, cfg); return q.lines[0] || null; } catch (e) { return null; } };
+    const one = (m, qty) => { const l = line(m, qty); return l ? l.unit : null; };
+    const from = {}, fromReg = {};   // fromReg: the regular "from" price of a style on sale (shown crossed out)
+    let until = null;
+    ["silk", "dtf", "emb"].forEach(m => { if (!prods[m]) return; const l = line(m, { std: 25 }); from[m] = l ? l.unit : null;
+      if (l && l.regular) { fromReg[m] = l.regular; if (prods[m].sale && prods[m].sale.until) until = prods[m].sale.until; } });
     const base = prods.silk ? "silk" : prods.dtf ? "dtf" : "emb", b = from[base];
     const up = { x2: 0, x3: 0 };
     if (b != null && base !== "dtf") { const u2 = one(base, { x2: 25 }), u3 = one(base, { x3: 25 }); up.x2 = u2 != null ? Math.max(0, Math.round((u2 - b) * 100) / 100) : 0; up.x3 = u3 != null ? Math.max(0, Math.round((u3 - b) * 100) / 100) : 0; }
-    return { from, up };
+    return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, supplierKey };
+  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, saleCost, todayNY, supplierKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
