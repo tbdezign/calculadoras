@@ -316,9 +316,14 @@
         { id: '24x12', w: 24, h: 12, label: '24″ × 12″' }
       ],
       custom: { w: 24, h: 18, min: 1, max: 60, step: 0.5 },
-      orient: 'h', sides: ['front'], bleed: 0, dimsDef: true,
+      orient: 'h', sides: ['front', 'm2'], bleed: 0, dimsDef: true,
+      // a 2nd magnet (optional): same size, its own artwork and its own position (horizontal / vertical)
+      sideNames: { front: 'Magnet 1', m2: 'Magnet 2' }, sideNotes: { front: 'PNG, JPG or PDF', m2: 'Optional · 2nd magnet' }, bothLabel: 'Both', bothName: 'Magnets 1 & 2',
       styles: [['flat', 'Flat'], ['angled', 'Angled'], ['3d', '3D']],
-      opts: [], scene: 'desk', note: '½″ rounded corners · one side print',
+      opts: [{ id: 'orient2', label: 'Magnet 2 position', type: 'seg', def: 'h', choices: [['h', 'Horizontal'], ['v', 'Vertical']] }],
+      scene: 'desk', note: '½″ rounded corners · one side print · Magnet 2 is the same size as Magnet 1',
+      artDims: (side, s) => { const b = baseSize(P.magnet, s), lo = Math.min(b.w, b.h), hi = Math.max(b.w, b.h);
+        return (side === 'm2' ? s.orient2 : s.orient) === 'v' ? { w: lo, h: hi } : { w: hi, h: lo }; },
       radius: () => 0.5,
       check: { dpi: [150, 100], safe: 0.5, minIn: 0.75 }, names: { pt: 'Ímã de carro', es: 'Magneto para auto' }
     },
@@ -415,7 +420,7 @@
     return { w, h };
   }
   const sizeLabel = (p, d) => p.feet ? `${FEET(d.w)} × ${FEET(d.h)}` : `${num(d.w)}″ × ${num(d.h)}″`;
-  const artDims = (p, s, side) => p.artDims ? p.artDims(side) : dims(p, s);
+  const artDims = (p, s, side) => p.artDims ? p.artDims(side, s) : dims(p, s);
 
   // ---------- Artwork ----------
   function detectBleed(p, s, img, ad) {
@@ -492,7 +497,7 @@
     let it;
     if (p.build) it = p.build(p, s, side, ppi, style);
     else {
-      const d = dims(p, s), c = panel(p, s, side, d.w, d.h, ppi, p.radius(s));
+      const d = artDims(p, s, side), c = panel(p, s, side, d.w, d.h, ppi, p.radius(s));
       if (p.decorate) p.decorate(p, s, side, c, ppi, d);
       it = { c, art: { x: 0, y: 0, w: c.width, h: c.height } };
     }
@@ -761,9 +766,10 @@
       x.stroke();
       x.save(); x.translate(xx, mid); x.rotate(-Math.PI / 2); x.fillText(label, 0, 1 * S); x.restore();
     };
-    boxes.forEach(b => hline(b.x, b.x + b.w, b.bottom + 36 * S, lab(d.w)));
-    const last = boxes[boxes.length - 1];
-    vline(last.y, last.y + last.h, last.right + 36 * S, lab(d.h));
+    boxes.forEach(b => hline(b.x, b.x + b.w, b.bottom + 36 * S, lab(b.dw || d.w)));
+    // pieces of different shapes (a magnet turned the other way): each one gets its own height
+    const mixed = boxes.some(b => b.dh !== boxes[0].dh || b.dw !== boxes[0].dw);
+    (mixed ? boxes : [boxes[boxes.length - 1]]).forEach(b => vline(b.y, b.y + b.h, b.right + 36 * S, lab(b.dh || d.h)));
     x.restore();
   }
 
@@ -776,32 +782,38 @@
   }
   function renderProducts(p, s) {
     drawBg(zx, s, p);
-    const d = dims(p, s), ext = p.extent ? p.extent(d, s, s.style) : d;
+    const d = dims(p, s);
     const sides = sidesToShow(p, s), n = sides.length;
+    // each side's own size (car magnets: the 2nd one can be turned the other way)
+    const sd = sides.map(side => { const a = p.artDims ? artDims(p, s, side) : d; return { a, e: p.extent ? p.extent(a, s, s.style) : a }; });
     const dimsOn = s.dims && s.style === 'flat';
     const frac = dimsOn ? 0.72 : s.style === '3d' ? 0.80 : s.style === 'stacked' ? 0.66 : 0.82;
     const gap = (s.style === '3d' ? 120 : 90) * S;
-    const col = n > 1 && ext.w > ext.h;                       // wide pieces stack top/bottom
+    const col = n > 1 && sd.every(z => z.e.w > z.e.h);         // wide pieces stack top/bottom
     const maxW = CW * (dimsOn ? 0.74 : s.style === 'stacked' ? 0.70 : 0.84), maxH = ZONE_H * frac;
+    const sumW = sd.reduce((t, z) => t + z.e.w, 0), sumH = sd.reduce((t, z) => t + z.e.h, 0);
+    const bigW = Math.max(...sd.map(z => z.e.w)), bigH = Math.max(...sd.map(z => z.e.h));
     const ppi = Math.min(
-      (maxW - (col ? 0 : (n - 1) * gap)) / (col ? ext.w : n * ext.w),
-      (maxH - (col ? (n - 1) * gap : 0)) / (col ? n * ext.h : ext.h));
-    const W = ext.w * ppi, H = ext.h * ppi;
-    const totW = col ? W : n * W + (n - 1) * gap, totH = col ? n * H + (n - 1) * gap : H;
+      (maxW - (col ? 0 : (n - 1) * gap)) / (col ? bigW : sumW),
+      (maxH - (col ? (n - 1) * gap : 0)) / (col ? sumH : bigH));
+    const totW = col ? bigW * ppi : sumW * ppi + (n - 1) * gap, totH = col ? sumH * ppi + (n - 1) * gap : bigH * ppi;
     const x0 = (CW - totW) / 2 - (dimsOn ? 20 * S : 0), y0 = (ZONE_H - totH) / 2 - (dimsOn ? 22 * S : 0);
     const boxes = [];
+    let run = 0;   // position along the row / column
+    const pos = sd.map(z => { const W = z.e.w * ppi, H = z.e.h * ppi;
+      const c = col ? { cx: x0 + totW / 2, cy: y0 + run + H / 2 } : { cx: x0 + run + W / 2, cy: y0 + totH / 2 };
+      run += (col ? H : W) + gap; return { ...c, W, H }; });
 
     lx.setTransform(1, 0, 0, 1, 0, 0);
     lx.clearRect(0, 0, CW, ZONE_H);
     sides.forEach((side, i) => {
       const it = getItem(side, ppi, s.style), item = it.c;
-      const cx = col ? x0 + W / 2 : x0 + W / 2 + i * (W + gap);
-      const cy = col ? y0 + H / 2 + i * (H + gap) : y0 + H / 2;
+      const { cx, cy, W, H } = pos[i];
       lx.imageSmoothingQuality = 'high';
       if (s.style === 'flat') {
         const bx = Math.round(cx - W / 2), by = Math.round(cy - H / 2);
         lx.drawImage(item, bx, by);
-        boxes.push({ x: bx + it.art.x, y: by + it.art.y, w: it.art.w, h: it.art.h, bottom: by + item.height, right: bx + item.width });
+        boxes.push({ x: bx + it.art.x, y: by + it.art.y, w: it.art.w, h: it.art.h, bottom: by + item.height, right: bx + item.width, dw: sd[i].a.w, dh: sd[i].a.h });
       } else if (s.style === 'angled') {
         const ang = n === 1 ? -5 : (i === 0 ? -4 : 4);
         lx.save(); lx.translate(cx, cy); lx.rotate(ang * Math.PI / 180);
@@ -1042,6 +1054,7 @@
     if (p.oneView) return s.rider ? 'Sign + rider' : 'Sign';
     if (p.sides.length < 2) return '';
     const shown = sidesToShow(p, s);
+    if (p.bothName) return shown.length > 1 ? p.bothName : p.sideNames[shown[0]];
     if (SPECIAL[s.style]) return s.view === 'back' ? 'Back' : 'Front';
     return shown.length > 1 ? 'Front & Back' : shown[0] === 'back' ? 'Back' : 'Front';
   }
@@ -1098,7 +1111,8 @@
     // Show (front / back)
     if (p.sides.length > 1 && !p.oneView) {
       const single = !!SPECIAL[s.style] || s.style === 'stacked';
-      h.push(`<section><span class="lbl">Show</span>${seg('view', [['front', 'Front'], ['back', 'Back'], ['both', 'Front &amp; Back']], s.view, v => v === 'both' && single)}`);
+      const sn = p.sideNames || { front: 'Front', back: 'Back' };
+      h.push(`<section><span class="lbl">Show</span>${seg('view', [[p.sides[0], sn[p.sides[0]]], [p.sides[1], sn[p.sides[1]]], ['both', p.bothLabel || 'Front &amp; Back']], s.view, v => v === 'both' && single)}`);
       if (single && s.view === 'both') h.push(`<p class="note">${styleName(p, s)} shows one side at a time.</p>`);
       h.push('</section>');
     }
