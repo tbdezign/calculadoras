@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Reviews · TBDezign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Poppins:wght@400;500;600&display=swap">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; min-width: 0; }
+  body { font-family: Poppins, -apple-system, 'Segoe UI', system-ui, sans-serif; background: #f0f0f0; color: #051024; min-height: 100vh; font-size: 15px; line-height: 1.5; }
+  button, input { font: inherit; }
+  :focus-visible { outline: 2px solid #41a9cc; outline-offset: 2px; }
+  header { background: #051024; color: #fff; padding: 16px 20px 18px; border-bottom: 4px solid transparent; border-image: linear-gradient(90deg, #91bc4d, #41a9cc, #b5b5f7) 1; }
+  .hrow { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  header a.back { color: #b9c6d8; font-size: 13px; text-decoration: none; }
+  header img { height: 14px; filter: brightness(0) invert(1); display: block; margin-bottom: 10px; }
+  h1 { font-family: Montserrat, Poppins, sans-serif; font-size: clamp(22px, 3vw, 28px); font-weight: 800; }
+  #sub { color: #b9c6d8; font-size: 13px; margin-top: 2px; }
+  .btn { height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid #d6dbe2; background: #fff; color: #051024; font-weight: 600; font-size: 14px; cursor: pointer; }
+  .btn.go { background: #6f9a2c; border-color: #6f9a2c; color: #fff; }
+  .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
+  .stats { max-width: 1100px; margin: 14px auto 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .stat { background: rgba(255,255,255,.07); border-radius: 12px; padding: 10px 14px; }
+  .stat b { display: block; font-family: Montserrat; font-size: 24px; line-height: 1.1; }
+  .stat span { font-size: 12.5px; color: #b9c6d8; }
+  main { max-width: 1100px; margin: 0 auto; padding: 18px 16px 48px; }
+  .box { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .box h2 { font-family: Montserrat; font-size: 15px; margin-bottom: 4px; }
+  .box p { font-size: 13px; color: #6b7280; }
+  .mk { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .mk input { height: 42px; border: 1px solid #d6dbe2; border-radius: 10px; padding: 0 12px; font-size: 16px; width: 180px; }
+  .mkres { margin-top: 10px; font-size: 14px; }
+  .mkres code { background: #f4f6f8; padding: 6px 10px; border-radius: 8px; display: inline-block; overflow-wrap: anywhere; font-size: 13px; }
+  .err { color: #a12622; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { height: 36px; padding: 0 14px; border-radius: 20px; border: 1px solid #d6dbe2; background: #fff; color: #051024; font-size: 13.5px; cursor: pointer; }
+  .chip[aria-pressed=true] { background: #051024; color: #fff; border-color: #051024; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .o { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 14px 16px; display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1.6fr) auto; gap: 14px; align-items: center; }
+  .o h3 { font-family: Montserrat; font-size: 15px; }
+  .who, .items { color: #6b7280; font-size: 12.5px; overflow-wrap: anywhere; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+  .p-sched { background: #fff4d6; color: #7a5a00 } .p-sent { background: #dcefff; color: #0d4d7a } .p-rem { background: #ece4ff; color: #4a2b8f } .p-done { background: #e3f1cf; color: #3f5a14 } .p-due { background: #ffe3d6; color: #8a3410 } .p-man { background: #eef1f4; color: #2d3644 }
+  .tl { font-size: 13px; color: #6b7280; margin-top: 6px; line-height: 1.6; }
+  .tl b { color: #051024; font-weight: 500; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  .acts .btn { height: 38px; font-size: 13px; }
+  .msg { background: #fff; border: 1px solid #e3e3e3; border-radius: 14px; padding: 18px; color: #6b7280; }
+  .login { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .login input { height: 42px; border: 1px solid #d6dbe2; border-radius: 10px; padding: 0 12px; font-size: 16px; flex: 1 1 200px; }
+  .sheet { position: fixed; inset: 0; background: rgba(5,16,36,.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .sheet[hidden] { display: none; }
+  .panel { background: #fff; border-radius: 16px; width: min(680px, 100%); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; }
+  .ph { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid #e3e3e3; }
+  .ph h2 { font-family: Montserrat; font-size: 15px; }
+  .subj { font-size: 13px; color: #6b7280; padding: 8px 16px 0; overflow-wrap: anywhere; }
+  .tabs { display: flex; gap: 6px; padding: 8px 16px; }
+  .panel iframe { border: 0; width: 100%; flex: 1; min-height: 62vh; background: #f0f0f0; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #051024; color: #fff; padding: 10px 18px; border-radius: 24px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+  .toast.on { opacity: 1; }
+  @media (max-width: 760px) { .o { grid-template-columns: minmax(0,1fr); } .acts { justify-content: flex-start; } .stats { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div>
+      <img src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign">
+      <h1>Reviews</h1>
+      <div id="sub">Carregando…</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a class="back" href="index.html" style="align-self:center">← Ferramentas</a>
+      <button class="btn ghost" id="reload" type="button">Atualizar</button>
+      <button class="btn ghost" id="out" type="button" hidden>Sair</button>
+    </div>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<main>
+  <div id="loginBox" class="box" hidden>
+    <h2>Entrar</h2>
+    <p>Use a mesma conta das outras ferramentas.</p>
+    <form class="login" id="loginForm">
+      <input id="lEmail" type="email" autocomplete="username" placeholder="Email" value="info@tbdezign.com">
+      <input id="lPass" type="password" autocomplete="current-password" placeholder="Senha">
+      <button class="btn go" type="submit">Entrar</button>
+    </form>
+    <p class="err" id="lErr"></p>
+  </div>
+
+  <div id="app" hidden>
+    <div class="box">
+      <h2>Link para um pedido antigo</h2>
+      <p>Os links são criados sozinhos quando o pedido é entregue (até 21 dias). Para pedidos mais antigos, digite o número aqui. Nenhum email automático é enviado: o link é para você mandar pelo WhatsApp.</p>
+      <form class="mk" id="mkForm">
+        <input id="mkNum" inputmode="numeric" placeholder="Nº do pedido, ex. 1113" aria-label="Número do pedido">
+        <button class="btn go" type="submit" id="mkBtn">Criar link</button>
+      </form>
+      <div class="mkres" id="mkRes" aria-live="polite"></div>
+    </div>
+
+    <div class="filters" id="filters" role="group" aria-label="Filtrar">
+      <button class="chip" data-f="all" aria-pressed="true" type="button">Todos</button>
+      <button class="chip" data-f="sched" aria-pressed="false" type="button">Agendados</button>
+      <button class="chip" data-f="sent" aria-pressed="false" type="button">Enviados (sem resposta)</button>
+      <button class="chip" data-f="done" aria-pressed="false" type="button">Avaliaram</button>
+      <button class="chip" data-f="man" aria-pressed="false" type="button">Links manuais</button>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="pv-h">
+    <div class="ph"><h2 id="pv-h">Prévia do email</h2><button class="btn" id="pv-x" type="button">Fechar</button></div>
+    <div class="tabs" id="pv-tabs">
+      <button class="chip" data-r="0" aria-pressed="true" type="button">1º email</button>
+      <button class="chip" data-r="1" aria-pressed="false" type="button">Lembrete</button>
+    </div>
+    <div class="subj" id="pv-s"></div>
+    <iframe id="pv-f" title="Prévia do email" sandbox=""></iframe>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL = "https://fipimpagtmdhuznclqdn.supabase.co";
+const SB_KEY = "sb_publishable_dvFXA862qt2K3RvnHw03wg_PMZzo5Ch";
+let sb = null;
+try { sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "tbd-cloud-auth" } }); } catch (e) { sb = null; }
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let rows = [], filter = "all", pv = null, user = null;
+
+const fmt = (d) => d ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/New_York" }) : "";
+const link = (r) => (r.flow === "workwear" ? "https://tbdezign.com/pages/workwear?review=" : "https://tbdezign.com/?review=") + r.token;
+function status(r) {
+  if (r.completed_at || r.reviews.length) return ["done", r.completed_at ? "Avaliou" : "Avaliou (parte)", "p-done"];
+  if (r.reminder_sent_at) return ["sent", "Lembrete enviado", "p-rem"];
+  if (r.sent_at) return ["sent", "Email enviado", "p-sent"];
+  if (!r.send_at) return ["man", "Link manual · sem email", "p-man"];
+  if (new Date(r.send_at) <= new Date()) return ["sched", "Saindo na próxima hora", "p-due"];
+  return ["sched", "Agendado", "p-sched"];
+}
+
+function render() {
+  const st = rows.map(status);
+  const n = (k) => st.filter((s) => s[0] === k).length;
+  $("stats").innerHTML = [[rows.length, "pedidos"], [n("sched"), "agendados"], [n("sent"), "aguardando resposta"], [n("done"), "avaliaram"]]
+    .map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  const shown = rows.filter((r, i) => filter === "all" || st[i][0] === filter);
+  if (!shown.length) { $("list").innerHTML = '<div class="msg">Nenhum pedido aqui.</div>'; return; }
+  $("list").innerHTML = shown.map((r) => {
+    const [, label, cls] = status(r);
+    const t = [];
+    if (r.delivered_at) t.push(`Entregue <b>${esc(fmt(r.delivered_at))}</b>`);
+    if (r.sent_at) t.push(`Email <b>${esc(fmt(r.sent_at))}</b>`); else if (r.send_at) t.push(`Email programado <b>${esc(fmt(r.send_at))}</b>`);
+    if (r.reminder_sent_at) t.push(`Lembrete <b>${esc(fmt(r.reminder_sent_at))}</b>`); else if (r.reminder_at && !r.completed_at) t.push(`Lembrete programado <b>${esc(fmt(r.reminder_at))}</b>`);
+    if (r.completed_at) t.push(`Avaliou <b>${esc(fmt(r.completed_at))}</b>`);
+    const its = (r.items || []).map((i) => i.style).filter(Boolean).join(" · ");
+    const rv = r.reviews.map((v) => "★".repeat(v.rating || 0) + " " + (v.style || "") + (v.status === "pending" ? " (aguardando aprovação)" : "")).join(" · ");
+    return `<article class="o">
+      <div><h3>${esc(r.order_name)} · ${esc(r.first_name || "Cliente")}</h3><div class="who">${esc(r.email || "")}</div><div class="items">${esc(its)}</div></div>
+      <div><span class="pill ${cls}">${esc(label)}</span><div class="tl">${t.join("<br>")}</div>${rv ? `<div class="items">${esc(rv)}</div>` : ""}</div>
+      <div class="acts"><button class="btn go" type="button" data-copy="${esc(r.token)}">Copiar link</button>${r.send_at || r.sent_at ? `<button class="btn" type="button" data-pv="${esc(r.token)}">Ver email</button>` : ""}</div>
+    </article>`;
+  }).join("");
+}
+
+async function load() {
+  if (!sb || !user) return;
+  $("sub").textContent = "Carregando…";
+  const [a, b] = await Promise.all([
+    sb.from("review_requests").select("*").neq("order_name", "#TEST").order("created_at", { ascending: false }).limit(300),
+    sb.from("reviews").select("request_token,style,rating,status").limit(2000),
+  ]);
+  if (a.error || b.error) { $("list").innerHTML = `<div class="msg">Não consegui carregar: ${esc((a.error || b.error).message)}</div>`; $("sub").textContent = "Erro"; return; }
+  const by = {};
+  for (const v of b.data) (by[v.request_token] ||= []).push(v);
+  rows = a.data.map((r) => ({ ...r, reviews: by[r.token] || [] }))
+    .sort((x, y) => new Date(y.delivered_at || y.created_at) - new Date(x.delivered_at || x.created_at));
+  $("sub").textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) + " · email 3 dias após a entrega, lembrete 7 dias depois";
+  render();
+}
+
+/* same template as supabase/functions/reviews-cron/email.ts (reviews-system branch) — keep in sync */
+const LOGO = "https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846";
+const NAVY = "#051024", GREEN = "#91bc4d", MUTED = "#7a95b0";
+function emailFor(r, reminder) {
+  const ww = r.flow === "workwear", url = link(r);
+  const items = (r.items || []).map((i) => `<tr><td style="padding:10px 0;border-top:1px solid #eef1f4">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+${i.image ? `<td style="padding-right:14px"><img src="${esc(i.image)}" width="64" height="64" alt="" style="display:block;width:64px;height:64px;object-fit:cover;border-radius:10px;background:#eef1f4"></td>` : ""}
+<td style="font-size:14px;line-height:1.5"><b>${esc(i.style)}</b><br><span style="color:#4a5566">${[i.color, i.method && (i.method + (i.location ? " · " + i.location : "")), i.qty && i.qty + " pcs"].filter(Boolean).map(esc).join(" · ")}</span></td>
+</tr></table></td></tr>`).join("");
+  const stars = [1, 2, 3, 4, 5].map((n) => `<a href="${esc(url)}&r=${n}" style="text-decoration:none;font-size:34px;line-height:1;color:#e0a41c;padding:0 3px">★</a>`).join("");
+  const hi = r.first_name ? `Hi ${esc(r.first_name)},` : "Hi there,";
+  const lead = reminder ? "Just a quick reminder — we'd love to hear how your order turned out. It only takes a minute."
+    : "Your order arrived a few days ago. How did it turn out? Your review helps other small businesses choose — and it helps us keep getting better.";
+  const inner = `<tr><td style="padding:28px 28px 8px">
+<p style="margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:2px;color:#2b7fa0">ORDER ${esc(r.order_name)}</p>
+<h1 style="margin:0 0 14px;font-size:24px;line-height:1.3;color:${NAVY}">How did it turn out?</h1>
+<p style="margin:0 0 6px;font-size:15px;line-height:1.6">${hi}</p>
+<p style="margin:0 0 18px;font-size:15px;line-height:1.6">${lead}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${items}</table>
+</td></tr>
+<tr><td style="padding:10px 28px 0"><div style="background:#f4f6f8;border-radius:12px;padding:14px 16px;font-size:14px;line-height:1.6;color:${NAVY}">
+<b>A few things that help other businesses:</b><br>${ww ? "What was it for? How was the fit and print quality? Would you reorder?" : "What was it for? How did the print quality and colors come out? Would you reorder?"}<br>
+<span style="color:#3f5a14;font-weight:600">${ww ? "Add a photo of your team in their new uniforms!" : "Add a photo of your finished order!"}</span></div></td></tr>
+<tr><td align="center" style="padding:18px 28px 6px"><p style="margin:0 0 6px;font-size:14px;color:#4a5566">Tap a star to start</p>${stars}</td></tr>
+<tr><td align="center" style="padding:16px 28px 30px"><a href="${esc(url)}" style="display:inline-block;background:${NAVY};color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 26px;border-radius:999px">Write a review</a>
+<p style="margin:14px 0 0;font-size:12px;color:#7a8594">Your review will show a <b>Verified purchase</b> badge.</p></td></tr>`;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f0f0f0">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f0f0f0"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;font-family:Poppins,'Helvetica Neue',Arial,sans-serif;color:${NAVY}">
+<tr><td style="background:${NAVY};padding:20px 28px 18px"><img src="${LOGO}" width="140" alt="TBDezign Print" style="display:block;width:140px;height:auto;border:0">
+<div style="height:3px;width:80px;margin-top:12px;border-radius:2px;background:${GREEN}"></div></td></tr>
+${inner}
+<tr><td style="background:${NAVY};color:${MUTED};font-size:12px;line-height:1.6;padding:16px 28px">TBDezign Print · tbdezign.com · info@tbdezign.com · (954) 871-4646</td></tr>
+</table></td></tr></table></body></html>`;
+  return { subject: reminder ? `Quick reminder: how did order ${r.order_name} turn out?` : `How did your order ${r.order_name} turn out?`, html };
+}
+function showPv(reminder) {
+  const m = emailFor(pv, reminder);
+  $("pv-s").textContent = "Assunto: " + m.subject + " · Para: " + (pv.email || "");
+  $("pv-f").srcdoc = m.html;
+  for (const b of $("pv-tabs").children) b.setAttribute("aria-pressed", String(b.dataset.r === (reminder ? "1" : "0")));
+}
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2200); }
+async function copy(text) { try { await navigator.clipboard.writeText(text); toast("Link copiado — é só colar no WhatsApp"); } catch (e) { window.prompt("Copie o link:", text); } }
+
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-copy]"), p = e.target.closest("[data-pv]"), f = e.target.closest("[data-f]"), t = e.target.closest("[data-r]");
+  if (c) copy(link(rows.find((x) => x.token === c.dataset.copy) || { token: c.dataset.copy, flow: c.dataset.flow }));
+  if (p) { pv = rows.find((x) => x.token === p.dataset.pv); $("pv-h").textContent = "Prévia · " + pv.order_name + " · " + (pv.first_name || ""); $("sheet").hidden = false; showPv(false); }
+  if (t && pv) showPv(t.dataset.r === "1");
+  if (f) { filter = f.dataset.f; for (const b of $("filters").children) b.setAttribute("aria-pressed", String(b === f)); render(); }
+  if (e.target.id === "pv-x" || e.target.id === "sheet") $("sheet").hidden = true;
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("sheet").hidden = true; });
+
+$("mkForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const num = $("mkNum").value.replace(/[^0-9]/g, "");
+  if (!num) { $("mkRes").innerHTML = '<span class="err">Digite o número do pedido.</span>'; return; }
+  $("mkBtn").disabled = true; $("mkBtn").textContent = "Criando…"; $("mkRes").textContent = "";
+  try {
+    const { data, error } = await sb.functions.invoke("reviews-admin", { body: { order: num } });
+    let out = data;
+    if (error) { try { out = await error.context.json(); } catch (x) { out = { error: error.message }; } }
+    if (!out || out.error) throw new Error((out && out.error) || "erro");
+    const url = link(out);
+    $("mkRes").innerHTML = `<b>${esc(out.order_name)} · ${esc(out.first_name || "")}</b> ${out.existed ? "(esse pedido já tinha link)" : ""}<br><code>${esc(url)}</code> <button class="btn go" type="button" data-copy="${esc(out.token)}" data-flow="${esc(out.flow)}" style="height:34px;margin-top:6px">Copiar</button>`;
+    await load();
+  } catch (err) {
+    $("mkRes").innerHTML = `<span class="err">${esc(err.message || err)}</span>`;
+  } finally { $("mkBtn").disabled = false; $("mkBtn").textContent = "Criar link"; }
+});
+
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("lErr").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("lEmail").value.trim(), password: $("lPass").value });
+  if (error) $("lErr").textContent = /invalid/i.test(error.message) ? "Email ou senha incorretos." : "Não foi possível entrar: " + error.message;
+});
+$("out").addEventListener("click", () => sb.auth.signOut());
+$("reload").addEventListener("click", load);
+
+if (!sb) { $("sub").textContent = "Sem conexão com o banco — recarregue a página."; }
+else sb.auth.onAuthStateChange((ev, session) => {
+  const was = user && user.email;
+  user = session ? session.user : null;
+  $("loginBox").hidden = !!user; $("app").hidden = !user; $("out").hidden = !user;
+  if (!user) { $("sub").textContent = "Entre para ver os reviews"; $("stats").innerHTML = ""; }
+  else if (was !== user.email) load();
+});
+}
+</script>
+</body>
+</html>
