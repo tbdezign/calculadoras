@@ -1544,7 +1544,7 @@ const METHODS = {
   dtf: {
     get label() { return dtfLabel(); }, min:0, tiers:PCFG.dtf.tiers, split:true,
     views: it => dtfPl(it).views,
-    print: it => T().dtf + " · " + placeText(dtfPl(it).views, it.extraSpots || 0, it) + dtfSizeText(it),
+    print: it => T().dtf + " · " + placeText(dtfPl(it).views, it.extraSpots || 0, it),
     price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, pl = dtfPl(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, SUPP_SHIP()));
       const up = dtfUplift(), r = up ? { ...r0, perPiece: Math.round((r0.perPiece + up) * 100) / 100 } : r0;
       const ex = dtfExtra()[dtfExtraSize(it)], R = dtfRates();
@@ -2123,6 +2123,11 @@ async function sendQuoteToCart() {
 // WHATSAPP QUOTE — Options (one message per style + closing) / Final order (one message)
 // ════════════════════════════════════════════
 let quoteBlocks = [];
+// Garment specs (description lines) in the quote text: on/off, remembered in this browser.
+let showSpecs = true; try { showSpecs = localStorage.getItem("apq-show-specs") !== "0"; } catch {}
+function setSpecs(on) { showSpecs = on; try { localStorage.setItem("apq-show-specs", on ? "1" : "0"); } catch {} renderQuote(); }
+function specsFor(p) { return showSpecs ? descFor(p).trim() : ""; }
+function specsToggleHTML() { return '<label><input type="checkbox" ' + (showSpecs ? "checked" : "") + ' onchange="setSpecs(this.checked)"> Specs</label>'; }
 // Same style in several colors: one block in the quote, one picture with every color.
 function groupKey(it) { return (it.code || "").toUpperCase() + "|" + itemPrint(it) + "|" + JSON.stringify(METHODS[method].views(it)); }
 function styleGroups(list) { const m = new Map(); list.forEach(it => { const k = groupKey(it); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }); return [...m.values()]; }
@@ -2163,7 +2168,7 @@ function finalPart() {
     if (!g.some(c => sizeLines(c).length)) return;
     if (L.length) L.push("");
     L.push(...styleHead(it, p, many));
-    const d = descFor(p); if (d.trim()) L.push(d.trim());
+    const d = specsFor(p); if (d) L.push(d);
     if (prints.length > 1) L.push("", "*" + itemPrint(it) + "*", "");
     g.forEach(c => sizeLines(c).forEach(l => { sum += l.r.perPiece * l.q;
       L.push((many ? "*" + colorName(c) + "*" + (hasSizes(c) ? " · " : ": ") : "") + (hasSizes(c) ? SIZE_LABEL[l.size] + ": " : "") + L0.pcs(l.q) + " x " + priceTxt(l.r) + " = " + fmt(l.r.perPiece * l.q)); }));
@@ -2202,12 +2207,12 @@ function renderQuote() {
   const bar = q("qModeBar");
   if (quoteMode === "options") {
     const tiersOn = showTiers() || tq < 1;
-    bar.innerHTML = '<label><input type="checkbox" ' + (showTiers() ? "checked" : "") + ' onchange="setTiers(this.checked)"> Tier breaks</label><span>' + (!showTiers() && tq < 1 ? "Enter a quantity to show one exact price. Until then, the tiers are shown." : multi ? "One message per style, then the closing message once." : "Send with the mockup.") + '</span>';
+    bar.innerHTML = '<span style="display:flex;gap:14px">' + specsToggleHTML() + '<label><input type="checkbox" ' + (showTiers() ? "checked" : "") + ' onchange="setTiers(this.checked)"> Tier breaks</label></span><span>' + (!showTiers() && tq < 1 ? "Enter a quantity to show one exact price. Until then, the tiers are shown." : multi ? "One message per style, then the closing message once." : "Send with the mockup.") + '</span>';
     const groups = styleGroups(items);
     groups.forEach(g => {
       const it = g[0], p = prod(it), many = g.length > 1;
-      const L = styleHead(it, p, many), d = descFor(p), qn = itemQty(it);
-      if (d.trim()) L.push(d.trim());
+      const L = styleHead(it, p, many), d = specsFor(p), qn = itemQty(it);
+      if (d) L.push(d);
       if (many) L.push("*" + L0.colorsL + ": " + g.map(colorName).join(", ") + "*");
       L.push("", "*" + itemPrint(it) + "*", "");
       if (many && !tiersOn) {
@@ -2237,7 +2242,7 @@ function renderQuote() {
       quoteBlocks.push({ label: "Closing message (send once)", text: C.join("\n") });
     }
   } else {
-    bar.innerHTML = '<span>Uses the quantity entered for each style.</span>';
+    bar.innerHTML = specsToggleHTML() + '<span>Uses the quantity entered for each style.</span>';
     const priced = items.filter(it => itemQty(it) > 0);
     if (!priced.length) quoteBlocks.push({ label: "Final order", text: "", empty: "Enter the quantity for each style the client chose." });
     else {
