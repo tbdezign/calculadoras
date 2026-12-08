@@ -132,7 +132,7 @@
   .oi-supplier input:focus { border-color:#1a7698; }
   .oi-supplier select { flex:1; min-width:0; padding:7px 10px; border:1px solid #ddd; border-radius:6px; font-size:13px; font-family:inherit; background:#fff; }
   .src-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(270px, 1fr)); gap:6px; margin:4px 0; }
-  .src-row { display:flex; align-items:center; gap:6px; background:#fff; border:1px solid #F5DFA3; border-radius:6px; padding:5px 8px; font-size:13px; }
+  .src-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; background:#fff; border:1px solid #F5DFA3; border-radius:6px; padding:5px 8px; font-size:13px; }
   .src-row input[type=checkbox] { width:auto; flex:none; margin:0; }
   .src-name { flex:1; color:#333; font-weight:500; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .src-row .src-other { flex:1; min-width:0; padding:3px 6px; font-size:13px; }
@@ -141,6 +141,7 @@
   .src-cost.sale input { border-color:#f0b4ad; }
   .src-cost.sale input.on { border-color:#c0392b; color:#c0392b; font-weight:600; }
   .src-cost.sale span { color:#c0392b; font-size:11px; font-weight:600; }
+  .src-cost.white span { color:#666; font-size:11px; font-weight:600; }
   .sale-line { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:12px; color:#888; margin:2px 0 8px; }
   .sale-line input { width:auto; padding:4px 8px; font-size:13px; }
   .sale-tag { display:inline-block; font-size:10px; font-weight:700; color:#fff; background:#c0392b; border-radius:4px; padding:0 5px; margin-left:4px; vertical-align:1px; }
@@ -867,7 +868,7 @@ function cleanProduct(k, p) {
   if (k === "emb") { o.c2xl = o.c2xl || o.cStd; o.c3xl = o.c3xl || o.cStd; ok = o.cStd > 0; }
   if (k === "dtf") ok = o.cost > 0;
   // where the blank can be bought: [{ n: supplier, c: XS–XL cost }] (2XL/3XL keep the product's own difference)
-  if (Array.isArray(p.sources)) { const src = p.sources.map(x => { const c = Math.round((+(x && x.c) || 0) * 100) / 100, sl = Math.round((+(x && x.s) || 0) * 100) / 100; return { n: String((x && x.n) || "").trim(), c, ...(sl > 0 && sl < c ? { s: sl } : {}) }; }).filter(x => x.n && x.c > 0); if (src.length) o.sources = src; }
+  if (Array.isArray(p.sources)) { const src = p.sources.map(x => { const c = Math.round((+(x && x.c) || 0) * 100) / 100, sl = Math.round((+(x && x.s) || 0) * 100) / 100; const wh = Math.round((+(x && x.w) || 0) * 100) / 100; return { n: String((x && x.n) || "").trim(), c, ...(sl > 0 && sl < c ? { s: sl } : {}), ...(wh > 0 && wh < c ? { w: wh } : {}) }; }).filter(x => x.n && x.c > 0); if (src.length) o.sources = src; }
   // on sale: { std: sale XS–XL cost, until?: "YYYY-MM-DD" }
   if (p.sale && +p.sale.std > 0) o.sale = { std: Math.round(+p.sale.std * 100) / 100, ...(/^\d{4}-\d{2}-\d{2}$/.test(p.sale.until || "") ? { until: p.sale.until } : {}) };
   return ok ? o : null;
@@ -972,13 +973,14 @@ function sourcesFormHTML(p) {
       return '<label class="src-row"><input type="checkbox" class="pf_src_on"' + (h ? ' checked' : '') + '>'
         + (r ? '<span class="src-name">' + esc(r) + '</span><input type="hidden" class="pf_src_n" value="' + esc(r) + '">' : '<input class="pf_src_n src-other" placeholder="Other supplier" oninput="this.closest(\'.src-row\').querySelector(\'.pf_src_on\').checked=!!this.value.trim()">')
         + '<span class="src-cost"><span>$</span><input type="number" step="0.01" class="pf_src_c" value="' + (h ? h.c : "") + '" placeholder="regular" title="Regular price (XS–XL)" oninput="if(this.value)this.closest(\'.src-row\').querySelector(\'.pf_src_on\').checked=true"></span>'
-        + '<span class="src-cost sale"><span>SALE $</span><input type="number" step="0.01" class="pf_src_s' + (h && h.s ? ' on' : '') + '" value="' + (h && h.s ? h.s : "") + '" placeholder="—" title="Sale price at this supplier (XS–XL), leave empty when not on sale" oninput="this.classList.toggle(\'on\',parseFloat(this.value)>0)"></span></label>'; }).join("")
+        + '<span class="src-cost sale"><span>SALE $</span><input type="number" step="0.01" class="pf_src_s' + (h && h.s ? ' on' : '') + '" value="' + (h && h.s ? h.s : "") + '" placeholder="—" title="Sale price at this supplier (XS–XL), leave empty when not on sale" oninput="this.classList.toggle(\'on\',parseFloat(this.value)>0)"></span>'
+        + '<span class="src-cost white"><span>WHITE $</span><input type="number" step="0.01" class="pf_src_w" value="' + (h && h.w ? h.w : "") + '" placeholder="—" title="White price at this supplier (XS–XL), when white is cheaper than colors"></span></label>'; }).join("")
     + '</div><div class="sale-line"><span>Sale ends (last day)</span><input type="date" id="pf_sale_until" value="' + esc((p && p.sale && p.sale.until) || "") + '"><span>optional · empty = until you clear the sale price</span></div>'
-    + '<div class="muted small" style="margin:2px 0 8px">Type the <b>regular</b> price in the first box and the sale price in SALE when the supplier has one. The quote picks the cheapest mix (blanks + supplier shipping). The website shows the sale price with the regular price crossed out and a SALE tag, and goes back to the regular price by itself after the end date.</div>';
+    + '<div class="muted small" style="margin:2px 0 8px">Type the <b>regular</b> price in the first box and the sale price in SALE when the supplier has one. When white costs less than the colors, type it in WHITE: styles whose color is White use it. The quote picks the cheapest mix (blanks + supplier shipping). The website shows the sale price with the regular price crossed out and a SALE tag, and goes back to the regular price by itself after the end date.</div>';
 }
 function readSourcesForm() {
-  return [...document.querySelectorAll(".src-row")].map(r => ({ on: r.querySelector(".pf_src_on").checked, n: r.querySelector(".pf_src_n").value.trim(), c: parseFloat(r.querySelector(".pf_src_c").value), s: parseFloat(r.querySelector(".pf_src_s").value) }))
-    .filter(x => x.on && x.n && x.c > 0).map(x => ({ n: x.n, c: Math.round(x.c * 100) / 100, ...(x.s > 0 && x.s < x.c ? { s: Math.round(x.s * 100) / 100 } : {}) }));
+  return [...document.querySelectorAll(".src-row")].map(r => ({ on: r.querySelector(".pf_src_on").checked, n: r.querySelector(".pf_src_n").value.trim(), c: parseFloat(r.querySelector(".pf_src_c").value), s: parseFloat(r.querySelector(".pf_src_s").value), w: parseFloat(r.querySelector(".pf_src_w").value) }))
+    .filter(x => x.on && x.n && x.c > 0).map(x => ({ n: x.n, c: Math.round(x.c * 100) / 100, ...(x.s > 0 && x.s < x.c ? { s: Math.round(x.s * 100) / 100 } : {}), ...(x.w > 0 && x.w < x.c ? { w: Math.round(x.w * 100) / 100 } : {}) }));
 }
 // On sale: the cheapest sale price among the suppliers, when it is below the cheapest regular price.
 // p.sale = { std: sale XS–XL cost, until?: last day } (pricing.js uses it for the quote and the website)
@@ -987,10 +989,12 @@ function saleFromSources(srcs, until) {
   return srcs.length && now < reg ? { std: now, ...(until ? { until } : {}) } : null;
 }
 // sale price at one supplier while the sale is on (0 = not on sale there)
-function srcSale(p, name) {
+function srcSale(p, name, white) {
   if (!p || !p.sale || (p.sale.until && TBDPricing.todayNY() > p.sale.until)) return 0;
   const x = name && (p.sources || []).find(s => TBDPricing.supplierKey(s.n) === TBDPricing.supplierKey(name));
-  return x && x.s > 0 && x.s < x.c ? x.s : 0;
+  if (!x || !(x.s > 0 && x.s < x.c)) return 0;
+  if (white && x.w > 0) return x.s < x.w ? x.s : 0;   // white has its own price: the sale counts only when it's lower
+  return x.s;
 }
 function saleActive(p) { return !!(p && p.sale && p.sale.std > 0 && !(p.sale.until && TBDPricing.todayNY() > p.sale.until)); }
 async function saveProductForm() {
@@ -1173,10 +1177,12 @@ function productSources(p, k) {
   return supplierChoices(p.vendor).map(n => ({ n, c: base }));
 }
 // cost of one piece of a size, bought from supplier `name` (2XL/3XL keep the product's own difference from XS–XL)
-function srcCost(p, k, name, size) {
+// White garments: suppliers often sell white for less (x.w = white XS–XL price at that supplier).
+function isWhite(it) { return /^\s*(white|branc[ao]|blanc[ao])\s*$/i.test((it && it.color) || ""); }
+function srcCost(p, k, name, size, white) {
   const b = blankCosts(k, p), x = name && productSources(p, k).find(s => TBDPricing.supplierKey(s.n) === TBDPricing.supplierKey(name));
   const std = +b.std || 0, z = +(b[size || "std"]) || std;
-  return x ? Math.round((x.c + (z - std)) * 100) / 100 : z;
+  return x ? Math.round(((white && x.w > 0 ? x.w : x.c) + (z - std)) * 100) / 100 : z;
 }
 // The supplier of each style. A style typed with one supplier (Supplier box) keeps it; otherwise the cheapest mix wins:
 // blanks + one supplier shipping per supplier used (free from $200 of blanks), tried for every combination when there are few.
@@ -1184,8 +1190,8 @@ function itemOptions(it, k, p, qtys, forced) {
   const src = productSources(p, k), names = forced ? supplierChoices(forced) : [];
   let opts = names.length ? names.map(n => ({ n, c: (src.find(s => TBDPricing.supplierKey(s.n) === TBDPricing.supplierKey(n)) || {}).c })) : src.slice();
   if (!opts.length) opts = [{ n: SUPPLIER_LIST[0] }];
-  return opts.map(o => { const sl = srcSale(p, o.n), d = sl ? sl - srcCost(p, k, o.n, "std") : 0;
-    return { n: o.n, key: TBDPricing.supplierKey(o.n), blanks: Object.entries(qtys).reduce((a, [z, q]) => a + (srcCost(p, k, o.n, z) + d) * q, 0) }; });
+  return opts.map(o => { const wh = isWhite(it), sl = srcSale(p, o.n, wh), d = sl ? sl - srcCost(p, k, o.n, "std", wh) : 0;
+    return { n: o.n, key: TBDPricing.supplierKey(o.n), blanks: Object.entries(qtys).reduce((a, [z, q]) => a + (srcCost(p, k, o.n, z, wh) + d) * q, 0) }; });
 }
 function bestSupplierMix(entries, shipAmt) {   // entries: [{ id, opts: [{ n, key, blanks }] }] → Map id → name
   const sig = JSON.stringify([entries, shipAmt, shipMode, freeShipMin]); if (supPlanMemo.sig === sig) return supPlanMemo.plan;
@@ -1215,7 +1221,7 @@ function orderSupplierPlan() {
 }
 function supplierOf(it) { return orderSupplierPlan().get(String(it.id)) || supplierChoices(rawSupplier(it))[0] || SUPPLIER_LIST[0]; }
 // cost of one piece of a size from the supplier picked for this style
-function itemCost(it, size) { const p = prod(it); return p ? srcCost(p, method, supplierOf(it), size) : 0; }
+function itemCost(it, size) { const p = prod(it); return p ? srcCost(p, method, supplierOf(it), size, isWhite(it)) : 0; }
 function supplierGroups() { const g = {}; validItems().forEach(it => { const k = TBDPricing.supplierKey(supplierOf(it)); g[k] = (g[k] || 0) + itemQty(it); }); return g; }
 // Split is automatic when the styles in the order come from 2+ suppliers (from each product's Vendor, or the Supplier box).
 // The checkbox can still force it on, or off ("off") when the detection is wrong.
@@ -1245,7 +1251,7 @@ function comboStats() {
       const f = SIZE_COST[m], sz = f && it.sizes, n = { std: parseInt(it.qty) || 0, x2: sz ? parseInt(it.q2) || 0 : 0, x3: sz ? parseInt(it.q3) || 0 : 0 };
       const qn = n.std + n.x2 + n.x3; if (!qn) return;
       const sup = st.plan.get(String(it.id)) || supplierChoices(rawSupplier(it, p))[0] || "ss";
-      const bl = Object.entries(n).reduce((a, [z, k]) => a + srcCost(p, m, sup, f ? z : "std") * k, 0);
+      const bl = Object.entries(n).reduce((a, [z, k]) => a + srcCost(p, m, sup, f ? z : "std", isWhite(it)) * k, 0);
       const key = TBDPricing.supplierKey(sup) || "ss", g = st.groups[key] || (st.groups[key] = { qty: 0, blanks: 0 });
       g.qty += qn; g.blanks += bl; st.total += qn; st.blanks += bl;
     });
@@ -1345,7 +1351,7 @@ function sizeLines(it) { return Object.entries(sizeQtys(it)).filter(([, n]) => n
 // It replaces the standard blank cost and runs through the normal markup formula (÷ divisor + shipping + print).
 // 2XL/3XL keep their upcharge on top. A sale cost at or above the standard cost is ignored.
 // The sale comes from the product (Where to buy → SALE), at the supplier picked for this style.
-function saleOf(it) { return srcSale(prod(it), supplierOf(it)); }
+function saleOf(it) { return srcSale(prod(it), supplierOf(it), isWhite(it)); }
 function withSale(it, size, r) {
   const saleCost = saleOf(it); if (!r || !saleCost) return r;
   const stdCost = itemCost(it, "std"); if (saleCost >= stdCost) return r;  // sale cost must be below regular cost
@@ -1419,9 +1425,10 @@ const DTF_PL = [
   { id:"mfront", label:"Medium Front", views:[["front","mf"]] },
   { id:"mback", label:"Medium Back", views:[["back","fb"]] },
   { id:"m_fb", label:"Medium Front + Back", views:[["front","mf"],["back","fb"]] },
+  { id:"lc_mb", label:"LC + Medium Back", views:[["front","lc"],["back","fb"]] },
 ];
-const DTF_PL_ORDER = ["lc", "mfront", "mback", "m_fb", "front", "back", "front_back", "lc_fb"];
-const DTF_PL_FALLBACK = { mfront:"front", mback:"back", m_fb:"front_back" };   // a medium spot quoted with Vendor 1 → its full spot
+const DTF_PL_ORDER = ["lc", "mfront", "mback", "m_fb", "lc_mb", "front", "back", "front_back", "lc_fb"];
+const DTF_PL_FALLBACK = { mfront:"front", mback:"back", m_fb:"front_back", lc_mb:"lc_fb" };   // a medium spot quoted with Vendor 1 → its full spot
 // rates of the DTF production picked for this quote (Vendor 1 or in-house)
 function dtfRates() { return dtfSrc === "house" ? TBDPricing.houseCfg(PCFG).dtf : PCFG.dtf; }
 function dtfPlList() { const R = dtfRates(); return DTF_PL_ORDER.map(id => DTF_PL.find(p => p.id === id)).filter(p => R.placements[p.id]).map(p => ({ ...p, ...R.placements[p.id] })); }

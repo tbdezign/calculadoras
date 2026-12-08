@@ -64,6 +64,7 @@
         back:       { vendorCost: 3.95, retail: 10, size: '15×15"' },
         front_back: { vendorCost: 7.9,  retail: 19, size: '15×15"' },
         lc_fb:      { vendorCost: 5.5,  retail: 14, size: '4×4" + 15×15"' },
+        lc_mb:      { vendorCost: 3.77, retail: 10, size: '4×4" + 10×10"' },
       },
       extra: { small: { vendorCost: 1.55, retail: 5, size: '4×4"' }, medium: { vendorCost: 2.22, retail: 5, size: '10×10"' }, large: { vendorCost: 3.95, retail: 10, size: '15×15"' } },
       sheetShip: 17,      // shipping of the gang sheet order, split across the order's pieces
