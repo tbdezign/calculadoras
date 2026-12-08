@@ -60,18 +60,29 @@ const page = (title: string, msg: string) => new Response(`<!doctype html><meta 
 async function notifyStudio(rv: Record<string, unknown>, orderName: string) {
   if (!RESEND) return;
   const stars = "★".repeat(Number(rv.rating)) + "☆".repeat(5 - Number(rv.rating));
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#051024">
-<p><b>${rv.status === "approved" ? "New review — already live on the site" : "New review waiting for your approval"}</b> — order ${esc(orderName)}</p>
-<p style="font-size:18px;color:#e0a41c">${stars}</p>
-<p><b>${esc(rv.title)}</b><br>${esc(rv.body).replace(/\n/g, "<br>")}</p>
-<p>${esc(rv.style)} · ${esc(rv.color)} · ${esc(rv.method)} · ${esc(rv.qty)} pcs</p>
-<p>${esc(rv.display_name)}${rv.business ? " · " + esc(rv.business) : ""}</p>
-<p>${(rv.photos as string[]).length} photo(s).</p>
+  const h = String(rv.product_handle || "");
+  // where the review shows: workwear styles on the workwear page, everything else on its product page
+  const liveUrl = /^ww-(?!print|setup)/.test(h) ? "https://tbdezign.com/pages/workwear#ww-wall-h" : `https://tbdezign.com/products/${encodeURIComponent(h)}#tbd-reviews`;
+  const detail = [rv.color, rv.method && (rv.method + (rv.location ? " · " + rv.location : "")), rv.qty && rv.qty + " pcs"].filter(Boolean).map(esc).join(" · ");
+  const hasText = String(rv.title || "").trim() || String(rv.body || "").trim();
+  const tags = Array.isArray(rv.tags) && rv.tags.length ? `<p style="margin:0 0 12px">${(rv.tags as string[]).map((t) => `<span style="display:inline-block;background:#eef1f4;border-radius:12px;padding:2px 10px;margin:0 4px 4px 0;font-size:12px">${esc(t)}</span>`).join("")}</p>` : "";
+  const photos = (rv.photos as string[]) || [];
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#051024;max-width:560px">
+<p style="margin:0 0 4px"><b>${rv.status === "approved" ? "New review — already live on the site" : "New review waiting for your approval"}</b> — order ${esc(orderName)}</p>
+<p style="margin:0 0 14px;color:#5b6676">${esc(rv.style)}${detail ? " · " + detail : ""} · by ${esc(rv.display_name)}${rv.business ? " (" + esc(rv.business) + ")" : ""}${rv.verified ? " · ✓ Verified purchase" : ""}</p>
+<div style="border:1px solid #e3e8ee;border-radius:12px;padding:14px 16px;margin:0 0 16px">
+<p style="margin:0 0 8px;font-size:20px;color:#e0a41c;letter-spacing:2px">${stars}</p>
+${hasText ? `${rv.title ? `<p style="margin:0 0 6px;font-size:15px"><b>${esc(rv.title)}</b></p>` : ""}${rv.body ? `<p style="margin:0 0 10px;font-size:15px;line-height:1.55">${esc(rv.body).replace(/\n/g, "<br>")}</p>` : ""}`
+  : `<p style="margin:0 0 10px;color:#5b6676;font-style:italic">Star rating only — no written comment.</p>`}
+${tags}
+${photos.length ? `<p style="margin:0">${photos.map((u) => `<a href="${esc(u)}"><img src="${esc(u)}" width="72" height="72" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:8px;margin:0 6px 6px 0;border:0"></a>`).join("")}</p>` : ""}
+</div>
+${rv.status === "approved" ? `<p style="margin:0 0 14px"><a href="${liveUrl}" style="display:inline-block;background:#051024;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">See it live</a></p>` : ""}
 ${rv.id ? (rv.status === "approved"
-  ? `<p><a href="${await modLink(String(rv.id), "reject")}" style="color:#a12622">Take it down</a> (only for spam, profanity or a review that isn't about a real order)</p>`
-  : `<p><a href="${await modLink(String(rv.id), "approve")}" style="display:inline-block;background:#6f9a2c;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Publish review</a>
-&nbsp; <a href="${await modLink(String(rv.id), "reject")}" style="color:#a12622">Reject</a></p>
-<p style="color:#5b6676;font-size:12px">Publish every genuine review, negative ones too. Reject only spam, profanity or reviews that aren't about a real order.</p>`) : ""}</div>`;
+  ? `<p style="margin:0;font-size:13px"><a href="${await modLink(String(rv.id), "reject")}" style="color:#a12622">Take it down</a> <span style="color:#5b6676">(only for spam, profanity or a review that isn't about a real order)</span></p>`
+  : `<p style="margin:0 0 8px"><a href="${await modLink(String(rv.id), "approve")}" style="display:inline-block;background:#6f9a2c;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:bold">Publish review</a>
+&nbsp; <a href="${await modLink(String(rv.id), "reject")}" style="color:#a12622">Reject</a> &nbsp; <a href="${liveUrl}" style="color:#2b7fa0">Product page</a></p>
+<p style="color:#5b6676;font-size:12px;margin:0">Publish every genuine review, negative ones too. Reject only spam, profanity or reviews that aren't about a real order.</p>`) : ""}</div>`;
   await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${RESEND}`, "Content-Type": "application/json" },
     body: JSON.stringify({ from: FROM, to: [STUDIO], subject: `${rv.status === "approved" ? "New review (live)" : "Review to approve"} ${stars} — ${orderName}`, html }),
