@@ -1286,6 +1286,7 @@ function quoteHTML(q, qi) {
           <button data-act="shopify" title="${q.shopify ? 'Update the prices of the product made in Shopify' : 'Create a draft product in Shopify'}">${q.shopify ? 'Update Shopify prices' : 'Create in Shopify'}</button>
           <button data-act="ymq"${priced ? '' : ' disabled title="Add a paid option first"'}>YMQ setup</button>
         </div>
+        <div class="ed-more-links">Site product: <button data-act="siteprod" title="The real product on tbdezign.com that orders for this item use (link, photo and reviews)">${q.site ? esc(q.site.title) + ' ✎' : 'Link to a site product'}</button>${q.site ? '<button data-act="siteunlink" class="danger" title="Remove the link">×</button>' : ''}</div>
         <div class="ed-more-links">More: <button data-act="dup">Duplicate</button>${quotes.length > 1 ? '<button data-act="copyall">Copy all products</button><button data-act="delq" class="danger">Remove</button>' : ''}</div>
       </div>
     </aside>
@@ -1462,6 +1463,8 @@ wrap.addEventListener('click', e => {
   if (act === 'catsave') return saveToCatalog(qi);
   if (act === 'shopify') return shopifyProduct(qi);
   if (act === 'tocart') return openToCart(qi);
+  if (act === 'siteprod') return openSitePicker(qi);
+  if (act === 'siteunlink') { delete quotes[qi].site; update(); render(); return; }
   if (act === 'aifill') return openAiFill(qi);
   if (act === 'ymq') return openYmq(qi);
 
@@ -1796,12 +1799,13 @@ function openToCart(qi) {
   if (!list.some(x => x.i === qi)) { alert('Fill in at least one quantity with a price.'); return; }
   const ov = document.createElement('div'); ov.className = 'tc-ov'; ov.id = 'tcOv';
   ov.innerHTML = '<div class="tc-box" onclick="event.stopPropagation()"><h3>Send to my cart</h3><div class="tc-sub">Pick the quantity for each product. They are added to your cart on tbdezign.com (what is already there stays), so you can add other products and check out with <b>cart?draft=true</b>.</div>'
-    + list.map(x => '<div class="tc-prod"><b>' + escH(x.title) + '</b>'
+    + list.map(x => '<div class="tc-prod"><b>' + escH(x.title) + '</b>' + (quotes[x.i].site ? ' <span class="tc-sub" style="display:inline">→ ' + escH(quotes[x.i].site.title) + '</span>' : '')
       + '<label class="tc-row"><input type="radio" name="tc' + x.i + '" value=""' + (x.i !== qi ? ' checked' : '') + '><span style="color:#999">Don\'t send</span></label>'
       + x.choices.map((c, k) => '<label class="tc-row"><input type="radio" name="tc' + x.i + '" value="' + k + '"' + (x.i === qi && k === 0 ? ' checked' : '') + '><span>' + escH(c.label || 'Price') + '</span><em>' + money(c.price) + '</em></label>').join('') + (artFee(quotes[x.i]) > 0 ? '<div class="tc-sub" style="margin-top:4px">+ Artwork design ' + money(artFee(quotes[x.i])) + ' goes with it</div>' : '') + '</div>').join('')
-    + '<div id="tcMsg"></div><div class="tc-btns"><button onclick="document.getElementById(\'tcOv\').remove()">Cancel</button><button class="go" id="tcGo">Send to my cart</button></div></div>';
+    + '<div id="tcMsg"></div><div class="tc-btns"><button onclick="document.getElementById(\'tcOv\').remove()">Cancel</button><button id="tcGo">Send to my cart</button><button class="go" id="tcOrder" title="A draft order on the real site products, with a payment link for the client">Create order + payment link</button></div></div>';
   ov.onclick = () => ov.remove(); document.body.appendChild(ov);
   document.getElementById('tcGo').onclick = () => sendPrintToCart(list);
+  document.getElementById('tcOrder').onclick = () => sendPrintDraft(list);
 }
 async function sendPrintToCart(list) {
   const go = document.getElementById('tcGo'), msg = document.getElementById('tcMsg'); msg.innerHTML = '';
@@ -1821,6 +1825,53 @@ async function sendPrintToCart(list) {
     msg.innerHTML = '<div class="shop-msg ok">✓ ' + print.length + ' item' + (print.length > 1 ? 's' : '') + ' sent. ' + (win ? 'Your cart opened in a new tab.' : '<a href="' + url + '" target="_blank" rel="noopener">Open my cart</a>') + '</div>';
     go.textContent = 'Sent ✓';
   } catch (e) { if (win) win.close(); msg.innerHTML = '<div class="shop-msg err">' + escH(e.message || String(e)) + '</div>'; go.disabled = false; go.textContent = 'Send to my cart'; }
+}
+
+/* ---------- Create order: a Shopify draft order on the real site products (link, photo and reviews go to them) ---------- */
+async function sendPrintDraft(list) {
+  const go = document.getElementById('tcOrder'), msg = document.getElementById('tcMsg'); msg.innerHTML = '';
+  const print = [];
+  list.forEach(x => { const r = document.querySelector('input[name="tc' + x.i + '"]:checked'); if (r && r.value !== '') { const c = x.choices[+r.value], site = quotes[x.i].site;
+    print.push({ title: x.title, label: c.label, price: c.price, specs: c.specs, siteId: site ? site.id : '' });
+    const af = artFee(quotes[x.i]); if (af > 0) print.push({ title: 'Artwork design', label: '', price: af, specs: [['For', x.title]], service: true }); } });
+  if (!print.length) { msg.innerHTML = '<div class="shop-msg err">Pick at least one product.</div>'; return; }
+  const loose = list.filter(x => { const r = document.querySelector('input[name="tc' + x.i + '"]:checked'); return r && r.value !== '' && !quotes[x.i].site; }).map(x => x.title);
+  if (loose.length && !confirm('Not linked to a site product (they go in as custom items, without link or reviews):\n\n' + loose.join('\n') + '\n\nCreate the order anyway?')) return;
+  go.disabled = true; go.textContent = 'Creating…';
+  try {
+    const { data, error } = await TBDCloud.sb.functions.invoke('apparel-checkout', { body: { mode: 'printdraft', print } });
+    let j = data;
+    if (error) { try { j = await error.context.json(); } catch (e) { j = { error: error.message }; } }
+    if (!j || !j.ok) throw new Error((j && j.error) || 'Couldn\'t create the order.');
+    msg.innerHTML = '<div class="shop-msg ok">✓ Order ' + escH(j.name) + ' created — ' + money(+j.total) + '<br>Payment link: <input readonly value="' + escH(j.invoiceUrl) + '" style="width:100%;margin:4px 0" onclick="this.select()">'
+      + '<button onclick="navigator.clipboard.writeText(\'' + escH(j.invoiceUrl) + '\');this.textContent=\'Copied ✓\'">Copy link</button> <a href="' + escH(j.adminUrl) + '" target="_blank" rel="noopener">Open in Shopify</a> (add the customer there)</div>';
+    go.textContent = 'Created ✓';
+  } catch (e) { msg.innerHTML = '<div class="shop-msg err">' + escH(e.message || String(e)) + '</div>'; go.disabled = false; go.textContent = 'Create order + payment link'; }
+}
+function openSitePicker(qi) {
+  if (!TBDCloud.loggedIn) { alert('Log in at the top of the page first.'); return; }
+  const q = quotes[qi];
+  const ov = document.createElement('div'); ov.className = 'tc-ov'; ov.id = 'spOv';
+  ov.innerHTML = '<div class="tc-box" onclick="event.stopPropagation()"><h3>Site product</h3><div class="tc-sub">Orders for <b>' + escH(q.title.trim() || 'this item') + '</b> will use this product from tbdezign.com (its page, photo and reviews). A hidden "Custom order" option is added to it the first time.</div>'
+    + '<input id="spQ" placeholder="Search products…" style="width:100%;margin:8px 0" value="' + escH((q.title || '').split(/\s+/)[0] || '') + '"><div id="spList" style="max-height:340px;overflow:auto"></div>'
+    + '<div class="tc-btns"><button onclick="document.getElementById(\'spOv\').remove()">Cancel</button></div></div>';
+  ov.onclick = () => ov.remove(); document.body.appendChild(ov);
+  const inp = document.getElementById('spQ'), box = document.getElementById('spList'); let t = 0, seq = 0;
+  const search = async () => {
+    const my = ++seq; box.innerHTML = '<div class="tc-sub">Searching…</div>';
+    try {
+      const { data, error } = await TBDCloud.sb.functions.invoke('apparel-checkout', { body: { mode: 'siteproducts', q: inp.value } });
+      let j = data; if (error) { try { j = await error.context.json(); } catch (e) { j = { error: error.message }; } }
+      if (my !== seq) return;
+      if (!j || !j.ok) throw new Error((j && j.error) || 'Couldn\'t reach Shopify.');
+      box.innerHTML = j.products.length ? j.products.map((p, k) => '<label class="tc-row" data-k="' + k + '" style="cursor:pointer">' + (p.img ? '<img src="' + escH(p.img) + '" style="width:36px;height:36px;object-fit:cover;border-radius:6px">' : '') + '<span>' + escH(p.title) + (p.status !== 'ACTIVE' ? ' <em style="color:#999">(' + escH(p.status.toLowerCase()) + ')</em>' : '') + '</span></label>').join('') : '<div class="tc-sub">No products found.</div>';
+      box.querySelectorAll('[data-k]').forEach(el => el.onclick = () => { const p = j.products[+el.dataset.k]; q.site = { id: p.id, title: p.title, handle: p.handle };
+        const item = q.catalogId && catalog.find(c => c.id === q.catalogId); if (item) { item.data.site = q.site; persistCatalog(); }
+        ov.remove(); update(); render(); });
+    } catch (e) { if (my === seq) box.innerHTML = '<div class="shop-msg err">' + escH(e.message || String(e)) + '</div>'; }
+  };
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(search, 350); };
+  inp.focus(); search();
 }
 
 /* ---------- Fill from vendor screenshot (AI reads the specs and prices) ---------- */

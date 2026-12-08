@@ -488,6 +488,66 @@ async function staffCart(req: Request, body: any) {
   return json({ ok: true, ref, count: items.length });
 }
 
+// ── Pricing calculator → draft order on the REAL site product (so the order, the review and the link point to it).
+// Each real product gets one "Custom order" variant (high price, never meant to be bought on the site); the draft order
+// uses it with the quote's price (priceOverride) and the quantity/specs as line properties.
+// Products with a single default variant (design services…) use that variant directly.
+const CUSTOM_VALUE = "Custom order", CUSTOM_PRICE = "999.99";
+async function siteProducts(req: Request, body: any) {
+  if (!await isStaff(req)) return json({ error: "Log in to the calculator first." }, 401);
+  const q = clip(body.q, 60).replace(/["\\]/g, " ").trim();
+  const d = await gql(`query($q: String!) { products(first: 20, query: $q, sortKey: TITLE) { nodes { id title handle status tags featuredMedia { preview { image { url(transform: { maxWidth: 120 }) } } } } } }`,
+    { q: (q ? `title:*${q}* ` : "") + "-tag:workwear-checkout" });
+  return json({ ok: true, products: d.products.nodes.filter((p: any) => !(p.tags || []).includes("workwear-checkout"))
+    .map((p: any) => ({ id: p.id, title: p.title, handle: p.handle, status: p.status, img: p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url })) });
+}
+async function customVariant(productId: string) {
+  const d = await gql(`query($id: ID!) { product(id: $id) { id title handle options { name } variants(first: 250) { nodes { id title selectedOptions { name value } } } } }`, { id: productId });
+  const p = d.product;
+  if (!p) throw new Error("The site product linked to this item no longer exists. Link it again.");
+  const vs = p.variants.nodes;
+  if (vs.length === 1 && p.options.length === 1 && vs[0].title === "Default Title") return { id: vs[0].id, product: p };
+  const ex = vs.find((v: any) => v.selectedOptions[0] && v.selectedOptions[0].value === CUSTOM_VALUE);
+  if (ex) return { id: ex.id, product: p };
+  const r = await gql(`mutation($p: ID!, $v: [ProductVariantsBulkInput!]!) { productVariantsBulkCreate(productId: $p, variants: $v) { productVariants { id } userErrors { field message } } }`, {
+    p: p.id, v: [{ optionValues: p.options.map((o: any, i: number) => ({ optionName: o.name, name: i === 0 ? CUSTOM_VALUE : "Custom" })), price: CUSTOM_PRICE,
+      taxable: true, inventoryPolicy: "CONTINUE", inventoryItem: { tracked: false, requiresShipping: true } }],
+  });
+  const c = r.productVariantsBulkCreate;
+  if (c.userErrors.length) throw new Error(p.title + ": " + c.userErrors.map((e: any) => e.message).join("; "));
+  return { id: c.productVariants[0].id, product: p };
+}
+async function printDraft(req: Request, body: any) {
+  if (!await isStaff(req)) return json({ error: "Log in to the calculator first." }, 401);
+  const num = (v: unknown, max: number) => { const n = +(v as number); return isFinite(n) && n > 0 && n <= max ? Math.round(n * 100) / 100 : null; };
+  const prints = Array.isArray(body.print) ? body.print.slice(0, 30) : [];
+  const lineItems: any[] = [];
+  for (const it of prints) {
+    const price = num(it.price, 100000), title = clip(it.title, 120).trim();
+    if (price == null || !title) return json({ error: "Check the price of " + (title || "the print item") + "." }, 400);
+    const attrs: { key: string; value: string }[] = [];
+    const label = clip(it.label, 200).trim(); if (label) attrs.push({ key: "Quantity", value: label });
+    for (const kv of (Array.isArray(it.specs) ? it.specs.slice(0, 12) : [])) if (Array.isArray(kv) && kv[0] && kv[1]) attrs.push({ key: clip(kv[0], 40), value: clip(kv[1], 250) });
+    const sid = String(it.siteId || "");
+    if (/^gid:\/\/shopify\/Product\/\d+$/.test(sid)) {
+      const cv = await customVariant(sid);
+      if (title !== cv.product.title) attrs.unshift({ key: "Item", value: title });
+      lineItems.push({ variantId: cv.id, quantity: 1, priceOverride: { amount: money(price), currencyCode: "USD" }, customAttributes: attrs });
+    } else {
+      lineItems.push({ title, quantity: 1, requiresShipping: !it.service, taxable: true, originalUnitPriceWithCurrency: { amount: money(price), currencyCode: "USD" }, customAttributes: attrs });
+    }
+  }
+  if (!lineItems.length) return json({ error: "Nothing to send yet." }, 400);
+  const input: any = { lineItems, tags: ["calculator-quote"], note: clip(body.note, 1000),
+    shippingLine: { title: "Free shipping", priceWithCurrency: { amount: "0.00", currencyCode: "USD" } } };
+  const res = await gql(`mutation($input: DraftOrderInput!) { draftOrderCreate(input: $input) { draftOrder { id legacyResourceId name invoiceUrl totalPriceSet { shopMoney { amount } } } userErrors { field message } } }`, { input });
+  const r = res.draftOrderCreate;
+  if (r.userErrors && r.userErrors.length) return json({ error: r.userErrors.map((e: any) => e.message).join("; ") }, 400);
+  const store = SHOP.replace(/\.myshopify\.com$/, "");
+  return json({ ok: true, name: r.draftOrder.name, invoiceUrl: r.draftOrder.invoiceUrl, total: r.draftOrder.totalPriceSet.shopMoney.amount,
+    adminUrl: `https://admin.shopify.com/store/${store}/draft_orders/${r.draftOrder.legacyResourceId}` });
+}
+
 const cleanName = (n: string) => String(n || "").replace(/\s*[®™]/g, "").replace(/\s+/g, " ").trim();
 const SIZE_LABEL: Record<string, string> = { std: "", x2: "2XL", x3: "3XL" };
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
@@ -566,6 +626,8 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "invalid JSON" }, 400); }
   if (body && body.mode === "product") { try { return await printProduct(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   if (body && body.mode === "tocart") { try { return await staffCart(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
+  if (body && body.mode === "siteproducts") { try { return await siteProducts(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
+  if (body && body.mode === "printdraft") { try { return await printDraft(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   if (body && body.mode === "quote") { try { return await quoteDraft(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   const order = body && body.order, d = (body && body.details) || {};
   if (!order || !Array.isArray(order.items) || !order.items.length || order.items.length > 50) return json({ error: "items required" }, 400);
