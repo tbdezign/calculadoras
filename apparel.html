@@ -1232,7 +1232,7 @@ function shipQtyFor(it) { const t = totalQty(); if (inCombo()) return (comboStat
 function tierShipQty(t) { if (inCombo()) return t + comboStats().total - totalQty(); if (!splitOn() || !METHODS[method].split) return t; return t / (Object.keys(supplierGroups()).length || 1); }
 function toggleSplitSuppliers(on) { splitSuppliers = on ? true : (autoSplit() ? "off" : false); renderOrderItems(); }
 // ════════════════════════════════════════════
-// COMBINED ORDER: several quotes (one per decoration) for the same client, shipped together.
+// COMBINED ORDER: several quotes (2 or more, same or different decorations) for the same client, shipped together.
 // Blanks from the same supplier add up for free shipping and their shipping is split over all those pieces;
 // the client gets ONE delivery, split over every piece. Each decoration keeps its own minimum and its own setup.
 // ════════════════════════════════════════════
@@ -1252,7 +1252,7 @@ function comboStats() {
       const qn = n.std + n.x2 + n.x3; if (!qn) return;
       const sup = st.plan.get(String(it.id)) || supplierChoices(rawSupplier(it, p))[0] || "ss";
       const bl = Object.entries(n).reduce((a, [z, k]) => a + srcCost(p, m, sup, f ? z : "std", isWhite(it)) * k, 0);
-      const key = TBDPricing.supplierKey(sup) || "ss", g = st.groups[key] || (st.groups[key] = { qty: 0, blanks: 0 });
+      const key = TBDPricing.supplierKey(sup) || "ss", g = st.groups[key] || (st.groups[key] = { qty: 0, blanks: 0, name: sup });
       g.qty += qn; g.blanks += bl; st.total += qn; st.blanks += bl;
     });
   });
@@ -1269,21 +1269,24 @@ function comboSupplierPlan() {
   });
   return bestSupplierMix(entries, SUPP_SHIP());
 }
+// "+ $25/16" in the price details; in a combined order the one client delivery is split over every piece of the order
+function outShipTxt(amt) { if (!inCombo()) return " + $" + amt + "/" + totalQty(); const st = comboStats(); return " + $" + Math.round(st.maxOut * 100) / 100 + " delivery/" + st.total + " (whole order)"; }
 function comboKey(it) { const st = comboStats(); return TBDPricing.supplierKey(st.plan.get(String(it.id)) || rawSupplier(it)) || "ss"; }
 // client shipping per piece = one delivery split over every piece of the combined order
 function comboOut(tq) { const st = comboStats(); return st.maxOut * tq / Math.max(1, tq + st.total - totalQty()); }
 // Run something as if another quote were open (no screen updates), e.g. to price it for the combined message.
 function withQuoteState(sq, fn) {
-  const keep = { method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt, fp: mk.frontPlace, os: mk.oneSide };
+  const keep = { method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt, fp: mk.frontPlace, os: mk.oneSide, logos: mk.logos, boxes: mk.boxes };
   const frozen = comboStats(); comboFrozen = frozen;
   try {
     method = sq.method; numColors = sq.numColors; isMetallic = !!sq.isMetallic; numSides = sq.numSides; extraSpots = sq.extraSpots; tierPref = { ...sq.tierPref }; quoteMode = "final";
     splitSuppliers = sq.splitSuppliers; v2Protection = sq.v2Protection; embSet = { ...sq.embSet }; dtfSrc = sq.dtfSrc || "v1"; orderItems = sq.orderItems || [];
     shipMode = sq.shipMode || "auto"; freeShipMin = sq.freeShipMin != null ? sq.freeShipMin : 200; suppShipAmt = sq.suppShipAmt != null ? sq.suppShipAmt : null; mk.frontPlace = sq.frontPlace; mk.oneSide = sq.oneSide;
+    mk.logos = sq.logos && sq.logos.front ? sq.logos : keep.logos; mk.boxes = sq.boxes || (sq.boxes = {});
     return fn();
   } finally {
     ({ method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt } = keep);
-    mk.frontPlace = keep.fp; mk.oneSide = keep.os; comboFrozen = null;
+    mk.frontPlace = keep.fp; mk.oneSide = keep.os; mk.logos = keep.logos; mk.boxes = keep.boxes; comboFrozen = null;
   }
 }
 function quoteTitle(i) {
@@ -1296,7 +1299,7 @@ function comboHTML() {
   const cur = quotes[activeQ] || {}, mem = comboMembers().filter(i => i !== activeQ), others = quotes.map((_, i) => i).filter(i => i !== activeQ && !mem.includes(i));
   let h = '<div class="combo-bar">';
   if (mem.length) h += '<span class="combo-on">Combined order with ' + mem.map(i => '<b>' + esc(quoteTitle(i)) + '</b>').join(", ") + '</span><button class="mk-link" onclick="uncombine()">Separate</button>';
-  if (others.length) h += '<select onchange="combineWith(this.value);this.value=\'\'"><option value="">' + (mem.length ? '+ Add another decoration…' : 'Combine with another quote (another decoration, same client)…') + '</option>'
+  if (others.length) h += '<select onchange="combineWith(this.value);this.value=\'\'"><option value="">' + (mem.length ? '+ Add another quote to this order…' : 'Combine with another quote (same client, one order)…') + '</option>'
     + others.map(i => '<option value="' + i + '">' + esc(quoteTitle(i)) + '</option>').join("") + '</select>';
   return h + '</div>';
 }
@@ -1541,7 +1544,7 @@ const METHODS = {
     label:"Silk Screen", min:PCFG.silk.minPieces, tiers:PCFG.silk.tiers, split:true,
     views: it => silkViews(),
     print: it => T().silk + " · " + T().colors(numColors) + (isMetallic ? " · " + T().metallic : "") + " · " + placeText(silkViews(), extraSpots, it),
-    price(it, size) { const c = sizeCost(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, SUPP_SHIP()), itemDark(it)); return { ...r, detail: fmt(c) + "÷" + r.divisor + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + " + $25/" + totalQty() }; },
+    price(it, size) { const c = sizeCost(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, SUPP_SHIP()), itemDark(it)); return { ...r, detail: fmt(c) + "÷" + r.divisor + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + outShipTxt(25) }; },
     tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, SUPP_SHIP()), itemDark(it)).perPiece; },
     setup() { const n = numColors * (numSides + extraSpots), multi = validItems().length > 1, L = T();
       if (isReorder) return { total: 0, cost: 0, lines: ["Screen setup: waived (reorder)"] };
@@ -1555,7 +1558,7 @@ const METHODS = {
     price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, pl = dtfPl(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, SUPP_SHIP()));
       const up = dtfUplift(), r = up ? { ...r0, perPiece: Math.round((r0.perPiece + up) * 100) / 100 } : r0;
       const ex = dtfExtra()[dtfExtraSize(it)], R = dtfRates();
-      return { ...r, detail: fmt(p.cost) + "÷" + r.divisor + (r.shipIn ? " + $30/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "") + " + $20/" + totalQty() + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
+      return { ...r, detail: fmt(p.cost) + "÷" + r.divisor + (r.shipIn ? " + $30/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "") + outShipTxt(20) + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
     tierPrice(it, t) { const c = it._saleCost != null ? it._saleCost : itemCost(it, "std"); return Math.round((dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, SUPP_SHIP())).perPiece + dtfUplift(t)) * 100) / 100; },
     setup: () => null, ship: () => T().ship(PCFG.dtf.days[0], PCFG.dtf.days[1], true), tierNote: () => T().tierNoteMix,
   },
@@ -1577,7 +1580,7 @@ const METHODS = {
     views: it => embViews(it),
     print: it => T().emb + " · " + placeText(embPrintViews(it), isCap(it) ? 0 : embSpots(it), isCap(it) ? null : it),
     price(it, size) { const c = sizeCost(it, size), es = embSpots(it), sp = suppShipFor(it, embSet.suppShip), r = embCalc(c, totalQty(), es, sp, shipQtyFor(it), it.stitches), d = TBDPricing.embDeco(totalQty(), it.stitches);
-      return { ...r, detail: fmt(c) + "×2 + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + " + $" + (sp + embSet.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)") }; },
+      return { ...r, detail: fmt(c) + "×2 + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(embSet.clientShip) : " + $" + (sp + embSet.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
     tierPrice(it, t, size) { return embCalc(sizeCost(it, size), t, embSpots(it), tierSuppShip(sizeCost(it, "std"), t, embSet.suppShip), tierShipQty(t), it.stitches).perPiece; },
     setup() { if (!embSet.dig) return null; const L = T(), n = embDigCount();
       return { total: n * DIG_RETAIL, cost: n * DIG_COST, lines: [L.digit + ": " + (n > 1 ? n + " × " + fmt(DIG_RETAIL) + " = " : "") + fmt(n * DIG_RETAIL), L.digitNote] }; },
@@ -1990,12 +1993,36 @@ function updateOrderResults() {
     }
     if (method === "v2") { const o = v2Order(); extra = '<div class="sum-sub">Your cost: ' + fmt(o.vendorSub + o.fees) + ' · Fees: ' + fmt(o.fees) + ' (' + fmt(o.fpu) + '/unit)</div>'; cost = o.vendorSub + o.fees; }
     sum.hidden = false;
-    sum.innerHTML = '<div class="card"><div class="sum-row"><span class="muted">Order total (' + tq + ' pcs)' + (setup ? ' + setup' : '') + '</span><span class="sum-total">' + fmt(grand + setup) + '</span></div>' + extra
-      + '<div class="sum-row profit"><span class="muted">Total profit</span><span>' + fmt(grand + setup - cost - setupCost) + '</span></div>'
+    let head = '<div class="sum-row"><span class="muted">Order total (' + tq + ' pcs)' + (setup ? ' + setup' : '') + '</span><span class="sum-total">' + fmt(grand + setup) + '</span></div>' + extra
+      + '<div class="sum-row profit"><span class="muted">Total profit</span><span>' + fmt(grand + setup - cost - setupCost) + '</span></div>';
+    if (inCombo()) head = comboSummaryHTML();
+    sum.innerHTML = '<div class="card">' + head
       + (TBDCloud.loggedIn ? '<div class="co-btns"><button class="co-btn" onclick="openCreateOrder()">Create order in Shopify</button><button class="co-btn alt" onclick="openCreateOrder(true)">Send to my cart</button></div>' : '') + '</div>';
   }
   renderMockRows();
   renderQuote();
+}
+
+// Totals of the open quote (inside withQuoteState: of that quote).
+function quoteTotals() {
+  const M = METHODS[method], tq = totalQty(); let grand = 0, cost = 0;
+  if (tq > 0) validItems().forEach(it => sizeLines(it).forEach(l => { grand += l.r.perPiece * l.q; cost += l.r.unitCost * l.q; }));
+  if (method === "v2" && grand > 0) { const o = v2Order(); cost = o.vendorSub + o.fees; }
+  const st = grand > 0 ? M.setup() : null;
+  return { tq, grand, cost, setup: st ? st.total : 0, setupCost: st ? st.cost : 0 };
+}
+// Combined order: one total for every quote in it, the blanks per supplier over the whole order, and one profit.
+function comboSummaryHTML() {
+  const parts = comboMembers().map(i => ({ i, ...withQuoteState(i === activeQ ? snapshotQuote() : quotes[i], quoteTotals) }));
+  const tot = parts.reduce((a, p) => ({ tq: a.tq + p.tq, sale: a.sale + p.grand + p.setup, cost: a.cost + p.cost + p.setupCost, setup: a.setup || p.setup > 0 }), { tq: 0, sale: 0, cost: 0, setup: false });
+  let h = '<div class="sum-row"><span class="muted">Combined order total (' + tot.tq + ' pcs, ' + parts.length + ' quotes)' + (tot.setup ? ' + setup' : '') + '</span><span class="sum-total">' + fmt(tot.sale) + '</span></div>';
+  h += parts.map(p => '<div class="sum-sub">' + (p.i === activeQ ? '<b>' : '') + esc(quoteTitle(p.i)) + ': ' + p.tq + ' pcs · ' + (p.grand > 0 ? fmt(p.grand + p.setup) + (p.setup ? ' (incl. ' + fmt(p.setup) + ' setup)' : '') : 'no quantities yet') + (p.i === activeQ ? '</b>' : '') + '</div>').join("");
+  const st = comboStats();
+  h += Object.values(st.groups).map(g => '<div class="sum-sub">' + esc(g.name) + ' blanks (whole order, ' + g.qty + ' pcs): ' + fmt(g.blanks) + ' · '
+    + (shipWaived(g.blanks) ? '<b style="color:#2E7D32">free supplier shipping</b>' + (shipMode === "off" ? ' (set to Free)' : '') : shipMode === "on" ? 'supplier shipping charged (set to Charge)' : fmt(freeShipMin - g.blanks) + ' more for free shipping') + '</div>').join("");
+  h += '<div class="sum-sub">Client shipping: one delivery (' + fmt(st.maxOut) + ') split over all ' + st.total + ' pcs</div>';
+  h += '<div class="sum-row profit"><span class="muted">Total profit (whole order)</span><span>' + fmt(tot.sale - tot.cost) + '</span></div>';
+  return h;
 }
 
 // ════════════════════════════════════════════
@@ -2939,7 +2966,7 @@ function renderMockRows(force) {
       + '<button class="mk-link" style="margin-top:6px" onclick="addColorOf(\'' + it.id + '\')">+ Another color of ' + esc(p.code) + '</button>'
       + '</div>';
   }).join("") + (quoteMode === "final"
-      ? '<div class="mk-final"><div class="mk-final-title">Final order image</div><div class="mk-final-sub">All styles with a quantity, in one picture.</div><div class="mk-actions"><button class="mk-primary" onclick="saveOrderImage()">Save order image</button><button class="mk-secondary" onclick="copyOrderImage()">Copy order image</button></div></div>'
+      ? finalImageHTML()
       : (styleGroups(items).length > 1 ? '<button class="mk-all" onclick="saveAllMockups()">Save all mockups (' + styleGroups(items).length + ', one file per style)</button>' : ''));
   refreshViews();
   renderEditor();
@@ -3564,46 +3591,73 @@ async function saveMockup(id) {
 }
 function missingSide(id) { const it = itemById(id); if (!it) return null; for (const c of groupOfItem(it).filter(c => c.color && slugPart(c.color)).concat(it.color ? [] : [it])) { const m = sidesOf(c).find(sd => !optView(c, sd) && !photoFor(c, sd).rec); if (m) return m; } return null; }
 // ── Final order: every style with a quantity in one image ──
+// In a combined order: one image per decoration method, with every style of every quote that uses that method.
 function orderImageItems() { return mockItems().filter(it => itemQty(it) > 0); }
-async function exportOrderBlob() {
-  const list = orderImageItems();
-  if (!list.length) throw new Error("noqty");
-  const total = list.reduce((a, it) => a + itemQty(it), 0), prints = [...new Set(list.map(itemPrint))];
-  return exportGridBlob(list, { qty: true, title: T().order + " · " + T().pcs(total), sub: prints.length === 1 ? prints[0] : methodLabel() });
+const METHOD_KEY_ORDER = ["silk", "dtf", "emb", "v2"];
+function orderImageGroups() {
+  if (!inCombo()) { const l = orderImageItems(); return l.length ? [{ key: method, label: methodLabel(), entries: l.map(it => ({ it, sq: null })) }] : []; }
+  const g = {};
+  comboMembers().forEach(i => {
+    const sq = i === activeQ ? null : quotes[i], run = fn => sq ? withQuoteState(sq, fn) : fn();
+    run(() => { const m = method, grp = g[m] || (g[m] = { key: m, label: methodLabel(), ui: METHODS[m].label, entries: [] });
+      orderImageItems().forEach(it => grp.entries.push({ it, sq })); });
+  });
+  return METHOD_KEY_ORDER.map(k => g[k]).filter(x => x && x.entries.length);
+}
+function finalImageHTML() {
+  const groups = orderImageGroups(), multi = groups.length > 1, combo = inCombo();
+  const btns = (k, lbl) => '<div class="mk-actions"><button class="mk-primary" onclick="saveOrderImage(\'' + k + '\')">Save ' + lbl + '</button><button class="mk-secondary" onclick="copyOrderImage(\'' + k + '\')">Copy ' + lbl + '</button></div>';
+  if (!groups.length) return '<div class="mk-final"><div class="mk-final-title">Final order image</div><div class="mk-final-sub">Enter the quantity for each style the client chose.</div></div>';
+  return '<div class="mk-final"><div class="mk-final-title">Final order image' + (multi ? 's' : '') + '</div><div class="mk-final-sub">'
+    + (combo ? (multi ? 'Combined order: one picture per decoration, with every style that uses it.' : 'Combined order: all styles of every quote in one picture.') : 'All styles with a quantity, in one picture.') + '</div>'
+    + groups.map(g => { const pcs = g.entries.reduce((a, e) => a + runEntry(e, () => itemQty(e.it)), 0); return multi ? '<div style="margin-top:10px"><b>' + esc(g.ui || g.label) + '</b> · ' + g.entries.length + ' style' + (g.entries.length > 1 ? 's' : '') + ' · ' + pcs + ' pcs' + btns(g.key, (g.ui || g.label).toLowerCase() + ' image') + '</div>' : btns(g.key, 'order image'); }).join("")
+    + '</div>';
+}
+function runEntry(e, fn) { return e.sq ? withQuoteState(e.sq, fn) : fn(); }
+async function exportOrderBlob(key) {
+  const groups = orderImageGroups(), grp = groups.find(g => g.key === key) || groups[0];
+  if (!grp) throw new Error("noqty");
+  const total = grp.entries.reduce((a, e) => a + runEntry(e, () => itemQty(e.it)), 0), prints = [...new Set(grp.entries.map(e => runEntry(e, () => itemPrint(e.it))))];
+  return exportGridBlob(grp.entries, { qty: true, title: T().order + " · " + T().pcs(total) + (groups.length > 1 ? " · " + grp.label : ""), sub: prints.length === 1 ? prints[0] : grp.label, perPrint: prints.length > 1 });
 }
 // One picture with several garments (the final order, or one style in several colors).
+// list: styles of the open quote, or { it, sq } entries (sq = another quote of a combined order, null = the open one).
 async function exportGridBlob(list, o) {
   const views = [];
-  for (const it of list) {
+  for (const x of list) {
+    const e = x && "sq" in x && x.it ? x : { it: x, sq: null }, it = e.it;
     if (!it.color || !slugPart(it.color)) throw new Error("nocolor-" + it.code);
-    for (const side of sidesOf(it)) {
-      const { rec } = photoFor(it, side); const img = rec && await getPhotoImg(rec);
-      if (!img) { if (optView(it, side)) continue; throw new Error("missing-" + side + "-" + it.code); }
-      views.push({ it, side, img, rec });
+    const info = runEntry(e, () => ({ sides: sidesOf(it).map(side => ({ side, rec: photoFor(it, side).rec, opt: optView(it, side), label: sideLabel(side, capItem(it)) })), multi: sidesOf(it).length > 1, q: itemQty(it), print: itemPrint(it) }));
+    for (const sd of info.sides) {
+      const img = sd.rec && await getPhotoImg(sd.rec);
+      if (!img) { if (sd.opt) continue; throw new Error("missing-" + sd.side + "-" + it.code); }
+      views.push({ it, sq: e.sq, side: sd.side, img, rec: sd.rec, sideLbl: sd.label, multi: info.multi, q: info.q, print: info.print });
     }
   }
   const n = views.length, rows = n > 4 ? 2 : 1, cols = Math.ceil(n / rows);
-  const W = 3840, F = 324, gap = 96, labelH = 190;
+  const W = 3840, F = 324, gap = 96, labelH = o.perPrint ? 250 : 190;
   // One row: always 16:9 (3840×2160). Two rows (5+ views): taller image.
   const cellW = (W - gap * (cols + 1)) / cols, cellH = rows === 1 ? 2160 - F - gap * 1.5 - labelH : Math.min(cellW * 1.15, 1400);
   const H = rows === 1 ? 2160 : Math.round(gap + rows * (cellH + labelH) + (rows - 1) * gap * 0.5 + F);
   const c = document.createElement("canvas"); c.width = W; c.height = H; const cx = c.getContext("2d");
   cx.fillStyle = "#fff"; cx.fillRect(0, 0, W, H);
-  const sys = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif", multiSide = list.some(it => sidesOf(it).length > 1);
+  const sys = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif", multiSide = views.some(v => v.multi);
   views.forEach((v, i) => {
     const r = Math.floor(i / cols), col = i % cols;
     const x0 = gap + col * (cellW + gap), y0 = gap + r * (cellH + labelH + gap * 0.5);
     const sc = Math.min(cellW / v.img.naturalWidth, cellH / v.img.naturalHeight);
     const w = Math.round(v.img.naturalWidth * sc), h = Math.round(v.img.naturalHeight * sc);
-    const t = document.createElement("canvas"); t.width = w; t.height = h; const lg = logoFor(v.side, v.it);
-    compose(t.getContext("2d"), w, h, v.img, lg && lg.canvas, getBox(v.it, v.side, v.img, v.rec), mk.shade, false, isEmb(v.it));
+    const t = document.createElement("canvas"); t.width = w; t.height = h;
+    runEntry(v, () => { const lg = logoFor(v.side, v.it); compose(t.getContext("2d"), w, h, v.img, lg && lg.canvas, getBox(v.it, v.side, v.img, v.rec), mk.shade, false, isEmb(v.it)); });
     cx.drawImage(t, Math.round(x0 + (cellW - w) / 2), Math.round(y0 + (cellH - h) / 2));
-    const q = itemQty(v.it), sameStyle = !o.qty;
+    const q = v.q, sameStyle = !o.qty, lh = o.perPrint ? 190 : labelH;
     cx.textAlign = "center"; cx.textBaseline = "alphabetic";
     cx.fillStyle = "#1A1A1A"; cx.font = "600 " + Math.round(Math.min(56, cellW * 0.07)) + "px " + sys;
-    cx.fillText((sameStyle ? "" : T().code + " " + v.it.code.toUpperCase() + " · ") + titleCase(v.it.color.trim()) + (multiSide ? " · " + sideLabel(v.side, capItem(v.it)) : ""), x0 + cellW / 2, y0 + cellH + labelH * (sameStyle && !q ? 0.55 : 0.42));
+    cx.fillText((sameStyle ? "" : T().code + " " + v.it.code.toUpperCase() + " · ") + titleCase(v.it.color.trim()) + (multiSide ? " · " + v.sideLbl : ""), x0 + cellW / 2, y0 + cellH + lh * (sameStyle && !q ? 0.55 : 0.42));
     if (q) { cx.fillStyle = "#666"; cx.font = "400 " + Math.round(Math.min(46, cellW * 0.058)) + "px " + sys;
-      cx.fillText(T().pcs(q), x0 + cellW / 2, y0 + cellH + labelH * 0.78); }
+      cx.fillText(T().pcs(q), x0 + cellW / 2, y0 + cellH + lh * 0.78); }
+    if (o.perPrint) { cx.fillStyle = "#888"; cx.font = "400 " + Math.round(Math.min(36, cellW * 0.045)) + "px " + sys;
+      cx.fillText(v.print.replace(/^[^·]*·\s*/, ""), x0 + cellW / 2, y0 + cellH + lh * 0.78 + 64, cellW); }
   });
   const top = H - F, pad = gap;
   cx.fillStyle = "#E8E8E8"; cx.fillRect(pad, top, W - pad * 2, 2);
@@ -3626,24 +3680,25 @@ function orderImageError(e) {
   if (m.startsWith("missing-")) { const [, side, code] = m.split("-"); return "Add the " + SIDE_EN[side].toLowerCase() + " photo for " + code + " first."; }
   return null;
 }
-async function saveOrderImage() {
+async function saveOrderImage(key) {
   if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
-  let blob; try { blob = await exportOrderBlob(); } catch (e) { mkMsg(orderImageError(e) || "Couldn't build the image.", true); return; }
-  const name = "pedido-" + (slugPart((quotes[activeQ] && quotes[activeQ].name) || "") || "mockup") + ".png";
+  let blob; try { blob = await exportOrderBlob(key); } catch (e) { mkMsg(orderImageError(e) || "Couldn't build the image.", true); return; }
+  const name = "pedido-" + (slugPart((quotes[activeQ] && quotes[activeQ].name) || "") || "mockup") + (inCombo() && key ? "-" + key : "") + ".png";
   try {
     if (mkDownloads) await mkDownloads.save({ filename: name, data: blob });
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
     mkMsg("Order image saved.");
   } catch (e) { if (e && e.code === "declined") { mkMsg(""); return; } mkMsg("Couldn't save the file. Try Copy order image instead.", true); }
 }
-async function copyOrderImage() {
+async function copyOrderImage(key) {
   if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
-  const list = orderImageItems();
-  const bad = !list.length ? "noqty" : (list.find(it => !it.color || !slugPart(it.color)) ? "nocolor-" + list.find(it => !it.color || !slugPart(it.color)).code : null);
+  const groups = orderImageGroups(), grp = groups.find(g => g.key === key) || groups[0], ents = grp ? grp.entries : [];
+  const noColor = ents.find(e => !e.it.color || !slugPart(e.it.color));
+  const bad = !ents.length ? "noqty" : noColor ? "nocolor-" + noColor.it.code : null;
   if (bad) { mkMsg(orderImageError({ message: bad }), true); return; }
-  const miss = list.map(it => [it, missingSide(it.id)]).find(x => x[1]);
+  const miss = ents.map(e => [e.it, runEntry(e, () => sidesOf(e.it).find(sd => !optView(e.it, sd) && !photoFor(e.it, sd).rec))]).find(x => x[1]);
   if (miss) { mkMsg("Add the " + SIDE_EN[miss[1]].toLowerCase() + " photo for " + miss[0].code + " first.", true); return; }
-  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": exportOrderBlob() })]); mkMsg("Order image copied. Paste it into WhatsApp."); }
+  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": exportOrderBlob(key) })]); mkMsg("Order image copied. Paste it into WhatsApp."); }
   catch (e) { mkMsg("Copying images isn't allowed here. Use Save order image instead.", true); }
 }
 
