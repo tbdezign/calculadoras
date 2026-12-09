@@ -1058,7 +1058,7 @@ const I18N = {
         screens:n => n + " telas", once:"Cobrado uma única vez para o pedido todo. ",
         oneTime:n => "Taxa única para criar " + (n > 1 ? "as telas" : "a tela") + " de impressão da sua arte. ",
         kept:n => n > 1 ? "As telas ficam salvas e não são cobradas nos próximos pedidos." : "A tela fica salva e não é cobrada nos próximos pedidos.",
-        digit:"Digitalização", digitNote:"Taxa única para preparar sua arte para o bordado.",
+        digit:"Digitalização", digitDone:"já incluída no pedido (mesmo logo)", digitNote:"Taxa única para preparar sua arte para o bordado.",
         tierNote:"A faixa de preço vale pela quantidade total do pedido. Pode misturar modelos e cores do mesmo tom.",
         tierNoteMix:"A faixa de preço vale pela quantidade total do pedido. Pode misturar modelos e cores.",
         ship:(a,b,bd) => "Frete grátis · Produção: " + a + " a " + b + " dias" + (bd ? " úteis" : "") + " após aprovação da arte",
@@ -1071,7 +1071,7 @@ const I18N = {
         screens:n => n + " screens", once:"Charged only once for the whole order. ",
         oneTime:n => "One-time fee to create the print screen" + (n > 1 ? "s" : "") + " for your artwork. ",
         kept:n => n > 1 ? "The screens are kept on file and aren't charged again on future orders." : "The screen is kept on file and isn't charged again on future orders.",
-        digit:"Digitizing", digitNote:"One-time fee to prepare your artwork for embroidery.",
+        digit:"Digitizing", digitDone:"already included in this order (same logo)", digitNote:"One-time fee to prepare your artwork for embroidery.",
         tierNote:"Pricing is based on the total order quantity. You can mix styles and colors of the same tone.",
         tierNoteMix:"Pricing is based on the total order quantity. You can mix styles and colors.",
         ship:(a,b,bd) => "Free shipping · Production: " + a + "–" + b + (bd ? " business" : "") + " days after artwork approval",
@@ -1084,7 +1084,7 @@ const I18N = {
         screens:n => n + " pantallas", once:"Se cobra una sola vez por todo el pedido. ",
         oneTime:n => "Cargo único para crear " + (n > 1 ? "las pantallas" : "la pantalla") + " de impresión de su arte. ",
         kept:n => n > 1 ? "Las pantallas quedan guardadas y no se cobran en los próximos pedidos." : "La pantalla queda guardada y no se cobra en los próximos pedidos.",
-        digit:"Digitalización", digitNote:"Cargo único para preparar su arte para el bordado.",
+        digit:"Digitalización", digitDone:"ya incluida en el pedido (mismo logo)", digitNote:"Cargo único para preparar su arte para el bordado.",
         tierNote:"El precio se basa en la cantidad total del pedido. Puede combinar modelos y colores del mismo tono.",
         tierNoteMix:"El precio se basa en la cantidad total del pedido. Puede combinar modelos y colores.",
         ship:(a,b,bd) => "Envío gratis · Producción: " + a + " a " + b + " días" + (bd ? " hábiles" : "") + " después de aprobar el arte",
@@ -1236,7 +1236,9 @@ function toggleSplitSuppliers(on) { splitSuppliers = on ? true : (autoSplit() ? 
 // Blanks from the same supplier add up for free shipping and their shipping is split over all those pieces;
 // the client gets ONE delivery, split over every piece. Each decoration keeps its own minimum and its own setup.
 // ════════════════════════════════════════════
-let comboFrozen = null;
+let comboFrozen = null, stateHome = null, stateQ = null;
+// a quote of the combined order as it is now (the open one read live, also while another quote's state is swapped in)
+function memberQ(i) { return i === activeQ ? (stateHome || snapshotQuote()) : quotes[i]; }
 function comboMembers() { const id = quotes[activeQ] && quotes[activeQ].combo; return id ? quotes.map((_, i) => i).filter(i => quotes[i].combo === id) : []; }
 function inCombo() { return method !== "v2" && comboMembers().length > 1; }
 const OUT_SHIP = { silk: () => PCFG.silk.shipOut, dtf: () => PCFG.dtf.shipOut };
@@ -1244,7 +1246,7 @@ function comboStats() {
   if (comboFrozen) return comboFrozen;
   const st = { total: 0, groups: {}, maxOut: 0, blanks: 0, plan: comboSupplierPlan() };
   comboMembers().forEach(i => {
-    const sq = i === activeQ ? snapshotQuote() : quotes[i], m = sq.method; if (m === "v2") return;
+    const sq = memberQ(i), m = sq.method; if (m === "v2") return;
     st.maxOut = Math.max(st.maxOut, m === "emb" ? (sq.embSet || embSet).clientShip : OUT_SHIP[m]());
     (sq.orderItems || []).forEach(it => {
       const p = cats[m][(it.code || "").toUpperCase()]; if (!p) return;
@@ -1262,7 +1264,7 @@ function comboStats() {
 function comboSupplierPlan() {
   const entries = [];
   comboMembers().forEach(i => {
-    const sq = i === activeQ ? snapshotQuote() : quotes[i], m = sq.method; if (m === "v2") return;
+    const sq = memberQ(i), m = sq.method; if (m === "v2") return;
     (sq.orderItems || []).forEach(it => { const p = cats[m][(it.code || "").toUpperCase()]; const sz = SIZE_COST[m] && it.sizes;
       const qtys = { std: parseInt(it.qty) || 0, x2: sz ? parseInt(it.q2) || 0 : 0, x3: sz ? parseInt(it.q3) || 0 : 0 };
       if (p && qtys.std + qtys.x2 + qtys.x3) entries.push({ id: String(it.id), opts: itemOptions(it, m, p, qtys, (it.supplier || "").trim()) }); });
@@ -1278,6 +1280,7 @@ function comboOut(tq) { const st = comboStats(); return st.maxOut * tq / Math.ma
 function withQuoteState(sq, fn) {
   const keep = { method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt, fp: mk.frontPlace, os: mk.oneSide, logos: mk.logos, boxes: mk.boxes };
   const frozen = comboStats(); comboFrozen = frozen;
+  const prevHome = stateHome, prevQ = stateQ; if (!stateHome) stateHome = snapshotQuote(); stateQ = sq;
   try {
     method = sq.method; numColors = sq.numColors; isMetallic = !!sq.isMetallic; numSides = sq.numSides; extraSpots = sq.extraSpots; tierPref = { ...sq.tierPref }; quoteMode = "final";
     splitSuppliers = sq.splitSuppliers; v2Protection = sq.v2Protection; embSet = { ...sq.embSet }; dtfSrc = sq.dtfSrc || "v1"; orderItems = sq.orderItems || [];
@@ -1286,11 +1289,11 @@ function withQuoteState(sq, fn) {
     return fn();
   } finally {
     ({ method, numColors, isMetallic, numSides, extraSpots, tierPref, quoteMode, splitSuppliers, v2Protection, embSet, dtfSrc, orderItems, shipMode, freeShipMin, suppShipAmt } = keep);
-    mk.frontPlace = keep.fp; mk.oneSide = keep.os; mk.logos = keep.logos; mk.boxes = keep.boxes; comboFrozen = null;
+    mk.frontPlace = keep.fp; mk.oneSide = keep.os; mk.logos = keep.logos; mk.boxes = keep.boxes; comboFrozen = null; stateHome = prevHome; stateQ = prevQ;
   }
 }
 function quoteTitle(i) {
-  const sq = i === activeQ ? snapshotQuote() : quotes[i], m = sq.method;
+  const sq = memberQ(i), m = sq.method;
   const codes = (sq.orderItems || []).filter(it => cats[m][(it.code || "").toUpperCase()]).map(it => it.code.toUpperCase());
   return (sq.name || [...new Set(codes)].join(", ") || "Quote " + (i + 1)) + " · " + methodShort(m, sq.dtfSrc);
 }
@@ -1525,7 +1528,20 @@ function embSpots(it) { if (!it) return 0; if (isCap(it)) return (it.capSide ? 1
 // (the same logo in more spots is digitized once). Uses the style with the most new logos.
 function embLogoKeys(it) { return isCap(it) ? ["capSide", "capBack"].filter(f => it[f]) : Array.from({ length: embSpots(it) }, (_, i) => String(i)); }
 function embNewLogos(it) { return embLogoKeys(it).filter(k => it.newLogo && it.newLogo[k]).length; }
-function embDigCount() { return 1 + validItems().reduce((m, it) => Math.max(m, embNewLogos(it)), 0); }
+function embDigCount() { return (embMainDigHere() ? 1 : 0) + validItems().reduce((m, it) => Math.max(m, embNewLogos(it)), 0); }
+// In a combined order the main logo is digitized once: only the first embroidery quote with that logo pays it.
+function logoId(sq) { const lg = sq && sq.logos && sq.logos.front; return lg ? (lg._data || lg.url || null) : null; }
+function embMainDigHere() {
+  if (!inCombo()) return true;
+  const me = stateQ ? stateQ.qid : (quotes[activeQ] || {}).qid, mine = stateQ ? logoId(stateQ) : logoId(memberQ(activeQ));
+  const hasQty = sq => (sq.orderItems || []).some(it => cats.emb[(it.code || "").toUpperCase()] && (parseInt(it.qty) || 0) + (parseInt(it.q2) || 0) + (parseInt(it.q3) || 0) > 0);
+  for (const i of comboMembers()) {
+    const sq = memberQ(i); if (sq.method !== "emb" || !hasQty(sq)) continue;
+    const l = logoId(sq); if (l && mine && l !== mine) continue;   // different logo: digitized on its own
+    return sq.qid === me;
+  }
+  return true;
+}
 function setNewLogo(id, k, v) { const it = itemById(id); if (!it) return; it.newLogo = { ...(it.newLogo || {}), [k]: !!v }; renderOrderItems(); }
 function logoPickHTML(it, k) {
   const on = !!(it.newLogo && it.newLogo[k]);
@@ -1583,6 +1599,7 @@ const METHODS = {
       return { ...r, detail: fmt(c) + "×2 + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(embSet.clientShip) : " + $" + (sp + embSet.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
     tierPrice(it, t, size) { return embCalc(sizeCost(it, size), t, embSpots(it), tierSuppShip(sizeCost(it, "std"), t, embSet.suppShip), tierShipQty(t), it.stitches).perPiece; },
     setup() { if (!embSet.dig) return null; const L = T(), n = embDigCount();
+      if (!n) return { total: 0, cost: 0, lines: [L.digit + ": " + L.digitDone] };
       return { total: n * DIG_RETAIL, cost: n * DIG_COST, lines: [L.digit + ": " + (n > 1 ? n + " × " + fmt(DIG_RETAIL) + " = " : "") + fmt(n * DIG_RETAIL), L.digitNote] }; },
     ship: () => T().ship(PCFG.emb.days[0], PCFG.emb.days[1], true), tierNote: () => T().tierNoteMix,
   },
@@ -2220,8 +2237,10 @@ function combinedBlocks() {
     if (p.st) L.push("", ...p.st.lines);
     L.push("", "*Subtotal (" + L0.pcs(p.tq) + "): " + fmt(sub) + "*");
     blocks.push({ label: (i + 1) + "/" + parts.length + " · " + p.name + (p.min && p.tq < p.min ? " · below minimum (" + p.min + ")" : ""), text: L.join("\n") });
-    sumL.push(p.name + " (" + L0.pcs(p.tq) + "): " + fmt(sub)); total += sub; pcs += p.tq;
+    const s0 = sumL.find(x => x.name === p.name); if (s0) { s0.tq += p.tq; s0.sub += sub; } else sumL.push({ name: p.name, tq: p.tq, sub });
+    total += sub; pcs += p.tq;
   });
+  sumL.forEach((x, i) => sumL[i] = x.name + " (" + L0.pcs(x.tq) + "): " + fmt(x.sub));
   const d = parts.reduce((a, p) => [Math.max(a[0], p.days[0]), Math.max(a[1], p.days[1])], [0, 0]);
   blocks.push({ label: "Summary (send last)", text: ["*" + L0.orderSum + "*", "", ...sumL, "", "*" + L0.total + " (" + L0.pcs(pcs) + "): " + fmt(total) + "*", "", L0.ship(d[0], d[1], true)].join("\n") });
   return blocks;
