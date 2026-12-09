@@ -84,6 +84,15 @@
   .order-item { position: relative; background: #F8F8F5; border: 1px solid #E8E8E8; border-radius: 10px; padding: 14px; margin-bottom: 10px; }
   .combo-bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0 4px; font-size: 13px; }
   .combo-bar select { padding: 7px 10px; border: 1px dashed #9cc9d6; border-radius: 8px; background: #F1F8F9; color: #1a7698; font-family: inherit; font-size: 13px; max-width: 100%; }
+  .cparts { display:flex; flex-wrap:wrap; gap:6px; width:100%; }
+  .cpart { padding:7px 12px; border-radius:8px; border:1px solid #cfe3ea; background:#fff; font-family:inherit; font-size:12px; color:#0f4c63; cursor:pointer; text-align:left; }
+  .cpart small { display:block; color:#888; font-size:11px; }
+  .cpart.on { background:#0f4c63; border-color:#0f4c63; color:#fff; }
+  .cpart.on small { color:#cde; }
+  .co-other { margin-top:14px; border-top:1px dashed #d8d8d0; padding-top:10px; }
+  .co-other-h { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:700; color:#0f4c63; margin:8px 0 4px; }
+  .co-other-r { display:flex; justify-content:space-between; gap:8px; font-size:13px; padding:4px 0; color:#444; border-bottom:1px solid #f0f0ea; }
+  .co-other-r span:last-child { font-family: ui-monospace, Menlo, monospace; color:#1A1A1A; white-space:nowrap; }
   .combo-on { background: #E3F2F6; color: #0f4c63; border-radius: 8px; padding: 6px 10px; }
   .split-toggle { margin-left:auto; display:flex; align-items:center; gap:6px; font-size:12px; color:#555; cursor:pointer; }
   .vend-tag { display:inline-block; font-size:10px; font-weight:600; color:#6b4e00; background:#FFF4D6; border:1px solid #F5DFA3; border-radius:4px; padding:0 5px; margin-left:4px; vertical-align:1px; }
@@ -452,6 +461,7 @@
     <datalist id="supplierList"><option value="S&amp;S Activewear"><option value="SanMar"></datalist>
     <div id="orderItems"></div>
     <div style="display:flex;gap:8px;align-items:center"><input id="addCodeInput" placeholder="Style code" autocomplete="off" style="flex:1;padding:9px 12px;border:1px solid #ddd;border-radius:8px;font-size:14px;text-transform:uppercase" onkeydown="if(event.key==='Enter'){addOrderItem();event.preventDefault()}"><button class="add-btn" onclick="addOrderItem()" style="margin:0;white-space:nowrap">+ Add style</button></div>
+    <div id="comboOthers"></div>
   </div>
 
   <div id="orderSummary" hidden></div>
@@ -1298,12 +1308,43 @@ function quoteTitle(i) {
   return (sq.name || [...new Set(codes)].join(", ") || "Quote " + (i + 1)) + " · " + methodShort(m, sq.dtfSrc);
 }
 function comboHTML() {
-  if (quotes.length < 2) return "";
-  const cur = quotes[activeQ] || {}, mem = comboMembers().filter(i => i !== activeQ), others = quotes.map((_, i) => i).filter(i => i !== activeQ && !mem.includes(i));
+  const all = comboMembers(), mem = all.filter(i => i !== activeQ), others = quotes.map((_, i) => i).filter(i => i !== activeQ && !mem.includes(i));
+  if (!mem.length && !others.length) return "";
   let h = '<div class="combo-bar">';
-  if (mem.length) h += '<span class="combo-on">Combined order with ' + mem.map(i => '<b>' + esc(quoteTitle(i)) + '</b>').join(", ") + '</span><button class="mk-link" onclick="uncombine()">Separate</button>';
-  if (others.length) h += '<select onchange="combineWith(this.value);this.value=\'\'"><option value="">' + (mem.length ? '+ Add another quote to this order…' : 'Combine with another quote (same client, one order)…') + '</option>'
-    + others.map(i => '<option value="' + i + '">' + esc(quoteTitle(i)) + '</option>').join("") + '</select>';
+  if (mem.length) {
+    h += '<div class="cparts">' + all.map((i, n) => { const sq = memberQ(i), pcs = (sq.orderItems || []).reduce((b, it) => b + (parseInt(it.qty) || 0) + (parseInt(it.q2) || 0) + (parseInt(it.q3) || 0), 0);
+      return '<button class="cpart' + (i === activeQ ? ' on' : '') + '" onclick="switchQuote(' + i + ')">Part ' + (n + 1) + ' · ' + esc(METHODS[sq.method].label) + '<small>' + esc(quoteTitle(i).replace(/ · [^·]*$/, "")) + ' · ' + pcs + ' pcs</small></button>'; }).join("") + '</div>';
+    h += '<button class="mk-link" onclick="uncombine()">Separate this part</button><button class="mk-link" onclick="separateAll()">Separate all</button>';
+  }
+  h += '<select onchange="if(this.value===\'new\')newComboPart();else combineWith(this.value);this.value=\'\'"><option value="">' + (mem.length ? '+ Add to this order…' : 'Combine with another quote (same client, one order)…') + '</option>'
+    + (mem.length ? '<option value="new">New part (another decoration or logo)</option>' : '')
+    + others.filter(i => !comboIdOf(i) || quotes[i].combo !== (quotes[activeQ] || {}).combo).map(i => '<option value="' + i + '">' + esc(quoteTitle(i)) + '</option>').join("") + '</select>';
+  return h + '</div>';
+}
+// a new empty quote inside the combined order
+function newComboPart() {
+  const id = (quotes[activeQ] || {}).combo; if (!id) return;
+  addQuote(); quotes[activeQ].combo = id; renderAll();
+}
+function separateAll() {
+  quotes[activeQ] = snapshotQuote();
+  const id = quotes[activeQ].combo; quotes.forEach(sq => { if (sq.combo === id) sq.combo = null; });
+  renderAll();
+}
+// a combined order with only one quote left is just a quote
+function tidyCombos() { const n = {}; quotes.forEach(sq => { if (sq.combo) n[sq.combo] = (n[sq.combo] || 0) + 1; }); quotes.forEach(sq => { if (sq.combo && n[sq.combo] < 2) sq.combo = null; }); }
+// Order Builder: the styles of the other parts of the combined order (edit them in their part)
+function comboOthersHTML() {
+  if (!inCombo()) return "";
+  const all = comboMembers();
+  let h = '<div class="co-other"><div class="muted small">Other parts of this order</div>';
+  all.forEach((i, n) => {
+    if (i === activeQ) return;
+    const rows = withQuoteState(quotes[i], () => { const tq = totalQty(); return validItems().filter(it => itemQty(it) > 0).map(it => { const p = prod(it), ls = tq > 0 ? sizeLines(it) : [];
+      return '<div class="co-other-r"><span><b>' + esc(p.code) + '</b>' + (it.color ? ' · ' + esc(titleCase(it.color.trim())) : '') + ' · ' + esc(displayName(it, p)) + '</span><span>' + ls.map(l => l.q + (hasSizes(it) ? ' ' + SIZE_LABEL[l.size] : '') + ' × ' + fmt(l.r.perPiece)).join(' · ') + '</span></div>'; }).join(""); });
+    h += '<div class="co-other-h"><span>Part ' + (n + 1) + ' · ' + esc(METHODS[quotes[i].method].label) + ' · ' + esc(quoteTitle(i).replace(/ · [^·]*$/, "")) + '</span><button class="mk-link" onclick="switchQuote(' + i + ')">Edit</button></div>'
+      + (rows || '<div class="co-other-r"><span class="muted">No quantities yet</span><span></span></div>');
+  });
   return h + '</div>';
 }
 function combineWith(i) {
@@ -1312,12 +1353,12 @@ function combineWith(i) {
   const id = quotes[activeQ].combo || quotes[i].combo || ("c" + Date.now().toString(36));
   const old = quotes[i].combo; if (old && old !== id) quotes.forEach(sq => { if (sq.combo === old) sq.combo = id; });
   quotes[activeQ].combo = id; quotes[i].combo = id;
-  renderAll();
+  renderAll(); window.scrollTo({ top:0, behavior:"smooth" });
 }
 function uncombine() {
   quotes[activeQ] = snapshotQuote();
   const id = quotes[activeQ].combo; quotes[activeQ].combo = null;
-  const rest = quotes.filter(sq => sq.combo === id); if (rest.length < 2) rest.forEach(sq => sq.combo = null);
+  tidyCombos();
   renderAll();
 }
 function onSupplier(id, v) { const it = itemById(id); if (it) { it.supplier = v; updateOrderResults(); } }
@@ -2016,6 +2057,7 @@ function updateOrderResults() {
     sum.innerHTML = '<div class="card">' + head
       + (TBDCloud.loggedIn ? '<div class="co-btns"><button class="co-btn" onclick="openCreateOrder()">Create order in Shopify</button><button class="co-btn alt" onclick="openCreateOrder(true)">Send to my cart</button></div>' : '') + '</div>';
   }
+  const co = q("comboOthers"); if (co) co.innerHTML = comboOthersHTML();
   renderMockRows();
   renderQuote();
 }
@@ -2231,18 +2273,18 @@ function finalPart() {
 function combinedBlocks() {
   const L0 = T(), parts = comboMembers().map(i => withQuoteState(i === activeQ ? snapshotQuote() : quotes[i], finalPart)).filter(p => p.body.length);
   if (!parts.length) return [{ label: "Combined order", text: "", empty: "Enter quantities in each decoration's quote." }];
-  const blocks = [], sumL = []; let total = 0, pcs = 0;
+  const blocks = [], sumL = [], setupL = []; let total = 0, pcs = 0;
   parts.forEach((p, i) => {
     const sub = p.sum + (p.st ? p.st.total : 0), L = [...p.body];
-    if (p.st) L.push("", ...p.st.lines);
-    L.push("", "*Subtotal (" + L0.pcs(p.tq) + "): " + fmt(sub) + "*");
+    if (p.st && p.st.total > 0) setupL.push(...p.st.lines);
+    L.push("", "*Subtotal (" + L0.pcs(p.tq) + "): " + fmt(p.sum) + "*");
     blocks.push({ label: (i + 1) + "/" + parts.length + " · " + p.name + (p.min && p.tq < p.min ? " · below minimum (" + p.min + ")" : ""), text: L.join("\n") });
-    const s0 = sumL.find(x => x.name === p.name); if (s0) { s0.tq += p.tq; s0.sub += sub; } else sumL.push({ name: p.name, tq: p.tq, sub });
+    const s0 = sumL.find(x => x.name === p.name); if (s0) { s0.tq += p.tq; s0.sub += p.sum; } else sumL.push({ name: p.name, tq: p.tq, sub: p.sum });
     total += sub; pcs += p.tq;
   });
   sumL.forEach((x, i) => sumL[i] = x.name + " (" + L0.pcs(x.tq) + "): " + fmt(x.sub));
   const d = parts.reduce((a, p) => [Math.max(a[0], p.days[0]), Math.max(a[1], p.days[1])], [0, 0]);
-  blocks.push({ label: "Summary (send last)", text: ["*" + L0.orderSum + "*", "", ...sumL, "", "*" + L0.total + " (" + L0.pcs(pcs) + "): " + fmt(total) + "*", "", L0.ship(d[0], d[1], true)].join("\n") });
+  blocks.push({ label: "Summary (send last)", text: ["*" + L0.orderSum + "*", "", ...sumL, ...(setupL.length ? ["", ...setupL] : []), "", "*" + L0.total + " (" + L0.pcs(pcs) + "): " + fmt(total) + "*", "", L0.ship(d[0], d[1], true)].join("\n") });
   return blocks;
 }
 function setQuoteMode(m) { quoteMode = m; mk.sig = ""; renderQuote(); renderMockRows(true); }
@@ -2356,13 +2398,35 @@ function closeQuote(btn) {
   if (quotes.length < 2) return;
   if (!btn.classList.contains("confirm")) { btn.classList.add("confirm"); btn.textContent = "Tap again to close"; setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "Close quote"; }, 3000); return; }
   btn.classList.remove("confirm"); btn.textContent = "Close quote";
-  quotes.splice(activeQ, 1); activeQ = Math.max(0, activeQ - 1); applyQuote(quotes[activeQ]);
+  const cid = (quotes[activeQ] || {}).combo;
+  quotes.splice(activeQ, 1); tidyCombos();
+  const sib = cid ? quotes.findIndex(sq => sq.combo === cid) : -1;
+  activeQ = sib >= 0 ? sib : Math.max(0, activeQ - 1); applyQuote(quotes[activeQ]);
 }
 function onQuoteName(v) { if (!quotes[activeQ]) quotes[activeQ] = snapshotQuote(); quotes[activeQ].name = v; renderQuoteTabs(); }
 const METHOD_SHORT = { silk:"Silk", dtf:"DTF V1", v2:"V2", emb:"Emb" };
 const methodShort = (m, src) => m === "dtf" && src === "house" ? "DTF In-house" : METHOD_SHORT[m];
+function comboIdOf(i) { const sq = quotes[i]; if (!sq || !sq.combo) return null; return quotes.filter(x => x.combo === sq.combo).length > 1 ? sq.combo : null; }
+// a name for the whole combined order: what the parts' names have in common ("Workstarz - Embroidery (Team 365)" + "(Port…)" → "Workstarz - Embroidery")
+function comboName(idx) {
+  const names = idx.map(i => ((i === activeQ ? q("qName").value : quotes[i].name) || "").trim()).filter(Boolean);
+  if (!names.length) return "Combined order";
+  let pre = names[0]; names.forEach(n => { while (pre && !n.startsWith(pre)) pre = pre.slice(0, -1); });
+  pre = pre.replace(/[\s\-–·(,]+$/, "").trim();
+  return pre.length >= 3 ? pre : names[0];
+}
 function renderQuoteTabs() {
+  const seen = new Set();
   q("qTabs").innerHTML = quotes.map((s, i) => {
+    const cid = comboIdOf(i);
+    if (cid) {
+      if (seen.has(cid)) return "";
+      seen.add(cid);
+      const idx = quotes.map((_, j) => j).filter(j => quotes[j].combo === cid), on = idx.includes(activeQ);
+      const ms = [...new Set(idx.map(j => methodShort(j === activeQ ? method : quotes[j].method, j === activeQ ? dtfSrc : quotes[j].dtfSrc)))].join(" + ");
+      const pcs = idx.reduce((a, j) => a + ((j === activeQ ? orderItems : quotes[j].orderItems) || []).reduce((b, it) => b + (parseInt(it.qty) || 0) + (parseInt(it.q2) || 0) + (parseInt(it.q3) || 0), 0), 0);
+      return '<button class="qtab' + (on ? ' active' : '') + '" onclick="' + (on ? '' : 'switchQuote(' + idx[0] + ')') + '"><span>' + esc(comboName(idx)) + '</span><small>Combined · ' + esc(ms) + ' · ' + idx.length + ' parts · ' + pcs + ' pcs</small></button>';
+    }
     const m = i === activeQ ? method : s.method, its = (i === activeQ ? orderItems : (s.orderItems || [])).filter(it => cats[m][(it.code||"").toUpperCase()]);
     const codes = its.map(it => it.code.toUpperCase()).join(", "), title = s.name || codes || ("Quote " + (i + 1));
     return '<button class="qtab' + (i === activeQ ? ' active' : '') + '" onclick="switchQuote(' + i + ')"><span>' + esc(title) + '</span><small>' + methodShort(m, i === activeQ ? dtfSrc : s.dtfSrc) + (s.name && codes ? ' · ' + esc(codes) : '') + '</small></button>';
