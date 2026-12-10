@@ -784,11 +784,47 @@ function sizeChartHTML() {
 function sizeTableHTML() {
   const t = siteDraft.table, m = siteDraft.tableMsg ? '<div class="panel-note" style="margin-top:6px">' + esc(siteDraft.tableMsg) + '</div>' : '';
   if (siteDraft.reading) return '<div class="panel-note" style="margin-top:8px">Reading the size chart…</div>';
-  if (!t) return m;
+  if (siteDraft.editTable && t) return sizeTableEditHTML() + m;
+  if (!t) return m + '<div style="margin-top:6px"><button class="mk-link" onclick="startTableEdit()">Type the size table by hand</button></div>';
   return '<div style="overflow-x:auto;margin-top:8px"><table class="tbl-mini" style="border-collapse:collapse;font-size:12px"><tr><th></th>' + t.cols.map(c => '<th style="padding:3px 8px;background:#051024;color:#fff">' + esc(c) + '</th>').join('') + '</tr>'
     + t.rows.map(r => '<tr><th style="text-align:left;padding:3px 8px;white-space:nowrap">' + esc(r.label) + '</th>' + r.values.map(v => '<td style="padding:3px 8px;border-top:1px solid #eee;text-align:center;white-space:nowrap">' + esc(v) + '</td>').join('') + '</tr>').join('')
     + '</table></div><div class="panel-note" style="margin-top:6px">✓ The site shows this table (the photo is only used if there is no table). Check the numbers against the photo, then Save. '
+    + '<button class="mk-link" onclick="siteDraft.editTable=true;q(\'siteChart\').innerHTML=sizeChartHTML()">Edit table</button> '
     + '<button class="mk-link" onclick="siteDraft.table=null;siteDraft.tableMsg=\'Table removed: the site will show the photo.\';q(\'siteChart\').innerHTML=sizeChartHTML()">Remove table</button></div>' + m;
+}
+// Typing the table by hand (or fixing one the AI read): sizes in one field, one row per measurement, inches like 22 1/2.
+const TABLE_SIZES = ["2XS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL", "6XL"];
+function startTableEdit() {
+  siteDraft.table = { cols: ["S", "M", "L", "XL", "2XL", "3XL"], rows: [
+    { label: "Body length", values: ["", "", "", "", "", ""] }, { label: "Chest width (laid flat)", values: ["", "", "", "", "", ""] }, { label: "Sleeve length", values: ["", "", "", "", "", ""] }] };
+  siteDraft.editTable = true; siteDraft.tableMsg = ""; q("siteChart").innerHTML = sizeChartHTML();
+}
+function setTableSizes(v) {
+  const t = siteDraft.table, cols = v.split(/[,\s]+/).map(x => x.trim().toUpperCase().replace(/^XXL$/, "2XL").replace(/^XXXL$/, "3XL").replace(/^XXS$/, "2XS")).filter(Boolean);
+  t.rows.forEach(r => { r.values = cols.map(c => { const i = t.cols.indexOf(c); return i >= 0 ? r.values[i] || "" : ""; }); });
+  t.cols = cols; q("siteChart").innerHTML = sizeChartHTML();
+}
+function sizeTableEditHTML() {
+  const t = siteDraft.table, cell = "padding:2px 3px", inp = "width:100%;min-width:52px;padding:4px 6px;border:1px solid #ddd;border-radius:6px;font-size:13px";
+  return '<div style="margin-top:8px"><label class="lbl">Sizes (smallest to largest, separated by commas)</label>'
+    + '<input value="' + esc(t.cols.join(", ")) + '" onchange="setTableSizes(this.value)" placeholder="S, M, L, XL, 2XL, 3XL" style="' + inp + ';max-width:360px">'
+    + '<div style="overflow-x:auto;margin-top:8px"><table style="border-collapse:collapse;font-size:12px"><tr><th style="text-align:left;' + cell + '">Measurement</th>'
+    + t.cols.map(c => '<th style="' + cell + ';background:#051024;color:#fff;border-radius:4px">' + esc(c) + '</th>').join('') + '<th></th></tr>'
+    + t.rows.map((r, i) => '<tr><td style="' + cell + '"><input value="' + esc(r.label) + '" oninput="siteDraft.table.rows[' + i + '].label=this.value" style="' + inp + ';min-width:170px"></td>'
+      + r.values.map((v, j) => '<td style="' + cell + '"><input value="' + esc(v) + '" oninput="setTableCell(' + i + ',' + j + ',this.value)" style="' + inp + '"></td>').join('')
+      + '<td><button class="mk-link" title="Remove row" onclick="siteDraft.table.rows.splice(' + i + ',1);q(\'siteChart\').innerHTML=sizeChartHTML()">×</button></td></tr>').join('')
+    + '</table></div><div class="panel-note" style="margin-top:6px">Inches, fractions like 22 1/2. Name the chest row exactly "Chest width (laid flat)": the Final Proof uses it for the real size. '
+    + '<button class="mk-link" onclick="siteDraft.table.rows.push({label:\'\',values:siteDraft.table.cols.map(()=>\'\')});q(\'siteChart\').innerHTML=sizeChartHTML()">+ Row</button> '
+    + '<button class="mk-link" onclick="doneTableEdit()">Done</button></div></div>';
+}
+function setTableCell(i, j, v) { siteDraft.table.rows[i].values[j] = String(v).replace(/["”″]/g, "").trim(); }
+function doneTableEdit() {
+  const t = siteDraft.table;
+  t.rows = t.rows.filter(r => r.label.trim() && r.values.some(v => v));
+  siteDraft.editTable = false;
+  if (!t.cols.length || !t.rows.length) { siteDraft.table = null; siteDraft.tableMsg = "The table is empty, so the site will show the photo."; }
+  else siteDraft.tableMsg = "Click Save to put this table on the site.";
+  q("siteChart").innerHTML = sizeChartHTML();
 }
 async function chartDataUrl() {
   let blob = siteDraft.newChart;
@@ -893,6 +929,7 @@ async function saveSiteForm(code) {
     o.sizeChart = chartPath; o.sizeChartAt = Date.now(); siteDraft.newChart = null;
   } else if (siteDraft.sizeChart) { o.sizeChart = siteDraft.sizeChart; if ((siteProducts[code] || {}).sizeChartAt) o.sizeChartAt = siteProducts[code].sizeChartAt; }
   else if ((siteProducts[code] || {}).sizeChart) { delete o.sizeChart; delete o.sizeChartAt; await TBDCloud.write(sb => sb.storage.from("photos").remove([siteProducts[code].sizeChart])); }
+  if (siteDraft.editTable && siteDraft.table) { siteDraft.table.rows = siteDraft.table.rows.filter(r => r.label.trim() && r.values.some(v => v)); siteDraft.editTable = false; if (!siteDraft.table.rows.length) siteDraft.table = null; }
   if (siteDraft.table) o.sizeTable = siteDraft.table; else delete o.sizeTable;
   const show = q("pf_site_show").checked;
   const old = siteProducts[code];
