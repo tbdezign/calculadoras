@@ -114,6 +114,74 @@
 
 <div class="tiers" id="tiers"></div>
 
+<style>
+  .pv-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+  .pv-bar .seg button { padding: 6px 10px; }
+  .pv-stage { position: relative; background: #eef1f4; border-radius: 10px; overflow: hidden; touch-action: none; }
+  .pv-stage canvas { display: block; width: 100%; height: auto; cursor: default; }
+  .pv-side { display: grid; grid-template-columns: 1fr 260px; gap: 12px; }
+  @media (max-width: 860px) { .pv-side { grid-template-columns: 1fr; } }
+  .pv-panel { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+  .pv-panel .box { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .pv-panel .box b { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  .pv-panel input[type=text], .pv-panel input[type=tel] { width: 100%; }
+  .pv-layers div { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+  .pv-layers div.on { background: #051024; color: #fff; }
+  .pv-layers div.on button { color: #fff; }
+  .pv-colors { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pv-colors button { width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 2px solid #dcdfe4; }
+  .pv-colors button.on { border-color: #41a9cc; box-shadow: 0 0 0 2px #fff inset; }
+  .pv-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #6b7280; font-size: 14px; text-align: center; padding: 20px; pointer-events: none; }
+  input[type=range] { width: 100%; padding: 0; }
+</style>
+
+<div class="card" id="pvCard">
+  <div class="row" style="justify-content:space-between; margin-bottom:8px">
+    <h3 style="margin:0">Prévia pro cliente</h3>
+    <div class="row">
+      <button id="pvAuto">Montar automático</button>
+      <button class="primary" id="pvDownload">Baixar prévia</button>
+    </div>
+  </div>
+  <div class="pv-bar">
+    <div class="seg" id="pvMode"><button data-m="draw">Desenho</button><button data-m="photo">Foto do veículo</button></div>
+    <label class="f" id="pvVehWrap">Veículo<select id="pvVeh"></select></label>
+    <div class="seg" id="pvView"><button data-v="side">Lateral</button><button data-v="rear">Traseira</button></div>
+    <label class="f" id="pvPhotoWrap" style="display:none">Foto (<span id="pvPhotoLbl">lateral</span>)<input type="file" id="pvPhoto" accept="image/*"></label>
+  </div>
+  <div class="pv-side">
+    <div>
+      <div class="pv-stage" id="pvStage"><canvas id="pvCanvas" width="1600" height="800"></canvas><div class="pv-empty" id="pvEmpty"></div></div>
+      <p class="hint">Arraste pra mover. Puxe os cantos pra aumentar ou inclinar (pra acompanhar o ângulo da foto). Shift + canto mantém a proporção.</p>
+    </div>
+    <div class="pv-panel">
+      <div class="box">
+        <b>Logo</b>
+        <input type="file" id="pvLogo" accept="image/*">
+        <label class="chk"><input type="checkbox" id="pvKnock" checked> tirar fundo branco</label>
+      </div>
+      <div class="box">
+        <b>Contato</b>
+        <input type="text" id="pvL1" placeholder="Telefone">
+        <input type="text" id="pvL2" placeholder="Site ou Instagram">
+        <input type="text" id="pvL3" placeholder="Outra linha (opcional)">
+        <div class="pv-colors" id="pvColors"></div>
+      </div>
+      <div class="box">
+        <b>Cor do veículo</b>
+        <div class="pv-colors" id="pvBody"></div>
+      </div>
+      <div class="box">
+        <div class="row" style="justify-content:space-between"><b>Camadas</b><span><button class="link" id="pvAddLogo">+ Logo</button> &nbsp;<button class="link" id="pvAddText">+ Contato</button> &nbsp;<button class="link" id="pvAddPerf">+ Perfurado</button></span></div>
+        <div class="pv-layers" id="pvLayers"></div>
+        <label class="f">Tamanho<input type="range" id="pvScale" min="20" max="300" value="100"></label>
+        <button id="pvFlat">Tirar inclinação</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
 <div class="card">
   <div class="row" style="justify-content:space-between; margin-bottom:8px">
     <h3 style="margin:0">Mensagem pro cliente</h3>
@@ -462,5 +530,376 @@ TBDCloud.onLoad(async () => {
   renderPresets(); renderRates(); all();
 });
 </script>
+<script>
+/* ═══ Vehicle preview: generic drawings (inches) or a photo; logo + contact layers with corner-pin ═══ */
+(function () {
+  const cv = $('pvCanvas'), cx = cv.getContext('2d');
+  // Drawings are in inches; y grows down, ground at y = H. panels = where side / rear graphics usually go.
+  const VEH = {
+    van:    { name: 'Van (Transit / Sprinter / ProMaster)', side: { W: 238, H: 110 }, rear: { W: 84, H: 110 },
+              sidePanel: [96, 24, 196, 78], rearPanel: [8, 14, 76, 62], rearGlass: [9, 14, 75, 44] },
+    pickup: { name: 'Pickup cabine dupla', side: { W: 232, H: 78 }, rear: { W: 82, H: 78 },
+              sidePanel: [66, 37, 222, 60], rearPanel: [9, 37, 73, 60], rearGlass: [19, 11, 63, 28] },
+    suv:    { name: 'SUV', side: { W: 200, H: 70 }, rear: { W: 78, H: 70 },
+              sidePanel: [52, 32, 186, 51], rearPanel: [12, 34, 66, 50], rearGlass: [13, 11, 65, 30] },
+    sedan:  { name: 'Sedan', side: { W: 192, H: 57 }, rear: { W: 74, H: 57 },
+              sidePanel: [42, 28, 168, 41], rearPanel: [16, 25, 58, 42], rearGlass: [18, 8, 56, 20] },
+  };
+  const BODY = [['#ffffff', 'Branco'], ['#c9ccd1', 'Prata'], ['#6b7078', 'Cinza'], ['#16181c', 'Preto'], ['#b3202a', 'Vermelho'], ['#1f3f8a', 'Azul']];
+  const INK = [['#111111', 'Preto'], ['#ffffff', 'Branco'], ['#c9a55c', 'Dourado'], ['#1a7698', 'Azul'], ['#b3202a', 'Vermelho']];
+  const P = { mode: 'draw', veh: 'van', view: 'side', body: '#ffffff', ink: '#111111', logo: null, logoRaw: null, photos: {}, scenes: {}, sel: null, drag: null };
+  const key = () => P.mode === 'draw' ? 'draw-' + P.veh + '-' + P.view : 'photo-' + P.view;
+  const layers = () => (P.scenes[key()] = P.scenes[key()] || []);
+
+  /* ---- geometry: scene size and inch scale ---- */
+  function sceneSize(view) {
+    if (P.mode === 'photo') { const im = P.photos[view || P.view]; if (!im) return { w: 1600, h: 900, s: 0 }; const w = 1600, h = Math.round(w * im.height / im.width); return { w, h, s: 0 }; }
+    const d = VEH[P.veh][view || P.view], pad = 0.08, w = 1600;
+    const s = view === 'rear' || (!view && P.view === 'rear') ? Math.min(w * 0.5 / d.W, 760 / d.H) : w * (1 - 2 * pad) / d.W;
+    const h = Math.round(d.H * s + 120);
+    return { w, h, s, ox: (w - d.W * s) / 2, oy: h - 40 - d.H * s };
+  }
+
+  /* ---- drawings ---- */
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
+  function poly(c, pts) { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); }
+  function wheel(c, x, y, r) {
+    c.fillStyle = '#1b1d21'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    c.fillStyle = '#9aa0a8'; c.beginPath(); c.arc(x, y, r * 0.55, 0, 7); c.fill();
+    c.fillStyle = '#5d636b'; c.beginPath(); c.arc(x, y, r * 0.2, 0, 7); c.fill();
+  }
+  function arch(c, x, y, r, by) { c.fillStyle = '#2a2d33'; c.beginPath(); c.arc(x, y, r, Math.PI, 0); c.lineTo(x + r, by); c.lineTo(x - r, by); c.closePath(); c.fill(); }
+  const GLASS = '#2b3441', LINE = 'rgba(0,0,0,.28)';
+  function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r * f); g = Math.round(g * f); b = Math.round(b * f); return `rgb(${Math.min(r, 255)},${Math.min(g, 255)},${Math.min(b, 255)})`; }
+  function drawVehicle(c, veh, view, body) {
+    c.lineJoin = 'round'; c.lineWidth = 0.6; c.strokeStyle = 'rgba(0,0,0,.45)';
+    const fillBody = pts => { poly(c, pts); c.fillStyle = body; c.fill(); c.stroke(); };
+    const line = (a, b, c2) => { c.beginPath(); c.moveTo(a[0], a[1]); for (const p of [b, c2].filter(Boolean)) c.lineTo(p[0], p[1]); c.strokeStyle = LINE; c.lineWidth = 0.5; c.stroke(); c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 0.6; };
+    const glass = pts => { poly(c, pts); c.fillStyle = GLASS; c.fill(); };
+    const dark = (x, y, w, h, r) => { rr(c, x, y, w, h, r || 1); c.fillStyle = '#26292e'; c.fill(); };
+    const light = (x, y, w, h, col) => { rr(c, x, y, w, h, 1); c.fillStyle = col; c.fill(); };
+    if (view === 'side') {
+      if (veh === 'van') {
+        fillBody([[3, 98], [0, 86], [1, 66], [5, 60], [24, 54], [40, 46], [58, 10], [64, 5], [232, 4], [238, 8], [238, 98]]);
+        arch(c, 44, 95, 18, 98); arch(c, 192, 95, 18, 98);
+        glass([[42, 45], [59, 12], [62, 9], [62, 44]]); glass([[64, 12], [88, 12], [88, 46], [64, 48]]);
+        line([63, 8], [63, 92]); line([90, 8], [90, 92]); line([146, 8], [146, 92]);
+        dark(0, 82, 16, 14, 2); dark(224, 88, 14, 9); light(2, 60, 10, 5, '#e7eef6'); light(235, 30, 3, 26, '#c0262f');
+        rr(c, 64, 36, 6, 9, 1); c.fillStyle = '#26292e'; c.fill();
+        wheel(c, 44, 95, 15); wheel(c, 192, 95, 15);
+      } else if (veh === 'pickup') {
+        fillBody([[2, 64], [0, 50], [3, 38], [50, 33], [72, 10], [78, 8], [120, 8], [124, 12], [125, 35], [230, 35], [232, 38], [232, 64]]);
+        arch(c, 42, 61, 17, 64); arch(c, 189, 61, 17, 64);
+        glass([[60, 32], [75, 12], [100, 12], [100, 31]]); glass([[102, 12], [119, 12], [121, 31], [102, 31]]);
+        line([62, 32], [62, 62]); line([101, 11], [101, 62]); line([124, 35], [124, 62]); line([126, 36], [126, 62]);
+        dark(0, 52, 12, 10, 2); dark(224, 58, 9, 6); light(2, 40, 8, 4, '#e7eef6'); light(229, 38, 3, 12, '#c0262f');
+        wheel(c, 42, 61, 15); wheel(c, 189, 61, 15);
+      } else if (veh === 'suv') {
+        fillBody([[2, 58], [0, 46], [3, 36], [42, 30], [64, 9], [72, 6], [176, 6], [196, 12], [200, 30], [200, 58]]);
+        arch(c, 38, 55, 16, 58); arch(c, 158, 55, 16, 58);
+        glass([[60, 29], [70, 11], [104, 10], [104, 29]]); glass([[106, 10], [142, 10], [142, 29], [106, 29]]); glass([[144, 10], [176, 10], [190, 27], [144, 29]]);
+        line([58, 30], [58, 56]); line([105, 9], [105, 56]); line([143, 9], [143, 56]);
+        dark(0, 46, 12, 9, 2); dark(190, 48, 10, 8); light(2, 37, 9, 4, '#e7eef6'); light(196, 30, 4, 10, '#c0262f');
+        wheel(c, 38, 55, 14); wheel(c, 158, 55, 14);
+      } else {
+        fillBody([[2, 48], [0, 38], [3, 29], [50, 25], [80, 7], [88, 5], [128, 5], [160, 23], [190, 25], [192, 38], [192, 48]]);
+        arch(c, 36, 45, 14, 48); arch(c, 148, 45, 14, 48);
+        glass([[74, 25], [86, 9], [110, 8], [110, 24]]); glass([[112, 8], [127, 8], [148, 23], [112, 24]]);
+        line([72, 26], [72, 46]); line([111, 7], [111, 46]); line([150, 24], [150, 46]);
+        dark(0, 38, 12, 8, 2); dark(182, 40, 10, 7); light(2, 30, 9, 3.5, '#e7eef6'); light(188, 27, 4, 7, '#c0262f');
+        wheel(c, 36, 45, 12); wheel(c, 148, 45, 12);
+      }
+    } else {
+      const tire = (x, y, w, h) => { rr(c, x, y, w, h, 2); c.fillStyle = '#1b1d21'; c.fill(); };
+      if (veh === 'van') {
+        tire(8, 92, 13, 18); tire(63, 92, 13, 18);
+        rr(c, 2, 4, 80, 92, 6); c.fillStyle = body; c.fill(); c.stroke();
+        glass([[9, 14], [40, 14], [40, 44], [9, 44]]); glass([[44, 14], [75, 14], [75, 44], [44, 44]]);
+        line([42, 6], [42, 92]); light(2, 34, 4, 34, '#c0262f'); light(78, 34, 4, 34, '#c0262f');
+        dark(0, 90, 84, 9, 2); rr(c, 35, 76, 14, 7, 1); c.fillStyle = '#f2f2f2'; c.fill(); c.stroke();
+      } else if (veh === 'pickup') {
+        tire(9, 62, 13, 16); tire(60, 62, 13, 16);
+        rr(c, 14, 6, 54, 32, 5); c.fillStyle = body; c.fill(); c.stroke();
+        glass([[19, 11], [63, 11], [63, 28], [19, 28]]);
+        rr(c, 3, 34, 76, 30, 3); c.fillStyle = body; c.fill(); c.stroke();
+        line([9, 36], [9, 62]); line([73, 36], [73, 62]); light(3, 36, 5, 16, '#c0262f'); light(74, 36, 5, 16, '#c0262f');
+        dark(1, 62, 80, 7, 2); rr(c, 34, 50, 14, 7, 1); c.fillStyle = '#f2f2f2'; c.fill(); c.stroke();
+      } else if (veh === 'suv') {
+        tire(9, 54, 12, 16); tire(57, 54, 12, 16);
+        poly(c, [[10, 6], [68, 6], [74, 30], [76, 56], [2, 56], [4, 30]]); c.fillStyle = body; c.fill(); c.stroke();
+        glass([[13, 11], [65, 11], [68, 30], [10, 30]]);
+        light(4, 32, 10, 6, '#c0262f'); light(64, 32, 10, 6, '#c0262f'); dark(1, 54, 76, 8, 2);
+        rr(c, 32, 40, 14, 7, 1); c.fillStyle = '#f2f2f2'; c.fill(); c.stroke();
+      } else {
+        tire(9, 42, 11, 14); tire(54, 42, 11, 14);
+        poly(c, [[16, 5], [58, 5], [64, 21], [72, 23], [72, 45], [2, 45], [2, 23], [10, 21]]); c.fillStyle = body; c.fill(); c.stroke();
+        glass([[18, 8], [56, 8], [61, 20], [13, 20]]);
+        light(3, 25, 11, 5, '#c0262f'); light(60, 25, 11, 5, '#c0262f'); dark(1, 43, 72, 7, 2);
+        rr(c, 30, 33, 14, 6, 1); c.fillStyle = '#f2f2f2'; c.fill(); c.stroke();
+      }
+    }
+  }
+  function drawScene(c, view, opts) {
+    const S = sceneSize(view);
+    c.canvas.width = S.w; c.canvas.height = S.h;
+    if (P.mode === 'photo') {
+      const im = P.photos[view];
+      if (im) c.drawImage(im, 0, 0, S.w, S.h); else { c.fillStyle = '#eef1f4'; c.fillRect(0, 0, S.w, S.h); }
+    } else {
+      const g = c.createLinearGradient(0, 0, 0, S.h); g.addColorStop(0, '#f6f8fa'); g.addColorStop(1, '#e4e8ec');
+      c.fillStyle = g; c.fillRect(0, 0, S.w, S.h);
+      const d = VEH[P.veh][view];
+      c.fillStyle = 'rgba(0,0,0,.12)'; c.beginPath(); c.ellipse(S.w / 2, S.oy + d.H * S.s, d.W * S.s * 0.52, 14, 0, 0, 7); c.fill();
+      c.save(); c.translate(S.ox, S.oy); c.scale(S.s, S.s); drawVehicle(c, P.veh, view, P.body); c.restore();
+    }
+    const L = P.scenes[(P.mode === 'draw' ? 'draw-' + P.veh + '-' : 'photo-') + view] || [];
+    L.forEach(l => drawLayer(c, l, opts && opts.fast));
+    return S;
+  }
+
+  /* ---- layer content ---- */
+  function knockWhite(img) {
+    const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+    try {
+      const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) { const m = Math.min(a[i], a[i + 1], a[i + 2]); if (m > 232) a[i + 3] = Math.round(a[i + 3] * Math.max(0, (250 - m) / 18)); }
+      x.putImageData(d, 0, 0);
+    } catch (e) {}
+    return trim(c);
+  }
+  function trim(c) {
+    const x = c.getContext('2d'); let d; try { d = x.getImageData(0, 0, c.width, c.height).data; } catch (e) { return c; }
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < c.height; y += 2) for (let xx = 0; xx < c.width; xx += 2) if (d[(y * c.width + xx) * 4 + 3] > 20) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return c;
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 2; o.height = y1 - y0 + 2;
+    o.getContext('2d').drawImage(c, -x0, -y0); return o;
+  }
+  function textCanvas() {
+    const lines = ['pvL1', 'pvL2', 'pvL3'].map(id => $(id).value.trim()).filter(Boolean);
+    if (!lines.length) return null;
+    const c = document.createElement('canvas'), x = c.getContext('2d'), fs = 120;
+    const fonts = lines.map((t, i) => (i === 0 ? '700 ' : '600 ') + (i === 0 ? fs : fs * 0.72) + 'px Poppins, Arial, sans-serif');
+    let w = 0; lines.forEach((t, i) => { x.font = fonts[i]; w = Math.max(w, x.measureText(t).width); });
+    const hs = lines.map((t, i) => (i === 0 ? fs : fs * 0.72) * 1.25);
+    c.width = Math.ceil(w + 20); c.height = Math.ceil(hs.reduce((a, b) => a + b, 0) + 10);
+    x.fillStyle = P.ink; x.textAlign = 'center'; x.textBaseline = 'top';
+    let y = 5; lines.forEach((t, i) => { x.font = fonts[i]; x.fillText(t, c.width / 2, y); y += hs[i]; });
+    return c;
+  }
+  let perfC = null;
+  function perfCanvas() {
+    if (perfC) return perfC;
+    const c = document.createElement('canvas'); c.width = 600; c.height = 300; const x = c.getContext('2d');
+    x.fillStyle = '#eceef1'; x.fillRect(0, 0, 600, 300); x.fillStyle = 'rgba(0,0,0,.09)';
+    for (let y = 3; y < 300; y += 7) for (let xx = (y / 7 % 2) * 3.5 + 3; xx < 600; xx += 7) { x.beginPath(); x.arc(xx, y, 1.3, 0, 7); x.fill(); }
+    return (perfC = c);
+  }
+  function content(l) { return l.type === 'logo' ? P.logo : l.type === 'perf' ? perfCanvas() : P.textC; }
+
+  /* ---- corner pin (homography drawn as small affine triangles) ---- */
+  function homography(w, h, q) {
+    const src = [[0, 0], [w, 0], [w, h], [0, h]], A = [], B = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = q[i];
+      A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u);
+      A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v);
+    }
+    for (let i = 0; i < 8; i++) {
+      let m = i; for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r;
+      [A[i], A[m]] = [A[m], A[i]]; [B[i], B[m]] = [B[m], B[i]];
+      for (let r = 0; r < 8; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let k = i; k < 8; k++) A[r][k] -= f * A[i][k]; B[r] -= f * B[i]; }
+    }
+    const h8 = B.map((b, i) => b / A[i][i]);
+    return (x, y) => { const d = h8[6] * x + h8[7] * y + 1; return [(h8[0] * x + h8[1] * y + h8[2]) / d, (h8[3] * x + h8[4] * y + h8[5]) / d]; };
+  }
+  function tri(c, img, s, d) {
+    const [[x0, y0], [x1, y1], [x2, y2]] = s, [[u0, v0], [u1, v1], [u2, v2]] = d;
+    const den = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (!den) return;
+    const a = ((u1 - u0) * (y2 - y0) - (u2 - u0) * (y1 - y0)) / den, b = ((v1 - v0) * (y2 - y0) - (v2 - v0) * (y1 - y0)) / den;
+    const cc = ((u2 - u0) * (x1 - x0) - (u1 - u0) * (x2 - x0)) / den, dd = ((v2 - v0) * (x1 - x0) - (v1 - v0) * (x2 - x0)) / den;
+    const e = u0 - a * x0 - cc * y0, f = v0 - b * x0 - dd * y0;
+    const mx = (u0 + u1 + u2) / 3, my = (v0 + v1 + v2) / 3, grow = p => [p[0] + (p[0] - mx) * 0.03 + Math.sign(p[0] - mx) * 0.6, p[1] + (p[1] - my) * 0.03 + Math.sign(p[1] - my) * 0.6];
+    c.save(); poly(c, d.map(grow)); c.clip(); c.setTransform(c.getTransform().multiply(new DOMMatrix([a, b, cc, dd, e, f]))); c.drawImage(img, 0, 0); c.restore();
+  }
+  function drawLayer(c, l, fast) {
+    const img = content(l); if (!img) return;
+    const w = img.width, h = img.height, q = l.q;
+    const par = Math.abs(q[0][0] + q[2][0] - q[1][0] - q[3][0]) < 1 && Math.abs(q[0][1] + q[2][1] - q[1][1] - q[3][1]) < 1;
+    if (par) { tri0(c, img, w, h, q); return; }
+    const H = homography(w, h, q), N = fast ? 6 : 14;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const sx0 = w * i / N, sx1 = w * (i + 1) / N, sy0 = h * j / N, sy1 = h * (j + 1) / N;
+      const a = [sx0, sy0], b = [sx1, sy0], cq = [sx1, sy1], dq = [sx0, sy1];
+      tri(c, img, [a, b, cq], [H(...a), H(...b), H(...cq)]); tri(c, img, [a, cq, dq], [H(...a), H(...cq), H(...dq)]);
+    }
+  }
+  function tri0(c, img, w, h, q) {
+    const a = (q[1][0] - q[0][0]) / w, b = (q[1][1] - q[0][1]) / w, cc = (q[3][0] - q[0][0]) / h, dd = (q[3][1] - q[0][1]) / h;
+    c.save(); c.transform(a, b, cc, dd, q[0][0], q[0][1]); c.drawImage(img, 0, 0); c.restore();
+  }
+
+  /* ---- placing layers ---- */
+  function rectQ(cx0, cy0, w, h) { return [[cx0 - w / 2, cy0 - h / 2], [cx0 + w / 2, cy0 - h / 2], [cx0 + w / 2, cy0 + h / 2], [cx0 - w / 2, cy0 + h / 2]]; }
+  function fitBox(img, bw, bh) { const r = img.width / img.height; return bw / bh > r ? [bh * r, bh] : [bw, bw / r]; }
+  function addLayer(type, box) {
+    const img = type === 'logo' ? P.logo : type === 'perf' ? perfCanvas() : P.textC; if (!img) return alert(type === 'logo' ? 'Suba o logo primeiro.' : 'Preencha o contato primeiro.');
+    const S = sceneSize();
+    const b = box || [S.w * 0.3, S.h * 0.3, S.w * 0.7, S.h * 0.7];
+    const [w, h] = type === 'perf' ? [b[2] - b[0], b[3] - b[1]] : fitBox(img, b[2] - b[0], b[3] - b[1]);
+    const l = { id: Math.random().toString(36).slice(2), type, q: rectQ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, w, h) };
+    layers().push(l); P.sel = l.id; return l;
+  }
+  // Box in scene px from a panel in inches, optionally limited to the quote piece size
+  function panelBox(view, piece, glass) {
+    const S = sceneSize(view), v = VEH[P.veh], p = view === 'side' ? v.sidePanel : glass ? v.rearGlass : v.rearPanel;
+    let [x0, y0, x1, y1] = p;
+    if (piece && num(piece.w) > 0 && num(piece.h) > 0) {
+      const w = Math.min(num(piece.w), x1 - x0), h = Math.min(num(piece.h), y1 - y0), cx0 = (x0 + x1) / 2, cy0 = (y0 + y1) / 2;
+      x0 = cx0 - w / 2; x1 = cx0 + w / 2; y0 = cy0 - h / 2; y1 = cy0 + h / 2;
+    }
+    return [S.ox + x0 * S.s, S.oy + y0 * S.s, S.ox + x1 * S.s, S.oy + y1 * S.s];
+  }
+  function autoLayout() {
+    if (!P.logo && !P.textC) return alert('Suba o logo e/ou preencha o contato primeiro.');
+    const views = ['side', 'rear'], keep = P.view;
+    for (const view of views) {
+      P.view = view;
+      if (P.mode === 'photo' && !P.photos[view]) continue;
+      P.scenes[key()] = [];
+      let box;
+      if (P.mode === 'draw') {
+        const hasWin = sqft(st.win.w, st.win.h) > 0 && num(st.win.q) > 0;
+        if (view === 'rear' && hasWin) {
+          const g = panelBox('rear', null, true); addLayer('perf', g);
+          const m = (g[2] - g[0]) * 0.06; box = [g[0] + m, g[1] + m, g[2] - m, g[3] - m];
+        } else box = panelBox(view, view === 'side' ? (st.pieces || []).find(p => sqft(p.w, p.h) > 0) : null);
+      } else { const S = sceneSize(view); box = [S.w * 0.3, S.h * 0.3, S.w * 0.7, S.h * 0.62]; }
+      const [x0, y0, x1, y1] = box, bh = y1 - y0;
+      if (P.logo && P.textC) {
+        const split = y0 + bh * 0.64;
+        addLayer('logo', [x0, y0, x1, split - bh * 0.05]); addLayer('text', [x0, split, x1, y1]);
+      } else addLayer(P.logo ? 'logo' : 'text', box);
+    }
+    P.view = keep; P.sel = null; renderAll();
+  }
+
+  /* ---- interaction ---- */
+  const sel = () => layers().find(l => l.id === P.sel);
+  function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+  function inside(p, q) { let ins = false; for (let i = 0, j = 3; i < 4; j = i++) { const [xi, yi] = q[i], [xj, yj] = q[j]; if (((yi > p[1]) !== (yj > p[1])) && (p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi)) ins = !ins; } return ins; }
+  const HR = () => cv.width / cv.getBoundingClientRect().width * 12;
+  cv.addEventListener('pointerdown', e => {
+    const p = toCanvas(e), s = sel();
+    if (s) { const k = s.q.findIndex(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < HR()); if (k >= 0) { P.drag = { kind: 'corner', k, l: s, start: p, q0: s.q.map(c => c.slice()) }; cv.setPointerCapture(e.pointerId); return; } }
+    const L = layers(); for (let i = L.length - 1; i >= 0; i--) if (inside(p, L[i].q)) { P.sel = L[i].id; P.drag = { kind: 'move', l: L[i], start: p, q0: L[i].q.map(c => c.slice()) }; cv.setPointerCapture(e.pointerId); renderAll(true); return; }
+    P.sel = null; renderAll();
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = toCanvas(e);
+    if (!P.drag) { const s = sel(); cv.style.cursor = s && s.q.some(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < HR()) ? 'crosshair' : layers().some(l => inside(p, l.q)) ? 'move' : 'default'; return; }
+    const d = P.drag, dx = p[0] - d.start[0], dy = p[1] - d.start[1];
+    if (d.kind === 'move') d.l.q = d.q0.map(c => [c[0] + dx, c[1] + dy]);
+    else if (e.shiftKey) {
+      const o = d.q0[(d.k + 2) % 4], c0 = d.q0[d.k], f = Math.max(0.05, Math.hypot(p[0] - o[0], p[1] - o[1]) / Math.hypot(c0[0] - o[0], c0[1] - o[1]));
+      d.l.q = d.q0.map(c => [o[0] + (c[0] - o[0]) * f, o[1] + (c[1] - o[1]) * f]);
+    } else { d.l.q = d.q0.map(c => c.slice()); d.l.q[d.k] = [d.q0[d.k][0] + dx, d.q0[d.k][1] + dy]; }
+    renderAll(true);
+  });
+  const end = () => { if (P.drag) { P.drag = null; renderAll(); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  $('pvScale').addEventListener('input', e => {
+    const s = sel(); if (!s) return;
+    if (!s.base) s.base = s.q.map(c => c.slice());
+    const f = e.target.value / 100, m = s.base.reduce((a, c) => [a[0] + c[0] / 4, a[1] + c[1] / 4], [0, 0]);
+    s.q = s.base.map(c => [m[0] + (c[0] - m[0]) * f, m[1] + (c[1] - m[1]) * f]); renderAll(true);
+  });
+  $('pvScale').addEventListener('change', () => { const s = sel(); if (s) { s.base = null; } $('pvScale').value = 100; renderAll(); });
+  $('pvFlat').onclick = () => {
+    const s = sel(), img = s && content(s); if (!img) return;
+    const m = s.q.reduce((a, c) => [a[0] + c[0] / 4, a[1] + c[1] / 4], [0, 0]), w = (Math.hypot(s.q[1][0] - s.q[0][0], s.q[1][1] - s.q[0][1]) + Math.hypot(s.q[2][0] - s.q[3][0], s.q[2][1] - s.q[3][1])) / 2;
+    s.q = rectQ(m[0], m[1], w, w * img.height / img.width); renderAll();
+  };
+
+  /* ---- render ---- */
+  function renderAll(fast) {
+    const S = drawScene(cx, P.view, { fast });
+    const s = sel();
+    if (s) {
+      cx.save(); cx.strokeStyle = '#41a9cc'; cx.lineWidth = 3; cx.setLineDash([10, 6]); poly(cx, s.q); cx.stroke(); cx.setLineDash([]);
+      const r = HR() * 0.6; s.q.forEach(c => { cx.beginPath(); cx.arc(c[0], c[1], r, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 3; cx.stroke(); }); cx.restore();
+    }
+    const empty = P.mode === 'photo' && !P.photos[P.view] ? 'Suba a foto da ' + (P.view === 'side' ? 'lateral' : 'traseira') + ' do veículo' : (!P.logo && !P.textC ? 'Suba o logo e preencha o contato, depois clique em Montar automático' : '');
+    $('pvEmpty').textContent = empty; $('pvEmpty').style.display = empty ? '' : 'none';
+    if (!fast) renderPanel();
+    return S;
+  }
+  function renderPanel() {
+    document.querySelectorAll('#pvMode button').forEach(b => b.classList.toggle('on', b.dataset.m === P.mode));
+    document.querySelectorAll('#pvView button').forEach(b => b.classList.toggle('on', b.dataset.v === P.view));
+    $('pvVehWrap').style.display = P.mode === 'draw' ? '' : 'none'; $('pvPhotoWrap').style.display = P.mode === 'photo' ? '' : 'none';
+    $('pvPhotoLbl').textContent = P.view === 'side' ? 'lateral' : 'traseira';
+    $('pvLayers').innerHTML = layers().map(l => `<div class="${l.id === P.sel ? 'on' : ''}" data-id="${l.id}"><span>${{ logo: 'Logo', text: 'Contato', perf: 'Fundo perfurado' }[l.type]}</span><button class="x" data-del="${l.id}" title="Remover">×</button></div>`).join('') || '<span class="hint" style="margin:0">Nenhuma camada nesta vista</span>';
+    $('pvColors').innerHTML = INK.map(([c, n]) => `<button title="${n}" data-ink="${c}" class="${c === P.ink ? 'on' : ''}" style="background:${c}"></button>`).join('');
+    $('pvBody').innerHTML = BODY.map(([c, n]) => `<button title="${n}" data-body="${c}" class="${c === P.body ? 'on' : ''}" style="background:${c}"></button>`).join('');
+  }
+
+  /* ---- export: side + rear stacked, with a footer note ---- */
+  function exportImage() {
+    const shots = [];
+    for (const view of ['side', 'rear']) {
+      const k = (P.mode === 'draw' ? 'draw-' + P.veh + '-' : 'photo-') + view;
+      if (P.mode === 'photo' && !P.photos[view]) continue;
+      if (!(P.scenes[k] || []).length && view === 'rear' && shots.length) continue;
+      const c = document.createElement('canvas'); drawScene(c.getContext('2d'), view); shots.push(c);
+    }
+    if (!shots.length) return null;
+    const W = 1600, gap = 24, foot = 70;
+    const hs = shots.map(c => c.height * W / c.width), H = hs.reduce((a, b) => a + b, 0) + gap * (shots.length - 1) + foot;
+    const o = document.createElement('canvas'); o.width = W; o.height = Math.round(H);
+    const x = o.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    let y = 0; shots.forEach((c, i) => { x.drawImage(c, 0, y, W, hs[i]); y += hs[i] + gap; });
+    x.fillStyle = '#6b7280'; x.font = '500 26px Poppins, Arial, sans-serif'; x.textAlign = 'center';
+    x.fillText({ pt: 'Prévia ilustrativa. Cores, tamanhos e posição finais na aprovação da arte.', en: 'Illustrative preview. Final colors, sizes and placement confirmed on artwork approval.', es: 'Vista previa ilustrativa. Colores, tamaños y posición finales al aprobar el arte.' }[lang] || '', W / 2, H - 28);
+    return o;
+  }
+  $('pvDownload').onclick = () => {
+    const o = exportImage(); if (!o) return alert('Nada pra baixar ainda.');
+    o.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'previa-' + ((st.name || 'veiculo').trim().replace(/[^\w\-]+/g, '-').toLowerCase() || 'veiculo') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }, 'image/png');
+  };
+
+  /* ---- inputs ---- */
+  function loadImg(file, cb) { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => cb(im); im.src = r.result; }; r.readAsDataURL(file); }
+  function setLogo() { P.logo = P.logoRaw ? ($('pvKnock').checked ? knockWhite(P.logoRaw) : trim(toCanvas2(P.logoRaw))) : null; }
+  function toCanvas2(im) { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return c; }
+  $('pvLogo').onchange = e => { const f = e.target.files[0]; if (f) loadImg(f, im => { P.logoRaw = im; setLogo(); renderAll(); }); };
+  $('pvKnock').onchange = () => { setLogo(); renderAll(); };
+  $('pvPhoto').onchange = e => { const f = e.target.files[0]; if (f) loadImg(f, im => { P.photos[P.view] = im; renderAll(); }); e.target.value = ''; };
+  ['pvL1', 'pvL2', 'pvL3'].forEach(id => $(id).addEventListener('input', () => { P.textC = textCanvas(); renderAll(); }));
+  $('pvColors').addEventListener('click', e => { const c = e.target.dataset.ink; if (!c) return; P.ink = c; P.textC = textCanvas(); renderAll(); });
+  $('pvBody').addEventListener('click', e => { const c = e.target.dataset.body; if (!c) return; P.body = c; renderAll(); });
+  $('pvMode').addEventListener('click', e => { const m = e.target.dataset.m; if (!m) return; P.mode = m; P.sel = null; renderAll(); });
+  $('pvView').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; P.view = v; P.sel = null; renderAll(); });
+  $('pvVeh').innerHTML = Object.entries(VEH).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join('');
+  $('pvVeh').onchange = e => { P.veh = e.target.value; P.sel = null; renderAll(); };
+  $('pvLayers').addEventListener('click', e => {
+    const d = e.target.dataset.del; if (d) { P.scenes[key()] = layers().filter(l => l.id !== d); if (P.sel === d) P.sel = null; renderAll(); return; }
+    const row = e.target.closest('[data-id]'); if (row) { P.sel = row.dataset.id; renderAll(); }
+  });
+  $('pvAddLogo').onclick = () => { addLayer('logo'); renderAll(); };
+  $('pvAddText').onclick = () => { addLayer('text'); renderAll(); };
+  $('pvAddPerf').onclick = () => { const v = VEH[P.veh]; addLayer('perf', P.mode === 'draw' && P.view === 'rear' ? panelBox('rear', null, true) : null); renderAll(); };
+  $('pvAuto').onclick = autoLayout;
+  // Guess the vehicle from the client/vehicle name
+  function guessVeh() { const n = (st.name || '').toLowerCase(); const v = /transit|sprinter|promaster|van|express|savana|nv\d/.test(n) ? 'van' : /silverado|f-?150|f-?250|ram|tundra|tacoma|sierra|pickup|picape|frontier|colorado/.test(n) ? 'pickup' : /suv|tahoe|suburban|explorer|rav4|cr-v|highlander|pilot|equinox/.test(n) ? 'suv' : /sedan|civic|corolla|camry|accord|altima/.test(n) ? 'sedan' : null; if (v) { P.veh = v; $('pvVeh').value = v; } }
+  $('vName').addEventListener('change', () => { guessVeh(); renderAll(); });
+  guessVeh(); $('pvVeh').value = P.veh;
+  if (document.fonts && document.fonts.load) document.fonts.load('700 40px Poppins').then(() => { P.textC = textCanvas(); renderAll(); });
+  renderAll();
+  window.TBDPreview = { P, autoLayout, renderAll, exportImage, setLogoImage: im => { P.logoRaw = im; setLogo(); renderAll(); }, setText: () => { P.textC = textCanvas(); renderAll(); } };
+})();
+</script>
+
 </body>
 </html>
