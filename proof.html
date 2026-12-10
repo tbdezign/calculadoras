@@ -41,7 +41,7 @@
   table.lines td { padding: 3px 4px; vertical-align: middle; }
   table.lines input { width: 100%; }
   table.lines td.c { width: 110px; } table.lines td.q { width: 70px; } table.lines td.d { width: 34px; }
-  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; } table.lines td.lg { width: 130px; } table.lines td.lg select { width: 100%; }
+  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; } details.per { margin-top: 8px; font-size: 13px; } details.per summary { cursor: pointer; color: #1a7698; font-weight: 500; } table.per-t { margin-top: 8px; border-collapse: collapse; } table.per-t td { padding: 3px 8px 3px 0; font-size: 13px; } table.per-t select { min-width: 230px; }
   .ok { color: #2f5410; } .warn { color: #b45309; } .bad { color: #dc2626; }
   .spot { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
   .spot .row { margin-top: 6px; }
@@ -72,7 +72,7 @@
 <div class="card">
   <h3>Camisas</h3>
   <table class="lines">
-    <thead><tr><th>Código</th><th>Cor</th><th>Qtd</th><th>Tamanhos</th><th>Logo</th><th>Foto e escala</th><th></th></tr></thead>
+    <thead><tr><th>Código</th><th>Cor</th><th>Qtd</th><th>Tamanhos</th><th>Foto e escala</th><th></th></tr></thead>
     <tbody id="lBody"></tbody>
   </table>
   <div class="row" style="margin-top:8px;justify-content:space-between">
@@ -86,7 +86,7 @@
   <h3>Logos e tamanho de impressão</h3>
   <div id="spots"></div>
   <button class="link" id="addSpot">+ Adicionar posição</button>
-  <input type="file" id="logoFile" accept="image/*" hidden><input type="file" id="altFile" accept="image/*" hidden>
+  <input type="file" id="logoFile" accept="image/*" hidden>
 </div>
 
 <div class="card">
@@ -445,8 +445,9 @@ function whiteOf(c) {
 }
 function logoFor(l, sp) {
   const c = sp.logo && sp.logo.canvas; if (!c) return null;
-  if (l && l.logoMode === 'white') return whiteOf(c);
-  if (l && l.logoMode === 'file' && l.altLogo && l.altLogo.canvas) return l.altLogo.canvas;
+  const m = l && sp.per && sp.per[l.id];
+  if (m === 'white') return whiteOf(c);
+  if (m === 'alt' && sp.alt && sp.alt.canvas) return sp.alt.canvas;
   return c;
 }
 function spotBox(sp, img, meta, sc, lgc) {
@@ -679,42 +680,41 @@ function renderLines() {
     + '<td><input data-k="color" value="' + esc(l.color) + '" placeholder="Black" list="colorList-' + i + '"><datalist id="colorList-' + i + '">' + colorsOf(l.code).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></td>'
     + '<td class="q"><input data-k="qty" type="number" min="0" value="' + esc(l.qty) + '"></td>'
     + '<td class="z"><input data-k="sizes" value="' + esc(l.sizes || '') + '" placeholder="S × 4, M × 6"></td>'
-    + '<td class="lg"><select data-k="logoMode" title="Logo nesta camisa">' + [['', 'Original'], ['white', 'Todo branco'], ['file', l.altLogo ? 'Outro: ' + (l.altName || 'arquivo') : 'Outro arquivo…']].map(o => '<option value="' + o[0] + '"' + ((l.logoMode || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></td>'
     + '<td class="s" id="ls-' + i + '">…</td><td class="d"><button class="x" data-rm="' + i + '" title="Remover">×</button></td></tr>').join('')
-    || '<tr><td colspan="7" class="hint" style="padding:8px 4px">Nenhuma camisa ainda. Puxe o pedido da Shopify ou adicione à mão.</td></tr>';
+    || '<tr><td colspan="6" class="hint" style="padding:8px 4px">Nenhuma camisa ainda. Puxe o pedido da Shopify ou adicione à mão.</td></tr>';
   S.lines.forEach((l, i) => lineStatus(l).then(h => { const el = $('ls-' + i); if (el) el.innerHTML = h; }));
   $('detailLine').innerHTML = linesOk().map((l, i) => '<option value="' + i + '"' + (i === S.detail ? ' selected' : '') + '>' + esc(l.code + ' · ' + titleCase(l.color)) + '</option>').join('');
-  renderSizes();
+  renderSizes(); renderSpots();
 }
 function colorsOf(code) { const C = slugPart(code, true), s = new Set(); Object.entries(photoMeta).forEach(([k, m]) => { if (k.startsWith(C + '__') && m.color) s.add(m.color); }); return [...s]; }
 $('lBody').addEventListener('input', e => { const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.k) return; const l = S.lines[+tr.dataset.i]; l[e.target.dataset.k] = e.target.dataset.k === 'code' ? e.target.value.toUpperCase().trim() : e.target.value; redraw(); });
-$('lBody').addEventListener('change', e => {
-  const k = e.target.dataset.k;
-  if (k === 'logoMode') { const l = S.lines[+e.target.closest('tr').dataset.i]; l.logoMode = e.target.value; if (l.logoMode === 'file' && !l.altLogo) { altFor = l; $('altFile').click(); } redraw(); return; }
-  if (k === 'code' || k === 'color') renderLines();
-});
-let altFor = null;
-$('altFile').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; const l = altFor; altFor = null; if (!l) return;
-  if (!f) { if (!l.altLogo) l.logoMode = ''; renderLines(); redraw(); return; }
-  try { l.altLogo = await logoFromBlob(f, f.name); l.altName = f.name; } catch (err) { alert('Não consegui abrir essa imagem.'); l.logoMode = ''; }
-  renderLines(); redraw();
-};
+$('lBody').addEventListener('change', e => { if (e.target.dataset.k === 'code' || e.target.dataset.k === 'color') renderLines(); });
 $('lBody').addEventListener('click', e => { const i = e.target.dataset.rm; if (i == null) return; S.lines.splice(+i, 1); S.detail = 0; renderLines(); redraw(); });
 $('addLine').onclick = () => { S.lines.push({ id: uid(), code: '', color: '', qty: '', sizes: '' }); renderLines(); const r = $('lBody').querySelectorAll('input[data-k=code]'); if (r.length) r[r.length - 1].focus(); };
 $('detailLine').onchange = e => { S.detail = +e.target.value; redraw(); };
 
 // ════ UI: logo spots ════
 function newSpot(place) { return { id: uid(), place, wIn: PLACES[place].w, hIn: 0, dx: 0, dy: 0, logo: null, fileName: '', removeWhite: false }; }
-async function useOrderFile(sp, f, quiet) {
+async function useOrderFile(sp, f, quiet, alt) {
   try {
     if (!logoCache[f.path]) { const r = await TBDCloud.sb.storage.from('photos').download(f.path); if (r.error) throw r.error; logoCache[f.path] = r.data; }
     const blob = logoCache[f.path];
     if (!/^image\//.test(blob.type) && !/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name)) throw new Error('não é imagem (' + f.name + ')');
+    if (alt) { sp.alt = await logoFromBlob(blob, f.name); sp.altName = f.name; sp.altSrc = f.path; return; }
     sp.logo = await logoFromBlob(blob, f.name); sp.fileName = f.name; sp.removeWhite = sp.logo.removeWhite; sp.src = f.path;
   } catch (e) { if (!quiet) alert('Não consegui abrir esse arquivo: ' + (e.message || e)); }
 }
-let pickFor = null;
+let pickFor = null, pickAlt = false;
+// a second logo for this spot (e.g. a white version) and which shirts use it
+function perShirtHTML(sp, i) {
+  const lines = linesOk(); if (!sp.logo || !lines.length) return '';
+  const opt = (l, v, t) => '<option value="' + v + '"' + (((sp.per || {})[l.id] || '') === v ? ' selected' : '') + '>' + t + '</option>';
+  return '<details class="per"' + (sp.alt || Object.values(sp.per || {}).some(Boolean) ? ' open' : '') + '><summary>Logo diferente em algumas camisas (ex.: versão branca nas cinzas)</summary>'
+    + '<div class="row"><label class="f grow">Logo 2<select data-k="altfile"><option value="">' + (sp.altName ? esc(sp.altName) : '— nenhum —') + '</option>'
+    + S.files.map((f, j) => '<option value="f' + j + '">Do pedido: ' + esc(f.role + ' · ' + f.name) + '</option>').join('') + '<option value="up">Enviar arquivo…</option>' + (sp.alt ? '<option value="x">Tirar o logo 2</option>' : '') + '</select></label></div>'
+    + '<table class="per-t">' + lines.map(l => '<tr><td>' + esc(l.code + ' · ' + titleCase(l.color)) + '</td><td><select data-per="' + esc(l.id) + '">'
+      + opt(l, '', 'Logo principal') + (sp.alt ? opt(l, 'alt', 'Logo 2 (' + esc(sp.altName) + ')') : '') + opt(l, 'white', 'Logo principal todo branco') + '</select></td></tr>').join('') + '</table></details>';
+}
 function renderSpots() {
   $('spots').innerHTML = S.spots.map((sp, i) => {
     const lg = sp.logo && sp.logo.canvas, hIn = lg ? sp.wIn * lg.height / lg.width : 0, dpi = sp.logo && sp.logo.dpi ? Math.round(sp.logo.dpi / sp.wIn) : 0;
@@ -727,7 +727,7 @@ function renderSpots() {
       + S.files.map((f, j) => '<option value="f' + j + '">Do pedido: ' + esc(f.role + ' · ' + f.name) + '</option>').join('') + '<option value="up">Enviar arquivo…</option></select></label>'
       + '<button class="x" data-rm="' + i + '" title="Remover posição">×</button></div>'
       + '<div class="row" style="justify-content:space-between"><label class="chk"><input type="checkbox" data-k="removeWhite"' + (sp.removeWhite ? ' checked' : '') + '> tirar fundo branco</label>'
-      + '<span style="font-size:12px">' + q + (sp.dx || sp.dy ? ' &nbsp;<button class="link" data-reset="' + i + '">voltar à posição padrão</button>' : '') + '</span></div></div>';
+      + '<span style="font-size:12px">' + q + (sp.dx || sp.dy ? ' &nbsp;<button class="link" data-reset="' + i + '">voltar à posição padrão</button>' : '') + '</span></div>' + perShirtHTML(sp, i) + '</div>';
   }).join('') || '<p class="hint">Nenhuma posição. Adicione uma.</p>';
 }
 $('spots').addEventListener('input', e => {
@@ -741,9 +741,17 @@ $('spots').addEventListener('change', async e => {
   const box = e.target.closest('.spot'); if (!box) return; const sp = S.spots[+box.dataset.i], k = e.target.dataset.k;
   if (k === 'place') { const was = PLACES[sp.place].w; sp.place = e.target.value; if (sp.wIn === was) sp.wIn = PLACES[sp.place].w; sp.dx = sp.dy = 0; renderSpots(); renderLines(); redraw(); }
   else if (k === 'removeWhite' && sp.logo) { sp.removeWhite = sp.logo.removeWhite = e.target.checked; buildLogo(sp.logo); renderSpots(); redraw(); }
+  else if (e.target.dataset.per) { sp.per = { ...(sp.per || {}), [e.target.dataset.per]: e.target.value }; redraw(); }
+  else if (k === 'altfile') {
+    const v = e.target.value;
+    if (v === 'up') { pickFor = sp; pickAlt = true; $('logoFile').click(); renderSpots(); return; }
+    if (v === 'x') { sp.alt = null; sp.altName = ''; sp.altSrc = null; Object.keys(sp.per || {}).forEach(id => { if (sp.per[id] === 'alt') sp.per[id] = ''; }); }
+    if (v.startsWith('f')) await useOrderFile(sp, S.files[+v.slice(1)], false, true);
+    renderSpots(); redraw();
+  }
   else if (k === 'file') {
     const v = e.target.value;
-    if (v === 'up') { pickFor = sp; $('logoFile').click(); renderSpots(); return; }
+    if (v === 'up') { pickFor = sp; pickAlt = false; $('logoFile').click(); renderSpots(); return; }
     if (v.startsWith('f')) { await useOrderFile(sp, S.files[+v.slice(1)]); renderSpots(); redraw(); }
   } else if (k === 'wIn' || k === 'hIn') renderSpots();
 });
@@ -753,9 +761,11 @@ $('spots').addEventListener('click', e => {
 });
 $('logoFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !pickFor) return;
-  try { pickFor.logo = await logoFromBlob(f, f.name); pickFor.fileName = f.name; pickFor.removeWhite = pickFor.logo.removeWhite; pickFor.src = null; }
-  catch (err) { alert('Não consegui abrir essa imagem.'); }
-  pickFor = null; renderSpots(); redraw();
+  try {
+    if (pickAlt) { pickFor.alt = await logoFromBlob(f, f.name); pickFor.altName = f.name; pickFor.altSrc = null; }
+    else { pickFor.logo = await logoFromBlob(f, f.name); pickFor.fileName = f.name; pickFor.removeWhite = pickFor.logo.removeWhite; pickFor.src = null; }
+  } catch (err) { alert('Não consegui abrir essa imagem.'); }
+  pickFor = null; pickAlt = false; renderSpots(); redraw();
 };
 $('addSpot').onclick = () => { const used = S.spots.map(s => s.place); S.spots.push(newSpot(['lc', 'fb', 'bn', 'ff', 'cc', 'mf'].find(p => !used.includes(p)) || 'lc')); renderSpots(); renderLines(); redraw(); };
 
@@ -779,6 +789,10 @@ $('pCopy').onclick = async () => {
 };
 
 // ════ message text ════
+function lineNote(l, L) {
+  const ms = S.spots.filter(sp => sp.logo).map(sp => (sp.per || {})[l.id] || '');
+  return ms.includes('white') ? ' · ' + L.white : ms.includes('alt') ? ' · ' + L.alt : '';
+}
 function renderText() {
   const L = T(), lines = linesOk(), total = lines.reduce((a, l) => a + (+l.qty || 0), 0);
   const out = [L.hi(S.client.trim()), ''];
@@ -787,7 +801,7 @@ function renderText() {
   S.spots.filter(sp => sp.logo).forEach(sp => { const lg = sp.logo.canvas; out.push('• ' + spotName(sp) + ': ' + fmt(sp.wIn) + '" ' + L.w + ' × ' + fmt(sp.wIn * lg.height / lg.width) + '" ' + L.h); });
   if (lines.length) {
     out.push('');
-    lines.forEach(l => out.push('• ' + L.code + ' ' + l.code + ' · ' + titleCase(l.color) + (+l.qty ? ' · ' + L.pcs(+l.qty) : '') + (l.sizes ? ' (' + l.sizes + ')' : '') + (l.logoMode === 'white' ? ' · ' + L.white : l.logoMode === 'file' && l.altLogo ? ' · ' + L.alt : '')));
+    lines.forEach(l => out.push('• ' + L.code + ' ' + l.code + ' · ' + titleCase(l.color) + (+l.qty ? ' · ' + L.pcs(+l.qty) : '') + (l.sizes ? ' (' + l.sizes + ')' : '') + lineNote(l, L)));
     if (total) out.push(L.total(total));
   }
   out.push('', L.colors[S.method], L.check, '', L.approve);
@@ -801,7 +815,7 @@ $('copyWa').onclick = async () => { try { await navigator.clipboard.writeText($(
 let saveT = 0;
 function saveDraft() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, ...r }) => r), lines: S.lines.map(({ altLogo, ...r }) => ({ ...r, logoMode: r.logoMode === 'file' ? '' : r.logoMode })) })); } catch (e) {} }, 400);
+  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, alt, ...r }) => r) })); } catch (e) {} }, 400);
 }
 function renderAll() { renderGroups(); $('oClient').value = S.client; $('oMethod').value = S.method; renderLines(); renderSpots(); redraw(); }
 (function init() {
@@ -811,7 +825,9 @@ function renderAll() { renderGroups(); $('oClient').value = S.client; $('oMethod
   $('oNum').value = S.orderName ? S.orderName.replace('#', '') : '';
   renderAll();
   // logos from the order come back by themselves after login
-  TBDCloud.onLoad(async () => { for (const sp of S.spots) if (!sp.logo && sp.src) { const f = (S.files || []).find(f => f.path === sp.src) || { path: sp.src, name: sp.fileName || 'logo' }; await useOrderFile(sp, f, true); } renderSpots(); redraw(); });
+  TBDCloud.onLoad(async () => { for (const sp of S.spots) if (!sp.logo && sp.src) { const f = (S.files || []).find(f => f.path === sp.src) || { path: sp.src, name: sp.fileName || 'logo' }; await useOrderFile(sp, f, true); }
+    for (const sp of S.spots) if (!sp.alt && sp.altSrc) await useOrderFile(sp, { path: sp.altSrc, name: sp.altName || 'logo' }, true, true);
+    renderSpots(); redraw(); });
 })();
 </script>
 </body>
