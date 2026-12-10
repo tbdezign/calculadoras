@@ -41,14 +41,14 @@
   table.lines td { padding: 3px 4px; vertical-align: middle; }
   table.lines input { width: 100%; }
   table.lines td.c { width: 110px; } table.lines td.q { width: 70px; } table.lines td.d { width: 34px; }
-  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; }
+  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; } table.lines td.lg { width: 130px; } table.lines td.lg select { width: 100%; }
   .ok { color: #2f5410; } .warn { color: #b45309; } .bad { color: #dc2626; }
   .spot { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
   .spot .row { margin-top: 6px; }
   .stage { background: #eef1f4; border-radius: 10px; overflow: hidden; touch-action: none; }
   .stage canvas { display: block; width: 100%; height: auto; }
   textarea#wa { width: 100%; min-height: 280px; font-size: 13px; line-height: 1.5; }
-  @media (max-width: 640px) { table.lines thead { display: none; } table.lines tr { display: grid; grid-template-columns: 1fr 1fr 70px 34px; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eee; } table.lines td.s, table.lines td.z { grid-column: 1 / -1; } }
+  @media (max-width: 640px) { table.lines thead { display: none; } table.lines tr { display: grid; grid-template-columns: 1fr 1fr 70px 34px; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eee; } table.lines td.s, table.lines td.z, table.lines td.lg { grid-column: 1 / -1; } }
 </style>
 </head>
 <body>
@@ -72,7 +72,7 @@
 <div class="card">
   <h3>Camisas</h3>
   <table class="lines">
-    <thead><tr><th>Código</th><th>Cor</th><th>Qtd</th><th>Tamanhos</th><th>Foto e escala</th><th></th></tr></thead>
+    <thead><tr><th>Código</th><th>Cor</th><th>Qtd</th><th>Tamanhos</th><th>Logo</th><th>Foto e escala</th><th></th></tr></thead>
     <tbody id="lBody"></tbody>
   </table>
   <div class="row" style="margin-top:8px;justify-content:space-between">
@@ -86,7 +86,7 @@
   <h3>Logos e tamanho de impressão</h3>
   <div id="spots"></div>
   <button class="link" id="addSpot">+ Adicionar posição</button>
-  <input type="file" id="logoFile" accept="image/*" hidden>
+  <input type="file" id="logoFile" accept="image/*" hidden><input type="file" id="altFile" accept="image/*" hidden>
 </div>
 
 <div class="card">
@@ -242,7 +242,7 @@ const PLACES = {
   fb: { side: 'back', w: 11, cx: .50, cy: .42 }, bn: { side: 'back', w: 3, cx: .50, cy: .20 },
 };
 const L10N = {
-  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura',
+  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura', white: 'logo todo branco', alt: 'outra versão do logo',
         place: { lc: 'peito esquerdo', cc: 'centro do peito', mf: 'centro da frente', ff: 'frente inteira', fb: 'costas', bn: 'nuca' },
         method: { emb: 'Bordado', silk: 'Silk Screen', dtf: 'DTF' },
         foot: 'Medidas reais de impressão, em polegadas. Confira tamanho, posição e ortografia antes de aprovar.',
@@ -251,7 +251,7 @@ const L10N = {
         colors: { emb: 'As cores da linha seguem a cartela disponível. Detalhes muito finos podem ser simplificados no bordado.', silk: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa do silk screen e do tecido.', dtf: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa da impressão e do tecido.' },
         check: 'Confira tamanho, posição e ortografia. Depois da aprovação o pedido vai para produção e não dá mais para alterar.',
         approve: 'Está tudo certo? É só responder "Aprovado" que já mandamos para produção.' },
-  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall',
+  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall', white: 'all-white logo', alt: 'alternate logo version',
         place: { lc: 'left chest', cc: 'center chest', mf: 'center front', ff: 'full front', fb: 'back', bn: 'back neck' },
         method: { emb: 'Embroidery', silk: 'Screen print', dtf: 'DTF print' },
         foot: 'Real print sizes, in inches. Please check size, placement and spelling before approving.',
@@ -260,7 +260,7 @@ const L10N = {
         colors: { emb: 'Thread colors follow the available thread chart. Very fine details may be simplified in embroidery.', silk: 'Colors on screen are digital. The printed shade may vary slightly due to screen printing and the fabric.', dtf: 'Colors on screen are digital. The printed shade may vary slightly due to printing and the fabric.' },
         check: 'Please check size, placement and spelling. Once approved, the order goes to production and can no longer be changed.',
         approve: 'All good? Just reply "Approved" and we will send it to production.' },
-  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto',
+  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto', white: 'logo todo blanco', alt: 'otra versión del logo',
         place: { lc: 'pecho izquierdo', cc: 'centro del pecho', mf: 'centro del frente', ff: 'frente completo', fb: 'espalda', bn: 'nuca' },
         method: { emb: 'Bordado', silk: 'Serigrafía', dtf: 'DTF' },
         foot: 'Medidas reales de impresión, en pulgadas. Revise tamaño, posición y ortografía antes de aprobar.',
@@ -432,12 +432,29 @@ function shadeLogo(ctx, logo, x, y, lw, lh, shade) {
 }
 
 // ── where a spot sits on one photo (natural pixels) ──
-function spotBox(sp, img, meta, sc) {
+// the logo drawn on one shirt: the spot's logo, or this shirt's version (all white for dark/grey shirts, or another file)
+const whiteCache = new WeakMap();
+function whiteOf(c) {
+  // light parts → white thread, black outline/details → no thread (the shirt shows through)
+  if (whiteCache.has(c)) return whiteCache.get(c);
+  const o = document.createElement('canvas'); o.width = c.width; o.height = c.height;
+  const x = o.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0);
+  const d = x.getImageData(0, 0, o.width, o.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const lum = .299 * a[i] + .587 * a[i + 1] + .114 * a[i + 2]; const k = lum < 50 ? 0 : lum < 90 ? (lum - 50) / 40 : 1; a[i] = a[i + 1] = a[i + 2] = 255; a[i + 3] = a[i + 3] * k; }
+  x.putImageData(d, 0, 0); whiteCache.set(c, o); return o;
+}
+function logoFor(l, sp) {
+  const c = sp.logo && sp.logo.canvas; if (!c) return null;
+  if (l && l.logoMode === 'white') return whiteOf(c);
+  if (l && l.logoMode === 'file' && l.altLogo && l.altLogo.canvas) return l.altLogo.canvas;
+  return c;
+}
+function spotBox(sp, img, meta, sc, lgc) {
   const IW = img.naturalWidth, IH = img.naturalHeight, pl = PLACES[sp.place];
   let base = meta && meta.place && meta.place[sp.place];
   if (!base) { try { base = window.TBDAutoPlace && TBDAutoPlace.spot(img, sp.place); } catch (e) { base = null; } }
   base = base || pl;
-  const lg = sp.logo && sp.logo.canvas; if (!lg) return null;
+  const lg = lgc || (sp.logo && sp.logo.canvas); if (!lg) return null;
   const w = sp.wIn * sc.ppi, h = w * lg.height / lg.width;
   return { cx: base.cx * IW + sp.dx * sc.ppi, cy: base.cy * IH + sp.dy * sc.ppi, w, h };
 }
@@ -468,7 +485,7 @@ async function buildProof() {
     cx.fillStyle = '#1A1A1A'; cx.font = '600 46px ' + SYS; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
     cx.fillText(L.detail + ' · ' + L[sd] + ' · ' + L.code + ' ' + dl.code.toUpperCase() + ' · ' + titleCase(dl.color), px, py + 48, DW);
     if (!img) { cx.fillStyle = '#f4f6f9'; cx.fillRect(px, sy, side, side); cx.fillStyle = '#8a93a2'; cx.font = '400 40px ' + SYS; cx.textAlign = 'center'; cx.fillText('Sem foto (' + L[sd] + ')', px + side / 2, sy + side / 2); continue; }
-    const sc = scaleOf(dl.code, img), sps = spotsOn(sd), boxes = sps.map(sp => ({ sp, b: spotBox(sp, img, photoMeta[key], sc) })).filter(o => o.b);
+    const sc = scaleOf(dl.code, img), sps = spotsOn(sd), boxes = sps.map(sp => { const lg = logoFor(dl, sp); return { sp, lg, b: spotBox(sp, img, photoMeta[key], sc, lg) }; }).filter(o => o.b);
     // crop around the logos: at least 9" wide, with room around them
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     boxes.forEach(({ b }) => { bx0 = Math.min(bx0, b.cx - b.w / 2); bx1 = Math.max(bx1, b.cx + b.w / 2); by0 = Math.min(by0, b.cy - b.h / 2); by1 = Math.max(by1, b.cy + b.h / 2); });
@@ -477,13 +494,13 @@ async function buildProof() {
     const t = document.createElement('canvas'); t.width = Math.round(side); t.height = Math.round(side);
     const tc = t.getContext('2d', { willReadFrequently: true }); tc.fillStyle = '#fff'; tc.fillRect(0, 0, t.width, t.height); tc.imageSmoothingQuality = 'high';
     tc.drawImage(img, -sx0 * k, -sy0 * k, img.naturalWidth * k, img.naturalHeight * k);
-    boxes.forEach(({ b, sp }) => shadeLogo(tc, sp.logo.canvas, (b.cx - b.w / 2 - sx0) * k, (b.cy - b.h / 2 - sy0) * k, b.w * k, b.h * k, .7));
+    boxes.forEach(({ b, lg }) => shadeLogo(tc, lg, (b.cx - b.w / 2 - sx0) * k, (b.cy - b.h / 2 - sy0) * k, b.w * k, b.h * k, .7));
     cx.save(); cx.beginPath(); cx.roundRect(px, sy, side, side, 24); cx.clip(); cx.drawImage(t, px, sy); cx.restore();
     cx.strokeStyle = '#E8E8E8'; cx.lineWidth = 3; cx.beginPath(); cx.roundRect(px, sy, side, side, 24); cx.stroke();
     // measurements next to each logo
     boxes.forEach(({ b, sp }) => {
       const r = { x: px + (b.cx - b.w / 2 - sx0) * k, y: sy + (b.cy - b.h / 2 - sy0) * k, w: b.w * k, h: b.h * k };
-      dims(cx, r, sp, { x: px, y: sy, s: side });
+      dims(cx, r, sp, { x: px, y: sy, s: side }, b.h / b.w);
       hits.push({ sp, r, k, ppi: sc.ppi });
     });
   }
@@ -501,7 +518,7 @@ async function buildProof() {
       const t = document.createElement('canvas'); t.width = w; t.height = h; const tc = t.getContext('2d', { willReadFrequently: true });
       tc.imageSmoothingQuality = 'high'; tc.drawImage(v.img, 0, 0, w, h);
       const sc = scaleOf(v.l.code, v.img);
-      spotsOn(v.sd).forEach(sp => { const b = spotBox(sp, v.img, photoMeta[v.key], sc); if (b) shadeLogo(tc, sp.logo.canvas, (b.cx - b.w / 2) * sc0, (b.cy - b.h / 2) * sc0, b.w * sc0, b.h * sc0, .7); });
+      spotsOn(v.sd).forEach(sp => { const lg = logoFor(v.l, sp), b = spotBox(sp, v.img, photoMeta[v.key], sc, lg); if (b) shadeLogo(tc, lg, (b.cx - b.w / 2) * sc0, (b.cy - b.h / 2) * sc0, b.w * sc0, b.h * sc0, .7); });
       cx.drawImage(t, Math.round(x0 + (cellW - w) / 2), Math.round(y0 + (cellH - h) / 2));
     } else { cx.fillStyle = '#f4f6f9'; cx.fillRect(x0, y0, cellW, cellH); cx.fillStyle = '#8a93a2'; cx.font = '400 36px ' + SYS; cx.textAlign = 'center'; cx.fillText('Sem foto', x0 + cellW / 2, y0 + cellH / 2); }
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
@@ -533,8 +550,8 @@ function pill(cx, x, y, txt, anchor) {
   cx.fillStyle = '#051024'; cx.beginPath(); cx.roundRect(x - w / 2, y - h / 2, w, h, 31); cx.fill();
   cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, x, y + 2); cx.textBaseline = 'alphabetic';
 }
-function dims(cx, r, sp, P) {
-  const lg = sp.logo.canvas, hIn = sp.wIn * lg.height / lg.width, o = 46, tk = 16;
+function dims(cx, r, sp, P, aspect) {
+  const hIn = sp.wIn * aspect, o = 46, tk = 16;
   // width line above the logo (below if there is no room), height line to its right (left if no room)
   const yA = r.y - o > P.y + 40 ? r.y - o : r.y + r.h + o, right = r.x + r.w + o + 170 < P.x + P.s, xA = right ? r.x + r.w + o : r.x - o;
   cx.strokeStyle = '#41a9cc'; cx.lineWidth = 5; cx.beginPath();
@@ -662,15 +679,27 @@ function renderLines() {
     + '<td><input data-k="color" value="' + esc(l.color) + '" placeholder="Black" list="colorList-' + i + '"><datalist id="colorList-' + i + '">' + colorsOf(l.code).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></td>'
     + '<td class="q"><input data-k="qty" type="number" min="0" value="' + esc(l.qty) + '"></td>'
     + '<td class="z"><input data-k="sizes" value="' + esc(l.sizes || '') + '" placeholder="S × 4, M × 6"></td>'
+    + '<td class="lg"><select data-k="logoMode" title="Logo nesta camisa">' + [['', 'Original'], ['white', 'Todo branco'], ['file', l.altLogo ? 'Outro: ' + (l.altName || 'arquivo') : 'Outro arquivo…']].map(o => '<option value="' + o[0] + '"' + ((l.logoMode || '') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '</select></td>'
     + '<td class="s" id="ls-' + i + '">…</td><td class="d"><button class="x" data-rm="' + i + '" title="Remover">×</button></td></tr>').join('')
-    || '<tr><td colspan="6" class="hint" style="padding:8px 4px">Nenhuma camisa ainda. Puxe o pedido da Shopify ou adicione à mão.</td></tr>';
+    || '<tr><td colspan="7" class="hint" style="padding:8px 4px">Nenhuma camisa ainda. Puxe o pedido da Shopify ou adicione à mão.</td></tr>';
   S.lines.forEach((l, i) => lineStatus(l).then(h => { const el = $('ls-' + i); if (el) el.innerHTML = h; }));
   $('detailLine').innerHTML = linesOk().map((l, i) => '<option value="' + i + '"' + (i === S.detail ? ' selected' : '') + '>' + esc(l.code + ' · ' + titleCase(l.color)) + '</option>').join('');
   renderSizes();
 }
 function colorsOf(code) { const C = slugPart(code, true), s = new Set(); Object.entries(photoMeta).forEach(([k, m]) => { if (k.startsWith(C + '__') && m.color) s.add(m.color); }); return [...s]; }
 $('lBody').addEventListener('input', e => { const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.k) return; const l = S.lines[+tr.dataset.i]; l[e.target.dataset.k] = e.target.dataset.k === 'code' ? e.target.value.toUpperCase().trim() : e.target.value; redraw(); });
-$('lBody').addEventListener('change', e => { if (e.target.dataset.k === 'code' || e.target.dataset.k === 'color') renderLines(); });
+$('lBody').addEventListener('change', e => {
+  const k = e.target.dataset.k;
+  if (k === 'logoMode') { const l = S.lines[+e.target.closest('tr').dataset.i]; l.logoMode = e.target.value; if (l.logoMode === 'file' && !l.altLogo) { altFor = l; $('altFile').click(); } redraw(); return; }
+  if (k === 'code' || k === 'color') renderLines();
+});
+let altFor = null;
+$('altFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; const l = altFor; altFor = null; if (!l) return;
+  if (!f) { if (!l.altLogo) l.logoMode = ''; renderLines(); redraw(); return; }
+  try { l.altLogo = await logoFromBlob(f, f.name); l.altName = f.name; } catch (err) { alert('Não consegui abrir essa imagem.'); l.logoMode = ''; }
+  renderLines(); redraw();
+};
 $('lBody').addEventListener('click', e => { const i = e.target.dataset.rm; if (i == null) return; S.lines.splice(+i, 1); S.detail = 0; renderLines(); redraw(); });
 $('addLine').onclick = () => { S.lines.push({ id: uid(), code: '', color: '', qty: '', sizes: '' }); renderLines(); const r = $('lBody').querySelectorAll('input[data-k=code]'); if (r.length) r[r.length - 1].focus(); };
 $('detailLine').onchange = e => { S.detail = +e.target.value; redraw(); };
@@ -758,7 +787,7 @@ function renderText() {
   S.spots.filter(sp => sp.logo).forEach(sp => { const lg = sp.logo.canvas; out.push('• ' + spotName(sp) + ': ' + fmt(sp.wIn) + '" ' + L.w + ' × ' + fmt(sp.wIn * lg.height / lg.width) + '" ' + L.h); });
   if (lines.length) {
     out.push('');
-    lines.forEach(l => out.push('• ' + L.code + ' ' + l.code + ' · ' + titleCase(l.color) + (+l.qty ? ' · ' + L.pcs(+l.qty) : '') + (l.sizes ? ' (' + l.sizes + ')' : '')));
+    lines.forEach(l => out.push('• ' + L.code + ' ' + l.code + ' · ' + titleCase(l.color) + (+l.qty ? ' · ' + L.pcs(+l.qty) : '') + (l.sizes ? ' (' + l.sizes + ')' : '') + (l.logoMode === 'white' ? ' · ' + L.white : l.logoMode === 'file' && l.altLogo ? ' · ' + L.alt : '')));
     if (total) out.push(L.total(total));
   }
   out.push('', L.colors[S.method], L.check, '', L.approve);
@@ -772,7 +801,7 @@ $('copyWa').onclick = async () => { try { await navigator.clipboard.writeText($(
 let saveT = 0;
 function saveDraft() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, ...r }) => r) })); } catch (e) {} }, 400);
+  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, ...r }) => r), lines: S.lines.map(({ altLogo, ...r }) => ({ ...r, logoMode: r.logoMode === 'file' ? '' : r.logoMode })) })); } catch (e) {} }, 400);
 }
 function renderAll() { renderGroups(); $('oClient').value = S.client; $('oMethod').value = S.method; renderLines(); renderSpots(); redraw(); }
 (function init() {
