@@ -809,7 +809,7 @@ async function readSizeChart() {
     if (err) throw new Error(err);
     if (!siteDraft || siteDraft.code !== code) return;
     siteDraft.table = data.table; siteDraft.tableMsg = data.notes || "";
-  } catch (e) { if (siteDraft && siteDraft.code === code) siteDraft.tableMsg = "Couldn't read the table: " + (e.message || e) + ". The site will show the photo."; }
+  } catch (e) { if (siteDraft && siteDraft.code === code) siteDraft.tableMsg = "Couldn't read the table: " + String(e.message || e).replace(/\.+$/, "") + ". The site will show the photo."; }
   if (siteDraft && siteDraft.code === code) { siteDraft.reading = false; const el = q("siteChart"); if (el) el.innerHTML = sizeChartHTML(); }
 }
 function pickSizeChart(inp) {
