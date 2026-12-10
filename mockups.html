@@ -184,7 +184,7 @@
   }
 
   // ---------- Branded frame (same on every material) ----------
-  function drawBrandedFrame(x, title, right) {
+  function drawBrandedFrame(x, title, right, product) {
     x.fillStyle = '#f0f0f0';
     x.fillRect(0, 0, CW, CH);
     const grad = x.createLinearGradient(0, 0, CW, 0);
@@ -204,7 +204,15 @@
     x.font = `400 ${20 * S}px Poppins`;
     x.fillStyle = '#999999';
     x.textAlign = 'right';
-    x.fillText(right || 'For review only', 1160 * S, 36 * S);
+    const rt = right || 'For review only';
+    x.fillText(rt, 1160 * S, 36 * S);
+    if (product) {                                       // product name + size, left of "For review only"
+      const px = 1160 * S - x.measureText(rt).width - 14 * S;
+      x.fillText('·', px, 36 * S);
+      x.font = `600 ${20 * S}px Poppins`;
+      x.fillStyle = '#051024';
+      x.fillText(product, px - 14 * S, 36 * S);
+    }
 
     x.fillStyle = '#051024';
     x.fillRect(0, FOOTER_TOP, CW, 80 * S);
@@ -1049,7 +1057,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     updateTabs();
     if (tab === 'report') { drawReport(); return; }
-    drawBrandedFrame(ctx);
+    drawBrandedFrame(ctx, null, null, `${p.name} · ${sizeLabel(p, dims(p, s))}`);
     (SPECIAL[s.style] || renderProducts)(p, s);
     ctx.clearRect(0, HEADER_TOP, CW, ZONE_H);
     ctx.drawImage(zc, 0, HEADER_TOP);
