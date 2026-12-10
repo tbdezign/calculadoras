@@ -326,11 +326,12 @@ function measure(img) {
     for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (solid[y * W + xx]) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     let light = false, m = solid;
     if (x1 > 0) {
-      // shirt color = middle of the garment; white shirts on white: use it with a tolerance
+      // shirt color = middle of the garment
       const rs = [], gs = [], bs = [];
       for (let y = Math.round(y0 + (y1 - y0) * .45); y < y0 + (y1 - y0) * .75; y += 2) for (let xx = Math.round(x0 + (x1 - x0) * .38); xx < x0 + (x1 - x0) * .62; xx += 2) { const i = (y * W + xx) * 4; rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]); }
       const med = a => a.sort((p, q) => p - q)[a.length >> 1], R = med(rs), G = med(gs), B = med(bs);
-      light = R * .3 + G * .59 + B * .11 > 200;
+      // only a white (or almost white) shirt on white can't be outlined; light colors like safety green can
+      light = R > 225 && G > 225 && B > 225;
       if (!light) { const T2 = 95 * 95; m = new Uint8Array(n); for (let i = 0; i < n; i++) if (solid[i]) { const dr = d[i * 4] - R, dg = d[i * 4 + 1] - G, db = d[i * 4 + 2] - B; m[i] = dr * dr + dg * dg + db * db < T2; } }
     }
     if (!light && x1 > 0) {
