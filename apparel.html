@@ -744,7 +744,7 @@ TBDCloud.onLoad(async () => {
 function siteBoxHTML(code) {
   const sp = siteProducts[code] || {};
   if (!siteDraft || siteDraft.code !== code) {
-    siteDraft = { code, colors: (sp.colors || []).map(c => ({ ...c })), sizeChart: sp.sizeChart || "", newChart: null, main: sp.mainColor || "" };
+    siteDraft = { code, colors: (sp.colors || []).map(c => ({ ...c })), sizeChart: sp.sizeChart || "", newChart: null, main: sp.mainColor || "", table: sp.sizeTable || null, tableMsg: "" };
     // colors that already have photos (e.g. added in a quote) join the list, unchecked for the site; saved with the product
     savedColors(code).forEach(color => {
       if (siteDraft.colors.some(c => (c.name || "").trim().toLowerCase() === color.toLowerCase())) return;
@@ -767,7 +767,6 @@ function siteBoxHTML(code) {
     + '<label class="lbl">Colors on the site (only high-stock ones · uncheck to hide one that is running low)</label>'
     + copyColorsHTML(code)
     + '<div id="siteColors">' + siteColorsHTML() + '</div>'
-    + (sp.sizeTable ? '<div class="panel-note" style="margin-top:10px">✓ Size table on file (' + sp.sizeTable.cols.join(" · ") + '). The site shows it as a table; a photo below is only used if there is no table.</div>' : '')
     + '<label class="lbl" style="margin-top:10px">Size chart (a photo or screenshot from the supplier\'s site)</label><div id="siteChart">' + sizeChartHTML() + '</div></div>';
 }
 function sizeChartHTML() {
@@ -778,12 +777,46 @@ function sizeChartHTML() {
     + (has ? '<img src="' + esc(siteDraft.chartUrl || "") + '" alt="" style="max-height:70px;max-width:160px;border:1px solid #ddd;border-radius:6px;background:#fff">' : '')
     + '<label class="mk-link" style="cursor:pointer">' + (has ? 'Change' : '+ Add size chart') + '<input type="file" accept="image/*" hidden onchange="pickSizeChart(this)"></label>'
     + (has ? '<button class="mk-link" onclick="siteDraft.newChart=null;siteDraft.sizeChart=\'\';siteDraft.chartUrl=null;q(\'siteChart\').innerHTML=sizeChartHTML()">Remove</button>' : '')
-    + '</div>';
+    + (has && !siteDraft.reading ? '<button class="mk-link" onclick="readSizeChart()">' + (siteDraft.table ? 'Read the table again' : 'Turn the photo into the site table') + '</button>' : '')
+    + '</div>' + sizeTableHTML();
+}
+// The size table the site shows (same look on every product). Read from the size chart photo by the AI (spec-reader, mode sizetable).
+function sizeTableHTML() {
+  const t = siteDraft.table, m = siteDraft.tableMsg ? '<div class="panel-note" style="margin-top:6px">' + esc(siteDraft.tableMsg) + '</div>' : '';
+  if (siteDraft.reading) return '<div class="panel-note" style="margin-top:8px">Reading the size chart…</div>';
+  if (!t) return m;
+  return '<div style="overflow-x:auto;margin-top:8px"><table class="tbl-mini" style="border-collapse:collapse;font-size:12px"><tr><th></th>' + t.cols.map(c => '<th style="padding:3px 8px;background:#051024;color:#fff">' + esc(c) + '</th>').join('') + '</tr>'
+    + t.rows.map(r => '<tr><th style="text-align:left;padding:3px 8px;white-space:nowrap">' + esc(r.label) + '</th>' + r.values.map(v => '<td style="padding:3px 8px;border-top:1px solid #eee;text-align:center;white-space:nowrap">' + esc(v) + '</td>').join('') + '</tr>').join('')
+    + '</table></div><div class="panel-note" style="margin-top:6px">✓ The site shows this table (the photo is only used if there is no table). Check the numbers against the photo, then Save. '
+    + '<button class="mk-link" onclick="siteDraft.table=null;siteDraft.tableMsg=\'Table removed: the site will show the photo.\';q(\'siteChart\').innerHTML=sizeChartHTML()">Remove table</button></div>' + m;
+}
+async function chartDataUrl() {
+  let blob = siteDraft.newChart;
+  if (!blob && siteDraft.sizeChart) { const r = await TBDCloud.sb.storage.from("photos").download(siteDraft.sizeChart); if (r.error) throw r.error; blob = r.data; }
+  if (!blob) throw new Error("no photo");
+  const img = await loadImage(URL.createObjectURL(blob)), k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.9);
+}
+async function readSizeChart() {
+  if (!siteDraft) return;
+  if (!TBDCloud.loggedIn) { siteDraft.tableMsg = "Log in at the top first."; q("siteChart").innerHTML = sizeChartHTML(); return; }
+  const code = siteDraft.code; siteDraft.reading = true; siteDraft.tableMsg = ""; q("siteChart").innerHTML = sizeChartHTML();
+  try {
+    const { data, error } = await TBDCloud.sb.functions.invoke("spec-reader", { body: { mode: "sizetable", images: [await chartDataUrl()] } });
+    let err = data && data.error; if (error && !err) { try { err = (await error.context.json()).error; } catch (e) { err = error.message; } }
+    if (err) throw new Error(err);
+    if (!siteDraft || siteDraft.code !== code) return;
+    siteDraft.table = data.table; siteDraft.tableMsg = data.notes || "";
+  } catch (e) { if (siteDraft && siteDraft.code === code) siteDraft.tableMsg = "Couldn't read the table: " + (e.message || e) + ". The site will show the photo."; }
+  if (siteDraft && siteDraft.code === code) { siteDraft.reading = false; const el = q("siteChart"); if (el) el.innerHTML = sizeChartHTML(); }
 }
 function pickSizeChart(inp) {
   const f = inp.files && inp.files[0]; if (!f || !siteDraft) return;
   siteDraft.newChart = f; siteDraft.chartUrl = URL.createObjectURL(f);
   q("siteChart").innerHTML = sizeChartHTML();
+  readSizeChart();
 }
 // Copy colors from another style (same brand listed first); only adds colors this one doesn't have yet.
 function brandOf(code) { const p = cats.silk[code] || cats.dtf[code] || cats.emb[code]; return p ? String(p.name).trim().split(/\s+/)[0].toLowerCase() : ""; }
@@ -860,10 +893,11 @@ async function saveSiteForm(code) {
     o.sizeChart = chartPath; o.sizeChartAt = Date.now(); siteDraft.newChart = null;
   } else if (siteDraft.sizeChart) { o.sizeChart = siteDraft.sizeChart; if ((siteProducts[code] || {}).sizeChartAt) o.sizeChartAt = siteProducts[code].sizeChartAt; }
   else if ((siteProducts[code] || {}).sizeChart) { delete o.sizeChart; delete o.sizeChartAt; await TBDCloud.write(sb => sb.storage.from("photos").remove([siteProducts[code].sizeChart])); }
+  if (siteDraft.table) o.sizeTable = siteDraft.table; else delete o.sizeTable;
   const show = q("pf_site_show").checked;
   const old = siteProducts[code];
   if (!o.bestFor) delete o.bestFor;
-  if (!old && !show && !o.type && !o.fit && !o.material && !o.bestFor && !o.colors.length && !o.sizeChart) return true;
+  if (!old && !show && !o.type && !o.fit && !o.material && !o.bestFor && !o.colors.length && !o.sizeChart && !o.sizeTable) return true;
   const next = { show, ...o };
   if (old && JSON.stringify(old) === JSON.stringify(next)) return true;
   if (!await TBDCloud.write(sb => sb.from("site_products").upsert({ key: code, show, data: o }))) return false;

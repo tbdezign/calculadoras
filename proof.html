@@ -304,7 +304,7 @@ function photoImg(key) {
 function inches(v) { const m = String(v || '').trim().match(/^(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?$/); return m ? +m[1] + (m[2] ? +m[2] / +m[3] : 0) : 0; }
 function tableVal(code, kind) {
   const t = sizeTables[String(code).toUpperCase()]; if (!t || !t.cols) return 0;
-  const row = (t.rows || []).find(r => kind === 'chest' ? /chest/i.test(r.label) : /body length|^length/i.test(r.label)); if (!row) return 0;
+  const row = (t.rows || []).find(r => kind === 'chest' ? /chest|bust/i.test(r.label) && !/around/i.test(r.label) : /body length|^length/i.test(r.label)); if (!row) return 0;
   let i = t.cols.findIndex(c => String(c).toUpperCase() === S.refSize);
   if (i < 0) i = Math.floor(t.cols.length / 2);
   return inches(row.values[i]);

@@ -50,6 +50,40 @@ const TOOL = {
   },
 };
 
+// ── size chart photo → the site's size table { cols: ["S","M",…], rows: [{ label, values }] } ──
+const SIZE_TOOL = {
+  name: "size_table",
+  description: "The garment size chart in the screenshot, as a table.",
+  input_schema: {
+    type: "object",
+    properties: {
+      cols: { type: "array", items: { type: "string" }, description: "Size columns from smallest to largest, written as 2XS, XS, S, M, L, XL, 2XL, 3XL, 4XL, 5XL, 6XL (XXL → 2XL, XXXL → 3XL, 2X → 2XL). Adult letter sizes only." },
+      rows: { type: "array", description: "One row per measurement, in the order shown.", items: { type: "object", properties: {
+        label: S("Measurement name in English, short, e.g. 'Body length', 'Chest width (laid flat)', 'Sleeve length'. Use exactly 'Chest width (laid flat)' for the chest/bust/body width measured across one side, and 'Chest (around)' if the chart gives the full circumference instead. Keep other rows (e.g. 'Numeric size') as named."),
+        values: { type: "array", items: { type: "string" }, description: "One value per size column, in inches as shown, with fractions written like '22 1/2' (no units, no quote marks). Empty string if missing." },
+      }, required: ["label", "values"] } },
+      notes: S("Anything uncertain (e.g. 'chart is in cm, converted'), in Portuguese, one short sentence. Empty if nothing."),
+    },
+    required: ["cols", "rows"],
+  },
+};
+const SIZE_NORM: Record<string, string> = { XXS: "2XS", "2X-SMALL": "2XS", XXL: "2XL", "2X": "2XL", XXXL: "3XL", "3X": "3XL", XXXXL: "4XL", "4X": "4XL", "5X": "5XL", "6X": "6XL", SM: "S", SMALL: "S", MD: "M", MED: "M", MEDIUM: "M", LG: "L", LARGE: "L", XLG: "XL" };
+async function sizeTable(content: any[]) {
+  content.push({ type: "text", text: "This is a garment size chart from a supplier (S&S Activewear, SanMar, the brand…). Copy it with size_table exactly as shown; never invent numbers. If the chart is in centimeters, convert to inches (to the nearest 1/4) and say so in notes." });
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": AI_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 2000, tools: [SIZE_TOOL], tool_choice: { type: "tool", name: "size_table" }, messages: [{ role: "user", content }] }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) return json({ error: "AI " + r.status + ": " + String((j.error && j.error.message) || "").slice(0, 200) }, 502);
+  const t = ((j.content || []).find((c: any) => c.type === "tool_use") || {}).input;
+  if (!t || !Array.isArray(t.cols) || !t.cols.length || !Array.isArray(t.rows) || !t.rows.length) return json({ error: "Couldn't read a size table in this picture." }, 422);
+  const cols = t.cols.slice(0, 12).map((c: unknown) => { const k = String(c || "").trim().toUpperCase().replace(/\s+/g, ""); return SIZE_NORM[k] || k; });
+  const rows = t.rows.slice(0, 10).map((r: any) => ({ label: String(r.label || "").trim().slice(0, 60), values: cols.map((_: string, i: number) => String((r.values || [])[i] ?? "").replace(/["”″]/g, "").trim().slice(0, 20)) })).filter((r: any) => r.label);
+  return json({ ok: true, table: { cols, rows }, notes: String(t.notes || "").slice(0, 300) });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "use POST" }, 405);
@@ -61,6 +95,7 @@ Deno.serve(async (req) => {
   if (!imgs.length && !text) return json({ error: "Paste a screenshot first." }, 400);
   const cats = body.categories && typeof body.categories === "object" ? JSON.stringify(body.categories).slice(0, 3000) : "{}";
   const content: any[] = imgs.map((m: any) => ({ type: "image", source: { type: "base64", media_type: m[1], data: m[2] } }));
+  if (body.mode === "sizetable") { if (!imgs.length) return json({ error: "Add the size chart picture first." }, 400); return await sizeTable(content); }
   content.push({ type: "text", text:
     "These are screenshots from a trade printer / vendor (product page, price table or quote). TBDezign resells this product. " +
     "Fill the pricing calculator with fill_product. Read prices exactly as shown; never invent prices or quantities that are not visible. " +
