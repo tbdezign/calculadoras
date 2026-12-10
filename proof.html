@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>TBDezign Final Proof</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: Poppins, -apple-system, 'Segoe UI', system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; color: #051024; background: #fff; line-height: 1.5; }
+  h1 { font-family: Montserrat, Poppins, sans-serif; font-size: 22px; letter-spacing: -0.3px; }
+  .subtitle { font-size: 13px; color: #6b7280; margin-bottom: 20px; }
+  .back { font-size: 12px; color: #1a7698; text-decoration: none; }
+  .card { background: #fafafa; border-radius: 12px; padding: 16px 18px; margin-bottom: 14px; }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 10px; }
+  .card .hint { font-size: 12px; color: #8a93a2; margin-top: 6px; }
+  label.f { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 3px; }
+  input, select, textarea { font: inherit; font-size: 14px; padding: 7px 9px; border: 1px solid #dcdfe4; border-radius: 8px; background: #fff; color: #051024; min-width: 0; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #41a9cc; }
+  @media (max-width: 1024px) { input, select, textarea { font-size: 16px; } }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .grow { flex: 1; min-width: 180px; }
+  button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 8px; border: 1px solid #dcdfe4; background: #fff; color: #051024; cursor: pointer; }
+  button:hover { border-color: #999; }
+  button.primary { background: #051024; color: #fff; border-color: #051024; }
+  button.link { border: none; background: none; color: #1a7698; padding: 4px 0; text-decoration: underline; font-weight: 500; }
+  button.x { border: none; background: none; color: #aaa; font-size: 18px; padding: 2px 6px; }
+  button.x:hover { color: #dc2626; }
+  button:disabled { opacity: .5; cursor: default; }
+  .num { width: 84px; }
+  .seg { display: inline-flex; border: 1px solid #dcdfe4; border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 6px 12px; }
+  .seg button.on { background: #051024; color: #fff; }
+  .chk { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #555; cursor: pointer; }
+  .msg { font-size: 12px; margin-top: 8px; color: #6b7280; }
+  .msg.err { color: #dc2626; }
+  table.lines { width: 100%; border-collapse: collapse; }
+  table.lines th { font-size: 11px; color: #8a93a2; text-transform: uppercase; letter-spacing: .4px; text-align: left; padding: 0 4px 4px; font-weight: 600; }
+  table.lines td { padding: 3px 4px; vertical-align: middle; }
+  table.lines input { width: 100%; }
+  table.lines td.c { width: 110px; } table.lines td.q { width: 70px; } table.lines td.d { width: 34px; }
+  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; }
+  .ok { color: #2f5410; } .warn { color: #b45309; } .bad { color: #dc2626; }
+  .spot { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .spot .row { margin-top: 6px; }
+  .stage { background: #eef1f4; border-radius: 10px; overflow: hidden; touch-action: none; }
+  .stage canvas { display: block; width: 100%; height: auto; }
+  textarea#wa { width: 100%; min-height: 280px; font-size: 13px; line-height: 1.5; }
+  @media (max-width: 640px) { table.lines thead { display: none; } table.lines tr { display: grid; grid-template-columns: 1fr 1fr 70px 34px; gap: 4px; padding: 6px 0; border-bottom: 1px solid #eee; } table.lines td.s, table.lines td.z { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+
+<div style="display:flex;justify-content:space-between;align-items:center"><a class="back" href="index.html">← Ferramentas</a><button class="link" id="newProof">Nova prova</button></div>
+<h1>Final Proof</h1>
+<p class="subtitle">Prova final de camisas: puxa o pedido da Shopify, usa as fotos da Apparel Quotes e põe o logo no tamanho real de impressão.</p>
+
+<div class="card">
+  <h3>Pedido</h3>
+  <div class="row">
+    <label class="f">Nº do pedido Shopify<input id="oNum" placeholder="1045 ou D12" style="width:150px"></label>
+    <button class="primary" id="oLoad">Puxar da Shopify</button>
+    <label class="f grow">Cliente<input id="oClient" placeholder="Nome do cliente ou empresa"></label>
+    <label class="f" id="oGroupWrap" hidden>Parte do pedido<select id="oGroup"></select></label>
+    <label class="f">Decoração<select id="oMethod"><option value="emb">Bordado</option><option value="silk">Silk Screen</option><option value="dtf">DTF</option></select></label>
+  </div>
+  <div class="msg" id="oMsg"></div>
+</div>
+
+<div class="card">
+  <h3>Camisas</h3>
+  <table class="lines">
+    <thead><tr><th>Código</th><th>Cor</th><th>Qtd</th><th>Tamanhos</th><th>Foto e escala</th><th></th></tr></thead>
+    <tbody id="lBody"></tbody>
+  </table>
+  <div class="row" style="margin-top:8px;justify-content:space-between">
+    <button class="link" id="addLine">+ Adicionar camisa</button>
+    <label class="f">Escala pelo tamanho<select id="refSize"></select></label>
+  </div>
+  <p class="hint">A escala vem da tabela de medidas do modelo (peito laid flat) e do contorno da camisa na foto. As fotos são as mesmas da Apparel Quotes (Photo library).</p>
+</div>
+
+<div class="card">
+  <h3>Logos e tamanho de impressão</h3>
+  <div id="spots"></div>
+  <button class="link" id="addSpot">+ Adicionar posição</button>
+  <input type="file" id="logoFile" accept="image/*" hidden>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <h3 style="margin:0">Prova</h3>
+    <div class="row">
+      <label class="f">Detalhe de perto<select id="detailLine"></select></label>
+      <button id="pCopy">Copiar imagem</button>
+      <button class="primary" id="pSave">Baixar PNG</button>
+    </div>
+  </div>
+  <div class="stage"><canvas id="pv" width="1920" height="1080" tabindex="0" aria-label="Prévia da prova"></canvas></div>
+  <p class="hint">Arraste o logo no detalhe de perto para ajustar a posição (vale para todas as camisas). Setas do teclado: 0.1" (Shift: 1").</p>
+  <div class="msg" id="pMsg"></div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <h3 style="margin:0">Mensagem pro cliente</h3>
+    <div class="row">
+      <div class="seg" id="langSeg"><button data-l="pt">PT</button><button data-l="en">EN</button><button data-l="es">ES</button></div>
+      <button class="primary" id="copyWa">Copiar texto</button>
+    </div>
+  </div>
+  <textarea id="wa" spellcheck="false"></textarea>
+</div>
+
+<!-- ═══ TBDezign Cloud (Supabase): login + shared product database ═══ -->
+<style>
+  #tbdCloud { position: sticky; top: 0; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin: -24px -16px 16px; background: #051024; color: #fff; font: 13px Poppins, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; border-bottom: 4px solid transparent; border-image: linear-gradient(90deg, #91bc4d, #41a9cc, #b5b5f7) 1; }
+  #tbdCloud .tc-logo { height: 12px; width: auto; filter: brightness(0) invert(1); margin-right: 6px; flex: none; }
+  #tbdCloud .tc-msg { color: #b9c7d6 !important; }
+  #tbdCloud button { background: #fff; color: #051024; }
+  #tbdCloud button.tc-ghost { color: #b9c7d6; border-color: #2a3b55; }
+  #tbdCloud input { background: #0d1f3c; border-color: #2a3b55; }
+  #tbdCloud .tc-dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; flex: none; }
+  #tbdCloud.ok .tc-dot { background: #4ade80; }
+  #tbdCloud.warn .tc-dot { background: #fbbf24; }
+  #tbdCloud .tc-msg { flex: 1; min-width: 160px; color: #ddd; }
+  #tbdCloud input { padding: 6px 8px; border-radius: 6px; border: 1px solid #444; background: #262626; color: #fff; font: inherit; min-width: 0; width: 170px; }
+  #tbdCloud button { padding: 6px 12px; border-radius: 6px; border: none; background: #fff; color: #1A1A1A; font: inherit; font-weight: 600; cursor: pointer; }
+  #tbdCloud button.tc-ghost { background: transparent; color: #bbb; border: 1px solid #444; }
+  #tbdCloud form { display: flex; gap: 6px; flex-wrap: wrap; }
+  @media (max-width: 520px) { #tbdCloud input { width: 100%; } #tbdCloud form { width: 100%; } }
+</style>
+<div id="tbdCloud"><img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">Conectando…</span></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+window.TBDCloud = (function () {
+  const SB_URL = "https://fipimpagtmdhuznclqdn.supabase.co";
+  const SB_KEY = "sb_publishable_dvFXA862qt2K3RvnHw03wg_PMZzo5Ch";
+  const bar = document.getElementById("tbdCloud");
+  const body = document.body; body.insertBefore(bar, body.firstChild);
+  let sb = null, user = null, lastSync = null, pending = 0, lastErr = "", lastAlert = 0;
+  const handlers = [];
+  try { if (window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "tbd-cloud-auth" } }); } catch (e) { sb = null; }
+
+  function esc(s) { const d = document.createElement("div"); d.textContent = s == null ? "" : s; return d.innerHTML; }
+  function time(d) { return d ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""; }
+  function render() {
+    bar.className = "";
+    if (!sb) { bar.className = "warn"; bar.innerHTML = '<img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">Sem conexão com o banco (verifique a internet e recarregue). Usando a cópia salva neste navegador; produtos não podem ser editados.</span>'; return; }
+    if (!user) {
+      bar.className = "warn";
+      bar.innerHTML = '<img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">' + (lastErr ? esc(lastErr) : "Entre para carregar e salvar os produtos.") + '</span>'
+        + '<form id="tcForm"><input id="tcEmail" type="email" autocomplete="username" placeholder="Email" value="info@tbdezign.com"><input id="tcPass" type="password" autocomplete="current-password" placeholder="Senha"><button type="submit">Entrar</button></form>';
+      document.getElementById("tcForm").onsubmit = async e => {
+        e.preventDefault(); lastErr = "";
+        const btn = e.target.querySelector("button"); btn.disabled = true; btn.textContent = "Entrando…";
+        const { error } = await sb.auth.signInWithPassword({ email: document.getElementById("tcEmail").value.trim(), password: document.getElementById("tcPass").value });
+        if (error) { lastErr = /invalid/i.test(error.message) ? "Email ou senha incorretos." : "Não foi possível entrar: " + error.message; render(); }
+      };
+      return;
+    }
+    bar.className = lastErr ? "warn" : "ok";
+    const status = lastErr ? esc(lastErr) : pending ? "Salvando…" : lastSync ? "Sincronizado " + time(lastSync) : "Carregando produtos…";
+    bar.innerHTML = '<img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">' + esc(user.email) + ' · ' + status + '</span><button class="tc-ghost" id="tcReload">Atualizar</button><button class="tc-ghost" id="tcOut">Sair</button>';
+    document.getElementById("tcOut").onclick = async () => { await sb.auth.signOut(); };
+    document.getElementById("tcReload").onclick = () => scheduleLoad();
+  }
+
+  let loadTimer = null;
+  function scheduleLoad() { clearTimeout(loadTimer); loadTimer = setTimeout(load, 0); }
+  async function load() {
+    if (!sb || !user) return;
+    lastErr = ""; render();
+    for (const h of handlers) {
+      try { await h(); } catch (e) { lastErr = "Erro ao carregar produtos: " + (e.message || e); }
+    }
+    if (!lastErr) lastSync = new Date();
+    render();
+  }
+
+  // Run a write; shows status and errors in the bar. Returns true on success.
+  async function write(fn) {
+    if (!sb || !user) { lastErr = "Entre (login) para salvar produtos."; render(); if (Date.now() - lastAlert > 5000) { lastAlert = Date.now(); alert("Você precisa entrar (login) no topo da página para salvar produtos."); } return false; }
+    pending++; render();
+    try {
+      const res = await fn(sb);
+      if (res && res.error) throw res.error;
+      lastSync = new Date(); lastErr = ""; return true;
+    } catch (e) {
+      lastErr = "Não salvou: " + (e.message || e) + ". Verifique a internet e tente de novo."; return false;
+    } finally { pending--; render(); }
+  }
+
+  if (sb) {
+    sb.auth.onAuthStateChange((event, session) => {
+      const was = user && user.email;
+      user = session ? session.user : null;
+      render();
+      if (user && was !== user.email) scheduleLoad();
+    });
+  }
+  render();
+
+  // Reload when coming back to the tab after a while (picks up changes made on another device)
+  let lastFocus = Date.now();
+  window.addEventListener("focus", () => { if (Date.now() - lastFocus > 60000) scheduleLoad(); lastFocus = Date.now(); });
+  window.addEventListener("blur", () => { lastFocus = Date.now(); });
+
+  return {
+    get sb() { return sb; },
+    get user() { return user; },
+    get loggedIn() { return !!(sb && user); },
+    onLoad(fn) { handlers.push(fn); if (sb && user) scheduleLoad(); },
+    write, load,
+  };
+})();
+</script>
+<!-- ═══ end TBDezign Cloud ═══ -->
+
+<script src="site/autoplace.js"></script>
+<script>
+// ════════════════════════════════════════════
+// FINAL PROOF — shirts from a Shopify order, garment photos from the Apparel Quotes library,
+// logo at its real print size (scale from the style's size table + the shirt outline in the photo).
+// ════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const DRAFT_KEY = 'tbdezign-proof-draft', LANG_KEY = 'tbdezign-proof-lang';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => String(+(+n || 0).toFixed(2));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function slugPart(s, upper) { s = String(s || '').trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); return upper ? s.toUpperCase() : s.toLowerCase(); }
+function photoKey(code, color, side) { return slugPart(code, true) + '__' + slugPart(color) + '__' + side; }
+const titleCase = s => String(s || '').replace(/\b\w/g, c => c.toUpperCase());
+const loadImage = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+
+// placements: same ids and default spots as Apparel Quotes
+const PLACES = {
+  lc: { side: 'front', w: 3.5, cx: .63, cy: .34 }, cc: { side: 'front', w: 4, cx: .50, cy: .33 },
+  mf: { side: 'front', w: 8, cx: .50, cy: .44 }, ff: { side: 'front', w: 10, cx: .50, cy: .47 },
+  fb: { side: 'back', w: 11, cx: .50, cy: .42 }, bn: { side: 'back', w: 3, cx: .50, cy: .20 },
+};
+const L10N = {
+  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura',
+        place: { lc: 'peito esquerdo', cc: 'centro do peito', mf: 'centro da frente', ff: 'frente inteira', fb: 'costas', bn: 'nuca' },
+        method: { emb: 'Bordado', silk: 'Silk Screen', dtf: 'DTF' },
+        foot: 'Medidas reais de impressão, em polegadas. Confira tamanho, posição e ortografia antes de aprovar.',
+        hi: c => 'Olá' + (c ? ', ' + c : '') + '! Segue a prova final do seu pedido para aprovação.',
+        sizes: 'Tamanhos', total: n => 'Total: ' + n + ' peças',
+        colors: { emb: 'As cores da linha seguem a cartela disponível. Detalhes muito finos podem ser simplificados no bordado.', silk: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa do silk screen e do tecido.', dtf: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa da impressão e do tecido.' },
+        check: 'Confira tamanho, posição e ortografia. Depois da aprovação o pedido vai para produção e não dá mais para alterar.',
+        approve: 'Está tudo certo? É só responder "Aprovado" que já mandamos para produção.' },
+  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall',
+        place: { lc: 'left chest', cc: 'center chest', mf: 'center front', ff: 'full front', fb: 'back', bn: 'back neck' },
+        method: { emb: 'Embroidery', silk: 'Screen print', dtf: 'DTF print' },
+        foot: 'Real print sizes, in inches. Please check size, placement and spelling before approving.',
+        hi: c => 'Hi' + (c ? ' ' + c : '') + '! Here is the final proof of your order for approval.',
+        sizes: 'Sizes', total: n => 'Total: ' + n + ' pcs',
+        colors: { emb: 'Thread colors follow the available thread chart. Very fine details may be simplified in embroidery.', silk: 'Colors on screen are digital. The printed shade may vary slightly due to screen printing and the fabric.', dtf: 'Colors on screen are digital. The printed shade may vary slightly due to printing and the fabric.' },
+        check: 'Please check size, placement and spelling. Once approved, the order goes to production and can no longer be changed.',
+        approve: 'All good? Just reply "Approved" and we will send it to production.' },
+  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto',
+        place: { lc: 'pecho izquierdo', cc: 'centro del pecho', mf: 'centro del frente', ff: 'frente completo', fb: 'espalda', bn: 'nuca' },
+        method: { emb: 'Bordado', silk: 'Serigrafía', dtf: 'DTF' },
+        foot: 'Medidas reales de impresión, en pulgadas. Revise tamaño, posición y ortografía antes de aprobar.',
+        hi: c => '¡Hola' + (c ? ', ' + c : '') + '! Le enviamos la prueba final de su pedido para aprobación.',
+        sizes: 'Tallas', total: n => 'Total: ' + n + ' piezas',
+        colors: { emb: 'Los colores del hilo siguen la carta disponible. Los detalles muy finos pueden simplificarse en el bordado.', silk: 'Los colores en pantalla son digitales. El tono impreso puede variar un poco por la serigrafía y la tela.', dtf: 'Los colores en pantalla son digitales. El tono impreso puede variar un poco por la impresión y la tela.' },
+        check: 'Revise tamaño, posición y ortografía. Después de aprobar, el pedido pasa a producción y ya no se puede cambiar.',
+        approve: '¿Todo bien? Solo responda "Aprobado" y lo enviamos a producción.' },
+};
+
+// ── state ──
+let S = { orderName: '', client: '', method: 'emb', lang: 'pt', refSize: 'L', detail: 0, lines: [], spots: [], files: [] };
+let photoMeta = {}, sizeTables = {}, names = {}, brandImg = null, loaded = false;
+const imgCache = {}, logoCache = {};
+const T = () => L10N[S.lang] || L10N.pt;
+
+// ── data from the database (same tables as Apparel Quotes) ──
+TBDCloud.onLoad(async () => {
+  const sb = TBDCloud.sb;
+  const [ph, sp, ap] = await Promise.all([
+    sb.from('garment_photos').select('key,meta').limit(10000),
+    sb.from('site_products').select('key,data').limit(2000),
+    sb.from('apparel_products').select('code,data').limit(5000),
+  ]);
+  if (ph.error) throw ph.error;
+  photoMeta = {}; (ph.data || []).forEach(r => { if (!r.key.startsWith('__')) photoMeta[r.key] = r.meta || {}; });
+  sizeTables = {}; (sp.data || []).forEach(r => { if (r.data && r.data.sizeTable) sizeTables[String(r.key).toUpperCase()] = r.data.sizeTable; });
+  names = {}; (ap.data || []).forEach(r => { if (r.data && r.data.name) names[String(r.code).toUpperCase()] = r.data.name; });
+  if (!brandImg) { const b = await sb.storage.from('photos').download('__brand__.img'); if (!b.error) brandImg = await loadImage(URL.createObjectURL(b.data)).catch(() => null); }
+  loaded = true; renderLines(); renderSizes(); redraw();
+});
+function photoImg(key) {
+  if (!photoMeta[key] || !TBDCloud.loggedIn) return Promise.resolve(null);
+  if (!imgCache[key]) imgCache[key] = TBDCloud.sb.storage.from('photos').download(key + '.img')
+    .then(r => { if (r.error) throw r.error; return loadImage(URL.createObjectURL(r.data)); })
+    .catch(() => { delete imgCache[key]; return null; });
+  return imgCache[key];
+}
+
+// ── size table: "22 1/2" → 22.5 ──
+function inches(v) { const m = String(v || '').trim().match(/^(\d+(?:\.\d+)?)(?:\s+(\d+)\/(\d+))?$/); return m ? +m[1] + (m[2] ? +m[2] / +m[3] : 0) : 0; }
+function tableVal(code, kind) {
+  const t = sizeTables[String(code).toUpperCase()]; if (!t || !t.cols) return 0;
+  const row = (t.rows || []).find(r => kind === 'chest' ? /chest/i.test(r.label) : /body length|^length/i.test(r.label)); if (!row) return 0;
+  let i = t.cols.findIndex(c => String(c).toUpperCase() === S.refSize);
+  if (i < 0) i = Math.floor(t.cols.length / 2);
+  return inches(row.values[i]);
+}
+
+// ── the shirt in the photo: outline, armpits and chest width (pixels) ──
+const measureCache = new WeakMap();
+function measure(img) {
+  if (measureCache.has(img)) return measureCache.get(img);
+  let out = null;
+  try {
+    const IW = img.naturalWidth, IH = img.naturalHeight, W = 480, H = Math.max(1, Math.round(W * IH / IW)), k = IW / W;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, n = W * H;
+    const solid = new Uint8Array(n);
+    for (let i = 0; i < n; i++) { const o = i * 4; solid[i] = d[o + 3] > 60 && !(d[o] > 238 && d[o + 1] > 238 && d[o + 2] > 238); }
+    let x0 = W, x1 = -1, y0 = H, y1 = -1;
+    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (solid[y * W + xx]) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    let light = false, m = solid;
+    if (x1 > 0) {
+      // shirt color = middle of the garment; white shirts on white: use it with a tolerance
+      const rs = [], gs = [], bs = [];
+      for (let y = Math.round(y0 + (y1 - y0) * .45); y < y0 + (y1 - y0) * .75; y += 2) for (let xx = Math.round(x0 + (x1 - x0) * .38); xx < x0 + (x1 - x0) * .62; xx += 2) { const i = (y * W + xx) * 4; rs.push(d[i]); gs.push(d[i + 1]); bs.push(d[i + 2]); }
+      const med = a => a.sort((p, q) => p - q)[a.length >> 1], R = med(rs), G = med(gs), B = med(bs);
+      light = R * .3 + G * .59 + B * .11 > 200;
+      if (!light) { const T2 = 95 * 95; m = new Uint8Array(n); for (let i = 0; i < n; i++) if (solid[i]) { const dr = d[i * 4] - R, dg = d[i * 4 + 1] - G, db = d[i * 4 + 2] - B; m[i] = dr * dr + dg * dg + db * db < T2; } }
+    }
+    if (!light && x1 > 0) {
+      // a model wearing the shirt (skin): not usable
+      let skin = 0, body = 0;
+      for (let i = 0; i < n; i++) if (solid[i]) { body++; if (!m[i]) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; if (r > 95 && g > 40 && b > 20 && r > g + 12 && r > b + 25 && r - b < 150) skin++; } }
+      if (skin < body * .006) {
+        let sy0 = -1, sy1 = -1, sx = 0, sk = 0;
+        for (let y = 0; y < H; y++) { let r = 0; for (let xx = 0; xx < W; xx++) r += m[y * W + xx]; if (r >= 3) { if (sy0 < 0) sy0 = y; sy1 = y; } }
+        const Ln = sy1 - sy0;
+        if (sy0 >= 0 && Ln > H * .3) {
+          for (let y = Math.round(sy0 + Ln * .55); y < sy0 + Ln * .8; y++) for (let xx = 0; xx < W; xx++) if (m[y * W + xx]) { sx += xx; sk++; }
+          const cx = sk ? Math.round(sx / sk) : W >> 1;
+          // width of the piece of shirt that holds the center line (below the armpits the sleeves are separate)
+          const run = y => { let a = cx, b = cx; const on = xx => xx >= 0 && xx < W && (m[y * W + xx] || m[y * W + xx - 1] || m[y * W + xx + 1]);
+            if (!on(cx)) return 0; while (on(a - 1)) a--; while (on(b + 1)) b++; return b - a + 1; };
+          const w = []; for (let y = sy0; y <= sy1; y++) w[y] = run(y);
+          const base = (() => { const a = []; for (let y = Math.round(sy0 + Ln * .55); y < sy0 + Ln * .8; y++) a.push(w[y]); return a.sort((p, q) => p - q)[a.length >> 1] || 0; })();
+          const dd = Math.max(2, Math.round(Ln * .03));
+          let arm = -1;
+          for (let y = Math.round(sy0 + Ln * .75); y > sy0 + Ln * .12; y--) if (w[y] > w[y + dd] * 1.12 && w[y] > base * 1.12) { arm = y + dd; break; }
+          let chestPx = 0;
+          if (arm > 0) {
+            const a = []; for (let y = arm + Math.round(Ln * .025); y <= arm + Math.round(Ln * .06); y++) if (w[y]) a.push(w[y]);
+            chestPx = a.length ? a.sort((p, q) => p - q)[a.length >> 1] * k : 0;
+            if (chestPx / (Ln * k) < .5 || chestPx / (Ln * k) > 1.05) chestPx = 0;
+          }
+          out = { top: sy0 * k, bottom: sy1 * k, chestPx, armY: arm > 0 ? arm * k : 0 };
+        }
+      }
+    }
+  } catch (e) { out = null; }
+  measureCache.set(img, out);
+  return out;
+}
+// pixels per inch of a photo; other photos of the same style help when one can't be measured (white shirt, model)
+const ppiByCode = {};
+function scaleOf(code, img) {
+  const IW = img.naturalWidth, me = measure(img), chest = tableVal(code, 'chest'), len = tableVal(code, 'length'), C = String(code).toUpperCase();
+  let ppi = 0, how = '';
+  if (me && me.chestPx && chest) { ppi = me.chestPx / chest; how = 'peito ' + fmt(chest) + '"'; }
+  else if (me && len) { ppi = (me.bottom - me.top) / (len + 0.75); how = 'comprimento ' + fmt(len) + '"'; }
+  if (ppi) { ppiByCode[C] = ppi / IW; return { ppi, how, sure: true }; }
+  if (ppiByCode[C]) return { ppi: ppiByCode[C] * IW, how: 'outra cor do modelo', sure: true };
+  if (me) return { ppi: (me.bottom - me.top) / 29.75, how: 'estimado (sem tabela de medidas)', sure: false };
+  return { ppi: IW * .88 / 40, how: 'estimado (foto sem contorno)', sure: false };
+}
+
+// a white shirt (or a model photo) can't be measured: measure another color of the same style first
+const primed = {};
+async function primeScale(code) {
+  const C = slugPart(code, true); if (primed[C + S.refSize]) return; primed[C + S.refSize] = 1;
+  for (const k of Object.keys(photoMeta).filter(k => k.startsWith(C + '__') && k.endsWith('__front'))) {
+    if (ppiByCode[String(code).toUpperCase()]) return;
+    const img = await photoImg(k); if (img) scaleOf(code, img);
+  }
+}
+
+// ── logos ──
+function buildLogo(lg) {
+  const raw = lg.raw, w = raw.naturalWidth || 1200, h = raw.naturalHeight || 1200, s = Math.min(1, 2400 / Math.max(w, h)) || 1;
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(raw, 0, 0, c.width, c.height);
+  let d; try { d = x.getImageData(0, 0, c.width, c.height); } catch (e) { lg.canvas = c; return lg; }
+  const a = d.data;
+  if (lg.removeWhite) { for (let i = 0; i < a.length; i += 4) { const mn = Math.min(a[i], a[i + 1], a[i + 2]); if (mn > 244) a[i + 3] = 0; else if (mn > 222) a[i + 3] = Math.min(a[i + 3], Math.round((244 - mn) / 22 * 255)); } x.putImageData(d, 0, 0); }
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx++) if (a[(y * c.width + xx) * 4 + 3] > 8) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { lg.canvas = c; return lg; }
+  const t = document.createElement('canvas'); t.width = x1 - x0 + 1; t.height = y1 - y0 + 1;
+  t.getContext('2d').drawImage(c, -x0, -y0); lg.canvas = t; lg.dpi = Math.round(t.width / s); return lg;
+}
+async function logoFromBlob(blob, name) {
+  const raw = await loadImage(URL.createObjectURL(blob));
+  return buildLogo({ raw, name, removeWhite: /jpe?g/i.test(blob.type || name), canvas: null });
+}
+
+// ── fabric shading under the print (same look as the Apparel Quotes mockup) ──
+function shadeLogo(ctx, logo, x, y, lw, lh, shade) {
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  x = Math.round(x); y = Math.round(y); lw = Math.max(1, Math.round(lw)); lh = Math.max(1, Math.round(lh));
+  const x0 = Math.max(0, x), y0 = Math.max(0, y), x1 = Math.min(W, x + lw), y1 = Math.min(H, y + lh);
+  if (x1 <= x0 || y1 <= y0) return;
+  const tw = x1 - x0, th = y1 - y0, t = document.createElement('canvas'); t.width = tw; t.height = th;
+  const tc = t.getContext('2d'); tc.imageSmoothingQuality = 'high'; tc.drawImage(logo, x - x0, y - y0, lw, lh);
+  const L = tc.getImageData(0, 0, tw, th).data, Gd = ctx.getImageData(x0, y0, tw, th), G = Gd.data;
+  let sum = 0, n = 0;
+  for (let i = 0; i < G.length; i += 4) if (L[i + 3] > 10) { sum += .299 * G[i] + .587 * G[i + 1] + .114 * G[i + 2]; n++; }
+  const mean = (n ? sum / n : 128) + 20;
+  for (let i = 0; i < G.length; i += 4) {
+    const a = L[i + 3] / 255 * 0.96; if (a <= 0) continue;
+    const lum = .299 * G[i] + .587 * G[i + 1] + .114 * G[i + 2];
+    let s = (lum + 20) / mean; s = s < .45 ? .45 : s > 1.35 ? 1.35 : s;
+    const f = 1 + shade * (s - 1);
+    for (let c = 0; c < 3; c++) { let v = L[i + c] * f; v = v > 255 ? 255 : v; G[i + c] = v * a + G[i + c] * (1 - a); }
+  }
+  ctx.putImageData(Gd, x0, y0);
+}
+
+// ── where a spot sits on one photo (natural pixels) ──
+function spotBox(sp, img, meta, sc) {
+  const IW = img.naturalWidth, IH = img.naturalHeight, pl = PLACES[sp.place];
+  let base = meta && meta.place && meta.place[sp.place];
+  if (!base) { try { base = window.TBDAutoPlace && TBDAutoPlace.spot(img, sp.place); } catch (e) { base = null; } }
+  base = base || pl;
+  const lg = sp.logo && sp.logo.canvas; if (!lg) return null;
+  const w = sp.wIn * sc.ppi, h = w * lg.height / lg.width;
+  return { cx: base.cx * IW + sp.dx * sc.ppi, cy: base.cy * IH + sp.dy * sc.ppi, w, h };
+}
+function spotsOn(side) { return S.spots.filter(sp => PLACES[sp.place].side === side && sp.logo); }
+function sidesUsed() { const s = ['front', 'back'].filter(sd => S.spots.some(sp => PLACES[sp.place].side === sd)); return s.length ? s : ['front']; }
+function linesOk() { return S.lines.filter(l => l.code && l.color); }
+
+// ════ the proof image ════
+const PW = 3840, PH = 2160, SYS = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
+let hits = [];
+async function buildProof() {
+  const c = document.createElement('canvas'); c.width = PW; c.height = PH; const cx = c.getContext('2d', { willReadFrequently: true });
+  cx.fillStyle = '#fff'; cx.fillRect(0, 0, PW, PH);
+  hits = [];
+  const lines = linesOk(), L = T(), F = 300, gap = 90;
+  if (!lines.length) { cx.fillStyle = '#8a93a2'; cx.font = '500 64px ' + SYS; cx.textAlign = 'center'; cx.fillText('Puxe um pedido ou adicione as camisas', PW / 2, PH / 2); return c; }
+  for (const l of lines) await primeScale(l.code);
+  const sides = sidesUsed();
+  // 1) close-up of the chosen style, one panel per side with a logo
+  const dl = lines[Math.min(S.detail, lines.length - 1)];
+  const detSides = sides.filter(sd => spotsOn(sd).length);
+  const top = gap, bottom = PH - F, capH = 70;
+  // close-up panels are squares: as tall as the space allows, at most 1500 px wide
+  const side = detSides.length ? Math.min(1500, (bottom - top - gap * 0.6 * (detSides.length - 1)) / detSides.length - capH) : 0, DW = side;
+  for (let i = 0; i < detSides.length; i++) {
+    const sd = detSides[i], key = photoKey(dl.code, dl.color, sd), img = await photoImg(key);
+    const py = top + i * (side + capH + gap * 0.6), px = gap, sy = py + capH;
+    cx.fillStyle = '#1A1A1A'; cx.font = '600 46px ' + SYS; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+    cx.fillText(L.detail + ' · ' + L[sd] + ' · ' + L.code + ' ' + dl.code.toUpperCase() + ' · ' + titleCase(dl.color), px, py + 48, DW);
+    if (!img) { cx.fillStyle = '#f4f6f9'; cx.fillRect(px, sy, side, side); cx.fillStyle = '#8a93a2'; cx.font = '400 40px ' + SYS; cx.textAlign = 'center'; cx.fillText('Sem foto (' + L[sd] + ')', px + side / 2, sy + side / 2); continue; }
+    const sc = scaleOf(dl.code, img), sps = spotsOn(sd), boxes = sps.map(sp => ({ sp, b: spotBox(sp, img, photoMeta[key], sc) })).filter(o => o.b);
+    // crop around the logos: at least 9" wide, with room around them
+    let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+    boxes.forEach(({ b }) => { bx0 = Math.min(bx0, b.cx - b.w / 2); bx1 = Math.max(bx1, b.cx + b.w / 2); by0 = Math.min(by0, b.cy - b.h / 2); by1 = Math.max(by1, b.cy + b.h / 2); });
+    const ccx = (bx0 + bx1) / 2, ccy = (by0 + by1) / 2, span = Math.max(12 * sc.ppi, (bx1 - bx0) * 1.9, (by1 - by0) * 1.9);
+    const k = side / span, sx0 = ccx - span / 2, sy0 = ccy - span / 2;
+    const t = document.createElement('canvas'); t.width = Math.round(side); t.height = Math.round(side);
+    const tc = t.getContext('2d', { willReadFrequently: true }); tc.fillStyle = '#fff'; tc.fillRect(0, 0, t.width, t.height); tc.imageSmoothingQuality = 'high';
+    tc.drawImage(img, -sx0 * k, -sy0 * k, img.naturalWidth * k, img.naturalHeight * k);
+    boxes.forEach(({ b, sp }) => shadeLogo(tc, sp.logo.canvas, (b.cx - b.w / 2 - sx0) * k, (b.cy - b.h / 2 - sy0) * k, b.w * k, b.h * k, .7));
+    cx.save(); cx.beginPath(); cx.roundRect(px, sy, side, side, 24); cx.clip(); cx.drawImage(t, px, sy); cx.restore();
+    cx.strokeStyle = '#E8E8E8'; cx.lineWidth = 3; cx.beginPath(); cx.roundRect(px, sy, side, side, 24); cx.stroke();
+    // measurements next to each logo
+    boxes.forEach(({ b, sp }) => {
+      const r = { x: px + (b.cx - b.w / 2 - sx0) * k, y: sy + (b.cy - b.h / 2 - sy0) * k, w: b.w * k, h: b.h * k };
+      dims(cx, r, sp, { x: px, y: sy, s: side });
+      hits.push({ sp, r, k, ppi: sc.ppi });
+    });
+  }
+  // 2) every style of the order, like the order image
+  const views = [];
+  for (const l of lines) for (const sd of sides) { const key = photoKey(l.code, l.color, sd); views.push({ l, sd, key, img: await photoImg(key) }); }
+  const n = views.length, gx = gap + DW + (DW ? gap * 1.5 : 0), GW = PW - gx - gap;
+  const rows = n <= 3 ? 1 : n <= 8 ? 2 : 3, cols = Math.ceil(n / rows), labelH = 150;
+  const cellW = (GW - gap * 0.6 * (cols - 1)) / cols, cellH = (bottom - top - rows * labelH - gap * 0.4 * (rows - 1)) / rows;
+  const multi = sides.length > 1;
+  views.forEach((v, i) => {
+    const r = Math.floor(i / cols), col = i % cols, x0 = gx + col * (cellW + gap * 0.6), y0 = top + r * (cellH + labelH + gap * 0.4);
+    if (v.img) {
+      const sc0 = Math.min(cellW / v.img.naturalWidth, cellH / v.img.naturalHeight), w = Math.round(v.img.naturalWidth * sc0), h = Math.round(v.img.naturalHeight * sc0);
+      const t = document.createElement('canvas'); t.width = w; t.height = h; const tc = t.getContext('2d', { willReadFrequently: true });
+      tc.imageSmoothingQuality = 'high'; tc.drawImage(v.img, 0, 0, w, h);
+      const sc = scaleOf(v.l.code, v.img);
+      spotsOn(v.sd).forEach(sp => { const b = spotBox(sp, v.img, photoMeta[v.key], sc); if (b) shadeLogo(tc, sp.logo.canvas, (b.cx - b.w / 2) * sc0, (b.cy - b.h / 2) * sc0, b.w * sc0, b.h * sc0, .7); });
+      cx.drawImage(t, Math.round(x0 + (cellW - w) / 2), Math.round(y0 + (cellH - h) / 2));
+    } else { cx.fillStyle = '#f4f6f9'; cx.fillRect(x0, y0, cellW, cellH); cx.fillStyle = '#8a93a2'; cx.font = '400 36px ' + SYS; cx.textAlign = 'center'; cx.fillText('Sem foto', x0 + cellW / 2, y0 + cellH / 2); }
+    cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
+    cx.fillStyle = '#1A1A1A'; cx.font = '600 ' + Math.round(Math.min(50, cellW * .07)) + 'px ' + SYS;
+    cx.fillText(L.code + ' ' + v.l.code.toUpperCase() + ' · ' + titleCase(v.l.color) + (multi ? ' · ' + L[v.sd] : ''), x0 + cellW / 2, y0 + cellH + labelH * .45, cellW);
+    if (+v.l.qty) { cx.fillStyle = '#666'; cx.font = '400 ' + Math.round(Math.min(42, cellW * .058)) + 'px ' + SYS; cx.fillText(L.pcs(+v.l.qty), x0 + cellW / 2, y0 + cellH + labelH * .82); }
+  });
+  // 3) footer (same as the mockup images)
+  const ft = PH - F, pad = gap;
+  cx.fillStyle = '#E8E8E8'; cx.fillRect(pad, ft, PW - pad * 2, 2);
+  const fs = Math.round(F * .16), rowTop = ft + F * .50, rowBot = ft + F * .80;
+  if (brandImg) { const bh = F * .15, bw = Math.min(PW * .22, brandImg.naturalWidth * bh / brandImg.naturalHeight), bh2 = bw * brandImg.naturalHeight / brandImg.naturalWidth; cx.drawImage(brandImg, pad, rowTop - bh2, bw, bh2); }
+  else { cx.textAlign = 'left'; cx.fillStyle = '#1A1A1A'; cx.font = '700 ' + fs * .9 + 'px ' + SYS; cx.fillText('TBDezign Print', pad, rowTop); }
+  const total = lines.reduce((a, l) => a + (+l.qty || 0), 0);
+  cx.textAlign = 'right'; cx.fillStyle = '#1A1A1A'; cx.font = '600 ' + fs + 'px ' + SYS;
+  cx.fillText([L.proof, S.orderName ? L.order + ' ' + S.orderName : '', total ? L.pcs(total) : '', L.method[S.method]].filter(Boolean).join(' · '), PW - pad, rowTop);
+  cx.fillStyle = '#666'; cx.font = '400 ' + fs * .8 + 'px ' + SYS;
+  cx.fillText(spotSummary(), PW - pad, rowBot, PW * .55);
+  cx.textAlign = 'left'; cx.fillStyle = '#999'; cx.font = '400 ' + fs * .66 + 'px ' + SYS;
+  cx.fillText(L.foot, pad, rowBot, PW * .42);
+  return c;
+}
+function spotName(sp) { const L = T(), pl = PLACES[sp.place]; return pl.side === 'back' ? L.back + (sp.place === 'bn' ? ' (' + L.place.bn + ')' : '') : L.front + ' (' + L.place[sp.place] + ')'; }
+function spotSize(sp) { const lg = sp.logo && sp.logo.canvas; return fmt(sp.wIn) + '" × ' + fmt(lg ? sp.wIn * lg.height / lg.width : sp.hIn || 0) + '"'; }
+function spotSummary() { return S.spots.filter(sp => sp.logo).map(sp => spotName(sp) + ' ' + spotSize(sp)).join('  ·  '); }
+function pill(cx, x, y, txt, anchor) {
+  cx.font = '700 40px ' + SYS; const w = cx.measureText(txt).width + 36, h = 62;
+  if (anchor === 'right') x += w / 2 + 14; else if (anchor === 'left') x -= w / 2 + 14;
+  cx.fillStyle = '#051024'; cx.beginPath(); cx.roundRect(x - w / 2, y - h / 2, w, h, 31); cx.fill();
+  cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(txt, x, y + 2); cx.textBaseline = 'alphabetic';
+}
+function dims(cx, r, sp, P) {
+  const lg = sp.logo.canvas, hIn = sp.wIn * lg.height / lg.width, o = 46, tk = 16;
+  // width line above the logo (below if there is no room), height line to its right (left if no room)
+  const yA = r.y - o > P.y + 40 ? r.y - o : r.y + r.h + o, right = r.x + r.w + o + 170 < P.x + P.s, xA = right ? r.x + r.w + o : r.x - o;
+  cx.strokeStyle = '#41a9cc'; cx.lineWidth = 5; cx.beginPath();
+  cx.moveTo(r.x, yA); cx.lineTo(r.x + r.w, yA); cx.moveTo(r.x, yA - tk); cx.lineTo(r.x, yA + tk); cx.moveTo(r.x + r.w, yA - tk); cx.lineTo(r.x + r.w, yA + tk);
+  cx.moveTo(xA, r.y); cx.lineTo(xA, r.y + r.h); cx.moveTo(xA - tk, r.y); cx.lineTo(xA + tk, r.y); cx.moveTo(xA - tk, r.y + r.h); cx.lineTo(xA + tk, r.y + r.h);
+  cx.stroke();
+  pill(cx, r.x + r.w / 2, yA, fmt(sp.wIn) + '"'); pill(cx, xA, r.y + r.h / 2, fmt(hIn) + '"', right ? 'right' : 'left');
+}
+
+// ── preview (rebuilt after each change, a moment later) ──
+let full = null, building = false, again = false, drawT = 0;
+function redraw() { clearTimeout(drawT); drawT = setTimeout(doDraw, 60); renderText(); saveDraft(); }
+async function doDraw() {
+  if (building) { again = true; return; } building = true;
+  try { full = await buildProof(); const pv = $('pv'), x = pv.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(full, 0, 0, pv.width, pv.height); }
+  catch (e) { $('pMsg').textContent = 'Erro ao montar a prova: ' + (e.message || e); }
+  building = false; if (again) { again = false; doDraw(); }
+}
+// drag in the close-up
+let drag = null;
+const toProof = e => { const r = $('pv').getBoundingClientRect(); return [(e.clientX - r.left) / r.width * PW, (e.clientY - r.top) / r.height * PH]; };
+$('pv').addEventListener('pointerdown', e => {
+  const [x, y] = toProof(e), h = hits.find(h => x >= h.r.x - 20 && x <= h.r.x + h.r.w + 20 && y >= h.r.y - 20 && y <= h.r.y + h.r.h + 20);
+  if (!h) return; drag = { h, x, y, dx: h.sp.dx, dy: h.sp.dy }; S.sel = h.sp.id; $('pv').setPointerCapture(e.pointerId); e.preventDefault();
+});
+$('pv').addEventListener('pointermove', e => {
+  const [x, y] = toProof(e);
+  if (!drag) { $('pv').style.cursor = hits.some(h => x >= h.r.x && x <= h.r.x + h.r.w && y >= h.r.y && y <= h.r.y + h.r.h) ? 'grab' : 'default'; return; }
+  const { h } = drag, toIn = 1 / (h.k * h.ppi);
+  h.sp.dx = drag.dx + (x - drag.x) * toIn; h.sp.dy = drag.dy + (y - drag.y) * toIn; redraw();
+});
+const endDrag = () => { if (drag) { drag = null; renderSpots(); } };
+$('pv').addEventListener('pointerup', endDrag); $('pv').addEventListener('pointercancel', endDrag);
+$('pv').addEventListener('keydown', e => {
+  const sp = S.spots.find(s => s.id === S.sel) || S.spots.find(s => s.logo); if (!sp) return;
+  const st = e.shiftKey ? 1 : .1, d = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key];
+  if (!d) return; e.preventDefault(); sp.dx += d[0]; sp.dy += d[1]; redraw();
+});
+
+// ════ UI: order ════
+const METHOD_OF = d => /embroid|bordad/i.test(d) ? 'emb' : /silk|screen|serigr/i.test(d) ? 'silk' : /dtf/i.test(d) ? 'dtf' : '';
+function placesOf(txt) {
+  const t = String(txt || '').toLowerCase(), out = [];
+  if (/left chest|peito esq/.test(t)) out.push('lc'); else if (/center chest|centro do peito/.test(t)) out.push('cc');
+  else if (/full front|frente inteira/.test(t) || /front \+ back/.test(t)) out.push('ff');
+  if (/back neck|nuca|upper back/.test(t)) out.push('bn'); else if (/back|costas/.test(t)) out.push('fb');
+  return out.length ? out : ['lc'];
+}
+$('oLoad').onclick = async () => {
+  const num = $('oNum').value.trim(), msg = $('oMsg');
+  if (!num) { msg.textContent = 'Digite o número do pedido.'; return; }
+  if (!TBDCloud.loggedIn) { msg.textContent = 'Entre (login) no topo da página primeiro.'; return; }
+  msg.className = 'msg'; msg.textContent = 'Buscando o pedido na Shopify…'; $('oLoad').disabled = true;
+  try {
+    const { data, error } = await TBDCloud.sb.functions.invoke('apparel-checkout', { body: { mode: 'proof', name: num } });
+    let err = data && data.error;
+    if (error && !err) { try { err = (await error.context.json()).error; } catch (e) { err = error.message; } }
+    if (err) throw new Error(err);
+    S.orderName = data.name; S.client = data.customer || data.quote || S.client;
+    S.files = data.files || [];
+    // one proof per decoration: an order with silk tees and embroidered polos gets a part for each
+    const groups = [];
+    data.lines.forEach(l => { const k = (l.deco || '') + '|' + (l.placement || ''); let g = groups.find(x => x.k === k); if (!g) groups.push(g = { k, deco: l.deco, placement: l.placement, lines: [] }); g.lines.push(l); });
+    S.groups = groups; S.group = 0;
+    $('oClient').value = S.client;
+    renderGroups();
+    await applyGroup(0);
+    msg.textContent = 'Pedido ' + data.name + ' carregado: ' + data.lines.length + ' camisa(s)' + (groups.length > 1 ? ' em ' + groups.length + ' partes (uma prova para cada decoração)' : '') + (S.files.length ? ', ' + S.files.length + ' arquivo(s) de logo.' : '. Sem arquivo de logo no pedido: escolha o logo abaixo.');
+    if (!data.lines.length) msg.textContent = 'O pedido ' + data.name + ' não tem camisas (só outros produtos). Adicione as camisas à mão.';
+    renderAll();
+  } catch (e) { msg.className = 'msg err'; msg.textContent = 'Não consegui puxar o pedido: ' + (e.message || e); }
+  $('oLoad').disabled = false;
+};
+function renderGroups() {
+  const gs = S.groups || [];
+  $('oGroupWrap').hidden = gs.length < 2;
+  $('oGroup').innerHTML = gs.map((g, i) => '<option value="' + i + '"' + (i === S.group ? ' selected' : '') + '>' + esc((g.deco || 'Sem decoração') + (g.placement ? ' · ' + g.placement : '') + ' (' + g.lines.length + ')') + '</option>').join('');
+}
+async function applyGroup(i) {
+  const g = (S.groups || [])[i]; if (!g) return;
+  S.group = i;
+  S.lines = g.lines.map(l => ({ id: uid(), code: String(l.code).toUpperCase(), color: l.color, qty: l.qty, sizes: l.sizes }));
+  const m = METHOD_OF(g.deco || ''); if (m) S.method = m;
+  const keep = S.spots.filter(sp => sp.logo);
+  S.spots = placesOf((g.deco || '') + ' ' + (g.placement || '')).map(p => keep.find(sp => sp.place === p) || newSpot(p));
+  S.detail = 0;
+  // the order's logo files: a file named for the side goes there, otherwise the first one
+  for (const sp of S.spots) if (!sp.logo && S.files.length) {
+    const side = PLACES[sp.place].side, f = S.files.find(f => f.role.toLowerCase().includes(side)) || S.files.find(f => /main/i.test(f.role)) || S.files[0];
+    await useOrderFile(sp, f, true);
+  }
+  $('oMethod').value = S.method;
+}
+$('oGroup').onchange = async e => { await applyGroup(+e.target.value); renderAll(); };
+$('oNum').addEventListener('keydown', e => { if (e.key === 'Enter') $('oLoad').click(); });
+$('oClient').oninput = e => { S.client = e.target.value; redraw(); };
+$('oMethod').onchange = e => { S.method = e.target.value; redraw(); };
+$('newProof').onclick = () => { if (!confirm('Começar uma prova nova? A atual será apagada.')) return; S = { ...S, orderName: '', client: '', lines: [], spots: [newSpot('lc')], files: [], detail: 0 }; $('oNum').value = ''; $('oClient').value = ''; $('oMsg').textContent = ''; renderAll(); };
+
+// ════ UI: shirts ════
+function renderSizes() {
+  const all = new Set(); S.lines.forEach(l => { const t = sizeTables[String(l.code).toUpperCase()]; if (t) t.cols.forEach(c => all.add(String(c).toUpperCase())); });
+  const list = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL'].filter(s => all.has(s) || !all.size);
+  if (!list.includes(S.refSize)) list.push(S.refSize);
+  $('refSize').innerHTML = list.map(s => '<option' + (s === S.refSize ? ' selected' : '') + '>' + s + '</option>').join('');
+}
+$('refSize').onchange = e => { S.refSize = e.target.value; Object.keys(ppiByCode).forEach(k => delete ppiByCode[k]); renderLines(); redraw(); };
+async function lineStatus(l) {
+  if (!l.code || !l.color) return '<span class="warn">Digite código e cor</span>';
+  if (!loaded) return '<span>Carregando fotos…</span>';
+  await primeScale(l.code);
+  const out = [];
+  for (const sd of sidesUsed()) {
+    const key = photoKey(l.code, l.color, sd);
+    if (!photoMeta[key]) { out.push('<span class="bad">Sem foto ' + (sd === 'front' ? 'da frente' : 'das costas') + '</span>'); continue; }
+    const img = await photoImg(key); if (!img) { out.push('<span class="bad">Foto não abriu</span>'); continue; }
+    const sc = scaleOf(l.code, img);
+    out.push('<span class="' + (sc.sure ? 'ok' : 'warn') + '">' + (sd === 'front' ? 'Frente' : 'Costas') + ': ' + esc(sc.how) + '</span>');
+  }
+  return out.join('<br>');
+}
+function renderLines() {
+  $('lBody').innerHTML = S.lines.map((l, i) => '<tr data-i="' + i + '">'
+    + '<td class="c"><input data-k="code" value="' + esc(l.code) + '" placeholder="TT51" style="text-transform:uppercase"></td>'
+    + '<td><input data-k="color" value="' + esc(l.color) + '" placeholder="Black" list="colorList-' + i + '"><datalist id="colorList-' + i + '">' + colorsOf(l.code).map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></td>'
+    + '<td class="q"><input data-k="qty" type="number" min="0" value="' + esc(l.qty) + '"></td>'
+    + '<td class="z"><input data-k="sizes" value="' + esc(l.sizes || '') + '" placeholder="S × 4, M × 6"></td>'
+    + '<td class="s" id="ls-' + i + '">…</td><td class="d"><button class="x" data-rm="' + i + '" title="Remover">×</button></td></tr>').join('')
+    || '<tr><td colspan="6" class="hint" style="padding:8px 4px">Nenhuma camisa ainda. Puxe o pedido da Shopify ou adicione à mão.</td></tr>';
+  S.lines.forEach((l, i) => lineStatus(l).then(h => { const el = $('ls-' + i); if (el) el.innerHTML = h; }));
+  $('detailLine').innerHTML = linesOk().map((l, i) => '<option value="' + i + '"' + (i === S.detail ? ' selected' : '') + '>' + esc(l.code + ' · ' + titleCase(l.color)) + '</option>').join('');
+  renderSizes();
+}
+function colorsOf(code) { const C = slugPart(code, true), s = new Set(); Object.entries(photoMeta).forEach(([k, m]) => { if (k.startsWith(C + '__') && m.color) s.add(m.color); }); return [...s]; }
+$('lBody').addEventListener('input', e => { const tr = e.target.closest('tr'); if (!tr || !e.target.dataset.k) return; const l = S.lines[+tr.dataset.i]; l[e.target.dataset.k] = e.target.dataset.k === 'code' ? e.target.value.toUpperCase().trim() : e.target.value; redraw(); });
+$('lBody').addEventListener('change', e => { if (e.target.dataset.k === 'code' || e.target.dataset.k === 'color') renderLines(); });
+$('lBody').addEventListener('click', e => { const i = e.target.dataset.rm; if (i == null) return; S.lines.splice(+i, 1); S.detail = 0; renderLines(); redraw(); });
+$('addLine').onclick = () => { S.lines.push({ id: uid(), code: '', color: '', qty: '', sizes: '' }); renderLines(); const r = $('lBody').querySelectorAll('input[data-k=code]'); if (r.length) r[r.length - 1].focus(); };
+$('detailLine').onchange = e => { S.detail = +e.target.value; redraw(); };
+
+// ════ UI: logo spots ════
+function newSpot(place) { return { id: uid(), place, wIn: PLACES[place].w, hIn: 0, dx: 0, dy: 0, logo: null, fileName: '', removeWhite: false }; }
+async function useOrderFile(sp, f, quiet) {
+  try {
+    if (!logoCache[f.path]) { const r = await TBDCloud.sb.storage.from('photos').download(f.path); if (r.error) throw r.error; logoCache[f.path] = r.data; }
+    const blob = logoCache[f.path];
+    if (!/^image\//.test(blob.type) && !/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name)) throw new Error('não é imagem (' + f.name + ')');
+    sp.logo = await logoFromBlob(blob, f.name); sp.fileName = f.name; sp.removeWhite = sp.logo.removeWhite; sp.src = f.path;
+  } catch (e) { if (!quiet) alert('Não consegui abrir esse arquivo: ' + (e.message || e)); }
+}
+let pickFor = null;
+function renderSpots() {
+  $('spots').innerHTML = S.spots.map((sp, i) => {
+    const lg = sp.logo && sp.logo.canvas, hIn = lg ? sp.wIn * lg.height / lg.width : 0, dpi = sp.logo && sp.logo.dpi ? Math.round(sp.logo.dpi / sp.wIn) : 0;
+    const q = dpi >= 200 ? '<span class="ok">' + dpi + ' dpi, boa</span>' : dpi >= 150 ? '<span class="warn">' + dpi + ' dpi, aceitável</span>' : dpi ? '<span class="bad">' + dpi + ' dpi, baixa: vai sair pixelado</span>' : '';
+    return '<div class="spot" data-i="' + i + '"><div class="row">'
+      + '<label class="f">Posição<select data-k="place">' + Object.keys(PLACES).map(p => '<option value="' + p + '"' + (p === sp.place ? ' selected' : '') + '>' + (PLACES[p].side === 'back' ? 'Costas · ' : 'Frente · ') + L10N.pt.place[p] + '</option>').join('') + '</select></label>'
+      + '<label class="f">Largura (in)<input class="num" data-k="wIn" type="number" step="0.1" min="0.3" value="' + fmt(sp.wIn) + '"></label>'
+      + '<label class="f">Altura (in)<input class="num" data-k="hIn" type="number" step="0.1" min="0.3" value="' + (lg ? fmt(hIn) : '') + '"' + (lg ? '' : ' disabled') + '></label>'
+      + '<label class="f grow">Logo<select data-k="file"><option value="">' + (sp.fileName ? esc(sp.fileName) : '— escolher —') + '</option>'
+      + S.files.map((f, j) => '<option value="f' + j + '">Do pedido: ' + esc(f.role + ' · ' + f.name) + '</option>').join('') + '<option value="up">Enviar arquivo…</option></select></label>'
+      + '<button class="x" data-rm="' + i + '" title="Remover posição">×</button></div>'
+      + '<div class="row" style="justify-content:space-between"><label class="chk"><input type="checkbox" data-k="removeWhite"' + (sp.removeWhite ? ' checked' : '') + '> tirar fundo branco</label>'
+      + '<span style="font-size:12px">' + q + (sp.dx || sp.dy ? ' &nbsp;<button class="link" data-reset="' + i + '">voltar à posição padrão</button>' : '') + '</span></div></div>';
+  }).join('') || '<p class="hint">Nenhuma posição. Adicione uma.</p>';
+}
+$('spots').addEventListener('input', e => {
+  const box = e.target.closest('.spot'); if (!box) return; const sp = S.spots[+box.dataset.i], k = e.target.dataset.k, v = +e.target.value, lg = sp.logo && sp.logo.canvas;
+  if (k === 'wIn' && v > 0) { sp.wIn = v; if (lg) box.querySelector('[data-k=hIn]').value = fmt(v * lg.height / lg.width); }
+  else if (k === 'hIn' && v > 0 && lg) { sp.wIn = v * lg.width / lg.height; box.querySelector('[data-k=wIn]').value = fmt(sp.wIn); }
+  else return;
+  redraw();
+});
+$('spots').addEventListener('change', async e => {
+  const box = e.target.closest('.spot'); if (!box) return; const sp = S.spots[+box.dataset.i], k = e.target.dataset.k;
+  if (k === 'place') { const was = PLACES[sp.place].w; sp.place = e.target.value; if (sp.wIn === was) sp.wIn = PLACES[sp.place].w; sp.dx = sp.dy = 0; renderSpots(); renderLines(); redraw(); }
+  else if (k === 'removeWhite' && sp.logo) { sp.removeWhite = sp.logo.removeWhite = e.target.checked; buildLogo(sp.logo); renderSpots(); redraw(); }
+  else if (k === 'file') {
+    const v = e.target.value;
+    if (v === 'up') { pickFor = sp; $('logoFile').click(); renderSpots(); return; }
+    if (v.startsWith('f')) { await useOrderFile(sp, S.files[+v.slice(1)]); renderSpots(); redraw(); }
+  } else if (k === 'wIn' || k === 'hIn') renderSpots();
+});
+$('spots').addEventListener('click', e => {
+  if (e.target.dataset.rm != null) { S.spots.splice(+e.target.dataset.rm, 1); renderSpots(); renderLines(); redraw(); }
+  if (e.target.dataset.reset != null) { const sp = S.spots[+e.target.dataset.reset]; sp.dx = sp.dy = 0; renderSpots(); redraw(); }
+});
+$('logoFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f || !pickFor) return;
+  try { pickFor.logo = await logoFromBlob(f, f.name); pickFor.fileName = f.name; pickFor.removeWhite = pickFor.logo.removeWhite; pickFor.src = null; }
+  catch (err) { alert('Não consegui abrir essa imagem.'); }
+  pickFor = null; renderSpots(); redraw();
+};
+$('addSpot').onclick = () => { const used = S.spots.map(s => s.place); S.spots.push(newSpot(['lc', 'fb', 'bn', 'ff', 'cc', 'mf'].find(p => !used.includes(p)) || 'lc')); renderSpots(); renderLines(); redraw(); };
+
+// ════ save / copy the image ════
+function fileName() { return 'prova-' + (slugPart(S.client) || slugPart(S.orderName) || 'camisas') + (S.orderName ? '-' + slugPart(S.orderName) : '') + '.png'; }
+async function proofBlob() { const c = await buildProof(); return new Promise(r => c.toBlob(r, 'image/png')); }
+function ready() {
+  if (!linesOk().length) return 'Adicione as camisas primeiro.';
+  if (!S.spots.some(sp => sp.logo)) return 'Escolha o logo primeiro.';
+  return '';
+}
+$('pSave').onclick = async () => {
+  const r = ready(); if (r) { $('pMsg').textContent = r; return; }
+  const blob = await proofBlob(), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName(); document.body.appendChild(a); a.click(); a.remove();
+  $('pMsg').textContent = 'Prova baixada.';
+};
+$('pCopy').onclick = async () => {
+  const r = ready(); if (r) { $('pMsg').textContent = r; return; }
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': proofBlob() })]); $('pMsg').textContent = 'Imagem copiada. Cole no WhatsApp.'; }
+  catch (e) { $('pMsg').textContent = 'Este navegador não deixa copiar imagem. Use Baixar PNG.'; }
+};
+
+// ════ message text ════
+function renderText() {
+  const L = T(), lines = linesOk(), total = lines.reduce((a, l) => a + (+l.qty || 0), 0);
+  const out = [L.hi(S.client.trim()), ''];
+  out.push('*' + L.proof + (S.orderName ? ' · ' + L.order + ' ' + S.orderName : '') + '*');
+  out.push(L.method[S.method]);
+  S.spots.filter(sp => sp.logo).forEach(sp => { const lg = sp.logo.canvas; out.push('• ' + spotName(sp) + ': ' + fmt(sp.wIn) + '" ' + L.w + ' × ' + fmt(sp.wIn * lg.height / lg.width) + '" ' + L.h); });
+  if (lines.length) {
+    out.push('');
+    lines.forEach(l => out.push('• ' + L.code + ' ' + l.code + ' · ' + titleCase(l.color) + (+l.qty ? ' · ' + L.pcs(+l.qty) : '') + (l.sizes ? ' (' + l.sizes + ')' : '')));
+    if (total) out.push(L.total(total));
+  }
+  out.push('', L.colors[S.method], L.check, '', L.approve);
+  $('wa').value = out.join('\n');
+  document.querySelectorAll('#langSeg button').forEach(b => b.classList.toggle('on', b.dataset.l === S.lang));
+}
+$('langSeg').onclick = e => { const l = e.target.dataset.l; if (!l) return; S.lang = l; try { localStorage.setItem(LANG_KEY, l); } catch (x) {} redraw(); };
+$('copyWa').onclick = async () => { try { await navigator.clipboard.writeText($('wa').value); $('copyWa').textContent = 'Copiado'; setTimeout(() => $('copyWa').textContent = 'Copiar texto', 1500); } catch (e) { $('wa').select(); document.execCommand('copy'); } };
+
+// ════ keep the open proof (logos are kept as the order file path, or need re-upload) ════
+let saveT = 0;
+function saveDraft() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, ...r }) => r) })); } catch (e) {} }, 400);
+}
+function renderAll() { renderGroups(); $('oClient').value = S.client; $('oMethod').value = S.method; renderLines(); renderSpots(); redraw(); }
+(function init() {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && Array.isArray(d.lines)) S = { ...S, ...d, spots: (d.spots || []).map(sp => ({ ...sp, logo: null })) }; } catch (e) {}
+  try { const l = localStorage.getItem(LANG_KEY); if (l && L10N[l]) S.lang = l; } catch (e) {}
+  if (!S.spots.length) S.spots = [newSpot('lc')];
+  $('oNum').value = S.orderName ? S.orderName.replace('#', '') : '';
+  renderAll();
+  // logos from the order come back by themselves after login
+  TBDCloud.onLoad(async () => { for (const sp of S.spots) if (!sp.logo && sp.src) { const f = (S.files || []).find(f => f.path === sp.src) || { path: sp.src, name: sp.fileName || 'logo' }; await useOrderFile(sp, f, true); } renderSpots(); redraw(); });
+})();
+</script>
+</body>
+</html>

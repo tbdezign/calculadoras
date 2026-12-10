@@ -354,6 +354,54 @@ async function printProduct(req: Request, body: any) {
 
 // ── Orders made in Apparel Quotes: a draft order with the quote's own prices (any method, caps, bags…).
 // Only for someone logged in to the calculator (the prices come from the browser, so the caller must be us).
+// ── Final proof page: reads a Shopify order (#1045) or draft order (#D12) and returns its shirts, decoration and logo files.
+// Logo files come back as storage paths (orders/<folder>/<file>); the page downloads them itself (logged in).
+async function proofOrder(req: Request, body: any) {
+  if (!await isStaff(req)) return json({ error: "Log in to the calculator first." }, 401);
+  const raw = clip(body.name, 20).replace(/[^0-9a-z]/gi, "").toUpperCase();
+  if (!raw) return json({ error: "Type the order number." }, 400);
+  const draft = raw.startsWith("D");
+  const lineQ = `lineItems(first: 100) { nodes { title sku quantity variant { sku selectedOptions { name value } } customAttributes { key value } } }`;
+  const q = (who: boolean) => draft
+    ? `query($q: String!) { draftOrders(first: 1, query: $q) { nodes { name createdAt note2 customAttributes { key value } ${who ? "customer { displayName } shippingAddress { name company }" : ""} ${lineQ} } } }`
+    : `query($q: String!) { orders(first: 1, query: $q) { nodes { name createdAt note customAttributes { key value } ${who ? "customer { displayName } shippingAddress { name company }" : ""} ${lineQ} } } }`;
+  const vars = { q: "name:#" + raw };
+  let d: any;
+  try { d = await gql(q(true), vars); } catch { d = await gql(q(false), vars); }   // customer data may not be allowed: retry without it
+  const o = (draft ? d.draftOrders : d.orders).nodes[0];
+  if (!o) return json({ error: "Order #" + raw + " not found." }, 404);
+  const attr = (list: any[], k: string) => ((list || []).find((a: any) => a && a.key === k) || {}).value || "";
+  const lines = (o.lineItems.nodes || []).filter((l: any) => !attr(l.customAttributes, "_fee")).map((l: any) => {
+    const sku = String((l.variant && l.variant.sku) || l.sku || "").trim();
+    const color = (((l.variant && l.variant.selectedOptions) || []).find((x: any) => x.name === "Color") || {}).value || "";
+    return { code: /^(SETUP|PRINT)$/i.test(sku) ? "" : sku, title: l.title, color, qty: l.quantity, sizes: attr(l.customAttributes, "Sizes"), deco: attr(l.customAttributes, "Decoration"), placement: attr(l.customAttributes, "Logo") };
+  }).filter((l: any) => l.code);
+  // logo files: "Logo file (front)" → short link ?logo=<folder>/<n> → the stored file
+  const files: any[] = [];
+  // as their own attribute ("Logo file (front)": link) or inside a text attribute / the note ("Logo file (front): link")
+  const found: [string, string, string][] = [];
+  const scan = (role: string, text: string) => { for (const lk of String(text || "").matchAll(/[?&]logo=(\d{4}-\d{2}-\d{2}-[0-9a-f]{8})\/(\d{1,2})/g)) if (!found.some(f => f[1] === lk[1] && f[2] === lk[2])) found.push([role, lk[1], lk[2]]); };
+  for (const a of (o.customAttributes || [])) {
+    const m = /^Logo file \(([^)]*)\)$/.exec(a.key || "");
+    if (m) scan(m[1], a.value);
+    else for (const t of String(a.value || "").matchAll(/Logo(?: file)? \(([^)]*)\):?\s*(\S*\?logo=\S+)/g)) scan(t[1], t[2]);
+  }
+  for (const t of String(o.note || o.note2 || "").matchAll(/Logo(?: file)? \(([^)]*)\):?\s*(\S*\?logo=\S+)/g)) scan(t[1], t[2]);
+  for (const [role, folder, num] of found.slice(0, 8)) {
+    try {
+      const ls = await fetch(`${SB_URL}/storage/v1/object/list/photos`, { method: "POST", headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ prefix: `orders/${folder}/`, limit: 20 }) });
+      const f = ls.ok ? (await ls.json()).find((x: any) => String(x.name).startsWith(num + "-")) : null;
+      if (f) files.push({ role, name: String(f.name).replace(/^\d+-[a-z]+-/i, ""), path: `orders/${folder}/${f.name}` });
+    } catch { /* skip that file */ }
+  }
+  const sa = o.shippingAddress || {};
+  return json({
+    name: o.name, draft, createdAt: o.createdAt,
+    customer: (o.customer && o.customer.displayName) || sa.company || sa.name || attr(o.customAttributes, "Customer") || "",
+    quote: attr(o.customAttributes, "Quote"), note: clip(o.note || o.note2 || "", 2000), lines, files,
+  });
+}
+
 async function quoteDraft(req: Request, body: any) {
   const auth = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const who = auth ? await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: SB_KEY, Authorization: `Bearer ${auth}` } }) : null;
@@ -628,6 +676,7 @@ Deno.serve(async (req) => {
   if (body && body.mode === "tocart") { try { return await staffCart(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   if (body && body.mode === "siteproducts") { try { return await siteProducts(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   if (body && body.mode === "printdraft") { try { return await printDraft(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
+  if (body && body.mode === "proof") { try { return await proofOrder(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   if (body && body.mode === "quote") { try { return await quoteDraft(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   const order = body && body.order, d = (body && body.details) || {};
   if (!order || !Array.isArray(order.items) || !order.items.length || order.items.length > 50) return json({ error: "items required" }, 400);
