@@ -147,8 +147,11 @@
     <div class="seg" id="pvMode"><button data-m="draw">Desenho</button><button data-m="photo">Foto do veículo</button></div>
     <label class="f" id="pvVehWrap">Veículo<select id="pvVeh"></select></label>
     <div class="seg" id="pvView"><button data-v="side">Lateral</button><button data-v="rear">Traseira</button></div>
-    <label class="f" id="pvPhotoWrap" style="display:none">Foto (<span id="pvPhotoLbl">lateral</span>)<input type="file" id="pvPhoto" accept="image/*"></label>
+    <label class="f" id="pvPhotoWrap" style="display:none">Imagem (<span id="pvPhotoLbl">lateral</span>)<input type="file" id="pvPhoto" accept="image/*"></label>
+    <label class="f" id="pvRealWrap" style="display:none"><span id="pvRealLbl">Comprimento real (in)</span><input class="num" id="pvReal" type="number" min="0" step="0.1" placeholder="ex.: 265"></label>
+    <button id="pvSaveImg" style="display:none">Salvar imagem no modelo</button>
   </div>
+  <p class="hint" id="pvPhotoHint" style="display:none; margin:-4px 0 10px">Use a foto do cliente ou a vista do template (lateral ou traseira recortada). Com a medida real do veículo (no template: comprimento na lateral, largura na traseira), o "Montar automático" coloca o adesivo no tamanho certo. Salve a imagem no modelo pra ela abrir sozinha da próxima vez.</p>
   <div class="pv-side">
     <div>
       <div class="pv-stage" id="pvStage"><canvas id="pvCanvas" width="1600" height="800"></canvas><div class="pv-empty" id="pvEmpty"></div></div>
@@ -473,6 +476,7 @@ $('preset').onchange = e => {
   st.pieces = (p.pieces || []).map(x => ({ name: x.name, w: x.w, h: x.h, q: x.qty }));
   st.win = p.window ? { w: p.window.w, h: p.window.h, q: p.window.qty } : { w: '', h: '', q: 0 };
   save(); all();
+  if (window.TBDPreview) TBDPreview.loadPreset(p);
 };
 async function savePresets(msg) {
   ls.set(PRESETS_KEY, presets); renderPresets();
@@ -485,7 +489,7 @@ $('savePreset').onclick = () => {
   if (!name || !name.trim()) return;
   const data = { name: name.trim(), pieces: st.pieces.filter(p => sqft(p.w, p.h) > 0).map(p => ({ name: p.name, w: num(p.w), h: num(p.h), qty: num(p.q) })), window: sqft(st.win.w, st.win.h) > 0 ? { w: num(st.win.w), h: num(st.win.h), qty: num(st.win.q) } : null };
   const i = presets.findIndex(p => p.name.toLowerCase() === data.name.toLowerCase());
-  if (i >= 0) { if (!confirm('Já existe um modelo com esse nome. Substituir?')) return; presets[i] = data; } else presets.push(data);
+  if (i >= 0) { if (!confirm('Já existe um modelo com esse nome. Substituir as medidas?')) return; if (presets[i].images) data.images = presets[i].images; presets[i] = data; } else presets.push(data);
   presets.sort((a, b) => a.name.localeCompare(b.name));
   savePresets('Modelo salvo.');
   $('preset').value = presets.findIndex(p => p.name === data.name);
@@ -547,13 +551,18 @@ TBDCloud.onLoad(async () => {
   };
   const BODY = [['#ffffff', 'Branco'], ['#c9ccd1', 'Prata'], ['#6b7078', 'Cinza'], ['#16181c', 'Preto'], ['#b3202a', 'Vermelho'], ['#1f3f8a', 'Azul']];
   const INK = [['#111111', 'Preto'], ['#ffffff', 'Branco'], ['#c9a55c', 'Dourado'], ['#1a7698', 'Azul'], ['#b3202a', 'Vermelho']];
-  const P = { mode: 'draw', veh: 'van', view: 'side', body: '#ffffff', ink: '#111111', logo: null, logoRaw: null, photos: {}, scenes: {}, sel: null, drag: null };
+  const P = { mode: 'draw', veh: 'van', view: 'side', body: '#ffffff', ink: '#111111', logo: null, logoRaw: null, photos: {}, real: {}, bbox: {}, scenes: {}, sel: null, drag: null };
   const key = () => P.mode === 'draw' ? 'draw-' + P.veh + '-' + P.view : 'photo-' + P.view;
   const layers = () => (P.scenes[key()] = P.scenes[key()] || []);
 
   /* ---- geometry: scene size and inch scale ---- */
   function sceneSize(view) {
-    if (P.mode === 'photo') { const im = P.photos[view || P.view]; if (!im) return { w: 1600, h: 900, s: 0 }; const w = 1600, h = Math.round(w * im.height / im.width); return { w, h, s: 0 }; }
+    if (P.mode === 'photo') {
+      const v = view || P.view, im = P.photos[v]; if (!im) return { w: 1600, h: 900, s: 0 };
+      const w = 1600, h = Math.round(w * im.height / im.width), bb = P.bbox[v], real = num(P.real[v]);
+      if (!bb || !real) return { w, h, s: 0 };
+      return { w, h, s: bb[2] * w / real, ox: bb[0] * w, oy: bb[1] * h, bw: bb[2] * w, bh: bb[3] * h };
+    }
     const d = VEH[P.veh][view || P.view], pad = 0.08, w = 1600;
     const s = view === 'rear' || (!view && P.view === 'rear') ? Math.min(w * 0.5 / d.W, 760 / d.H) : w * (1 - 2 * pad) / d.W;
     const h = Math.round(d.H * s + 120);
@@ -656,6 +665,22 @@ TBDCloud.onLoad(async () => {
     L.forEach(l => drawLayer(c, l, opts && opts.fast));
     return S;
   }
+
+  // Vehicle bounds in a photo/template (fractions of the image): everything that is not near-white
+  function findBBox(im) {
+    const W = 500, H = Math.max(1, Math.round(W * im.height / im.width)), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0, W, H);
+    let d; try { d = x.getImageData(0, 0, W, H).data; } catch (e) { return [0, 0, 1, 1]; }
+    const colHits = new Array(W).fill(0), rowHits = new Array(H).fill(0);
+    for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) { const i = (y * W + xx) * 4; if (Math.min(d[i], d[i + 1], d[i + 2]) < 225) { colHits[xx]++; rowHits[y]++; } }
+    // ignore thin lines (dimension arrows, captions): need a few dark pixels per column/row
+    const cmin = Math.max(2, H * 0.03), rmin = Math.max(2, W * 0.15);
+    let x0 = colHits.findIndex(n => n >= cmin), x1 = W - 1 - [...colHits].reverse().findIndex(n => n >= cmin);
+    let y0 = rowHits.findIndex(n => n >= rmin * 0.2), y1 = H - 1 - [...rowHits].reverse().findIndex(n => n >= rmin);
+    if (x0 < 0 || x1 <= x0 || y0 < 0 || y1 <= y0) return [0, 0, 1, 1];
+    return [x0 / W, y0 / H, (x1 - x0 + 1) / W, (y1 - y0 + 1) / H];
+  }
+  function setPhoto(view, im) { P.photos[view] = im; P.bbox[view] = im ? findBBox(im) : null; }
 
   /* ---- layer content ---- */
   function knockWhite(img) {
@@ -775,7 +800,18 @@ TBDCloud.onLoad(async () => {
           const g = panelBox('rear', null, true); addLayer('perf', g);
           const m = (g[2] - g[0]) * 0.06; box = [g[0] + m, g[1] + m, g[2] - m, g[3] - m];
         } else box = panelBox(view, view === 'side' ? (st.pieces || []).find(p => sqft(p.w, p.h) > 0) : null);
-      } else { const S = sceneSize(view); box = [S.w * 0.3, S.h * 0.3, S.w * 0.7, S.h * 0.62]; }
+      } else {
+        const S = sceneSize(view);
+        if (S.s) {
+          const hasWin = sqft(st.win.w, st.win.h) > 0 && num(st.win.q) > 0;
+          const pc = view === 'side' ? (st.pieces || []).find(p => sqft(p.w, p.h) > 0) : hasWin ? { w: num(st.win.w) * (num(st.win.q) > 1 ? 2.15 : 1), h: num(st.win.h) } : null;
+          const w = (pc ? num(pc.w) : 60) * S.s, h = (pc ? num(pc.h) : 30) * S.s;
+          const cx0 = S.ox + S.bw / 2, cy0 = S.oy + S.bh * (view === 'side' ? 0.42 : 0.3);
+          if (view === 'rear' && hasWin) addLayer('perf', [cx0 - w / 2, cy0 - h / 2, cx0 + w / 2, cy0 + h / 2]);
+          const m = view === 'rear' && hasWin ? 0.06 * w : 0;
+          box = [cx0 - w / 2 + m, cy0 - h / 2 + m, cx0 + w / 2 - m, cy0 + h / 2 - m];
+        } else box = [S.w * 0.3, S.h * 0.3, S.w * 0.7, S.h * 0.62];
+      }
       const [x0, y0, x1, y1] = box, bh = y1 - y0;
       if (P.logo && P.textC) {
         const split = y0 + bh * 0.64;
@@ -840,6 +876,11 @@ TBDCloud.onLoad(async () => {
     document.querySelectorAll('#pvView button').forEach(b => b.classList.toggle('on', b.dataset.v === P.view));
     $('pvVehWrap').style.display = P.mode === 'draw' ? '' : 'none'; $('pvPhotoWrap').style.display = P.mode === 'photo' ? '' : 'none';
     $('pvPhotoLbl').textContent = P.view === 'side' ? 'lateral' : 'traseira';
+    const ph = P.mode === 'photo';
+    $('pvRealWrap').style.display = ph ? '' : 'none'; $('pvPhotoHint').style.display = ph ? '' : 'none';
+    $('pvSaveImg').style.display = ph && P.photos[P.view] ? '' : 'none';
+    $('pvRealLbl').textContent = P.view === 'side' ? 'Comprimento real (in)' : 'Largura real (in)';
+    if (document.activeElement !== $('pvReal')) $('pvReal').value = P.real[P.view] || '';
     $('pvLayers').innerHTML = layers().map(l => `<div class="${l.id === P.sel ? 'on' : ''}" data-id="${l.id}"><span>${{ logo: 'Logo', text: 'Contato', perf: 'Fundo perfurado' }[l.type]}</span><button class="x" data-del="${l.id}" title="Remover">×</button></div>`).join('') || '<span class="hint" style="margin:0">Nenhuma camada nesta vista</span>';
     $('pvColors').innerHTML = INK.map(([c, n]) => `<button title="${n}" data-ink="${c}" class="${c === P.ink ? 'on' : ''}" style="background:${c}"></button>`).join('');
     $('pvBody').innerHTML = BODY.map(([c, n]) => `<button title="${n}" data-body="${c}" class="${c === P.body ? 'on' : ''}" style="background:${c}"></button>`).join('');
@@ -875,7 +916,41 @@ TBDCloud.onLoad(async () => {
   function toCanvas2(im) { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return c; }
   $('pvLogo').onchange = e => { const f = e.target.files[0]; if (f) loadImg(f, im => { P.logoRaw = im; setLogo(); renderAll(); }); };
   $('pvKnock').onchange = () => { setLogo(); renderAll(); };
-  $('pvPhoto').onchange = e => { const f = e.target.files[0]; if (f) loadImg(f, im => { P.photos[P.view] = im; renderAll(); }); e.target.value = ''; };
+  $('pvPhoto').onchange = e => { const f = e.target.files[0]; if (f) loadImg(f, im => { setPhoto(P.view, im); P.scenes[key()] = []; renderAll(); }); e.target.value = ''; };
+  $('pvReal').addEventListener('input', e => { P.real[P.view] = num(e.target.value) || ''; });
+  $('pvReal').addEventListener('change', () => renderAll());
+  const slug = t => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  $('pvSaveImg').onclick = async () => {
+    const i = $('preset').value, pr = presets[i];
+    if (!pr) return alert('Escolha (ou salve) um modelo de veículo lá em cima primeiro. A imagem fica guardada nesse modelo.');
+    const im = P.photos[P.view]; if (!im) return;
+    if (!TBDCloud.loggedIn) return alert('Entre (login) no topo da página pra salvar a imagem.');
+    const c = document.createElement('canvas'), sc = Math.min(1, 2000 / im.width); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const path = 'vehicle/' + slug(pr.name) + '-' + P.view + '.png';
+    const ok = await TBDCloud.write(sb => sb.storage.from('photos').upload(path, blob, { upsert: true, contentType: 'image/png' }));
+    if (!ok) return;
+    pr.images = pr.images || {}; pr.images[P.view] = { path, real: num(P.real[P.view]) || null };
+    await savePresets('Imagem salva no modelo "' + pr.name + '".');
+  };
+  // Opening a saved vehicle model: load its images (if any) and show them
+  async function loadPreset(pr) {
+    P.scenes = {}; P.sel = null; P.photos = {}; P.bbox = {}; P.real = {};
+    const imgs = (pr && pr.images) || {};
+    const views = Object.keys(imgs);
+    if (views.length && TBDCloud.loggedIn) {
+      for (const v of views) {
+        try {
+          const d = await TBDCloud.sb.storage.from('photos').download(imgs[v].path); if (d.error) throw d.error;
+          const im = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = rej; x.src = URL.createObjectURL(d.data); });
+          setPhoto(v, im); P.real[v] = imgs[v].real || '';
+        } catch (e) {}
+      }
+      if (Object.keys(P.photos).length) { P.mode = 'photo'; P.view = P.photos.side ? 'side' : 'rear'; }
+    } else { P.mode = 'draw'; guessVeh(pr && pr.name); }
+    renderAll();
+  }
   ['pvL1', 'pvL2', 'pvL3'].forEach(id => $(id).addEventListener('input', () => { P.textC = textCanvas(); renderAll(); }));
   $('pvColors').addEventListener('click', e => { const c = e.target.dataset.ink; if (!c) return; P.ink = c; P.textC = textCanvas(); renderAll(); });
   $('pvBody').addEventListener('click', e => { const c = e.target.dataset.body; if (!c) return; P.body = c; renderAll(); });
@@ -892,12 +967,12 @@ TBDCloud.onLoad(async () => {
   $('pvAddPerf').onclick = () => { const v = VEH[P.veh]; addLayer('perf', P.mode === 'draw' && P.view === 'rear' ? panelBox('rear', null, true) : null); renderAll(); };
   $('pvAuto').onclick = autoLayout;
   // Guess the vehicle from the client/vehicle name
-  function guessVeh() { const n = (st.name || '').toLowerCase(); const v = /transit|sprinter|promaster|van|express|savana|nv\d/.test(n) ? 'van' : /silverado|f-?150|f-?250|ram|tundra|tacoma|sierra|pickup|picape|frontier|colorado/.test(n) ? 'pickup' : /suv|tahoe|suburban|explorer|rav4|cr-v|highlander|pilot|equinox/.test(n) ? 'suv' : /sedan|civic|corolla|camry|accord|altima/.test(n) ? 'sedan' : null; if (v) { P.veh = v; $('pvVeh').value = v; } }
+  function guessVeh(name) { const n = (name || st.name || '').toLowerCase(); const v = /transit|sprinter|promaster|van|express|savana|nv\d/.test(n) ? 'van' : /silverado|f-?150|f-?250|ram|tundra|tacoma|sierra|pickup|picape|frontier|colorado/.test(n) ? 'pickup' : /suv|tahoe|suburban|explorer|rav4|cr-v|highlander|pilot|equinox/.test(n) ? 'suv' : /sedan|civic|corolla|camry|accord|altima/.test(n) ? 'sedan' : null; if (v) { P.veh = v; $('pvVeh').value = v; } }
   $('vName').addEventListener('change', () => { guessVeh(); renderAll(); });
   guessVeh(); $('pvVeh').value = P.veh;
   if (document.fonts && document.fonts.load) document.fonts.load('700 40px Poppins').then(() => { P.textC = textCanvas(); renderAll(); });
   renderAll();
-  window.TBDPreview = { P, autoLayout, renderAll, exportImage, setLogoImage: im => { P.logoRaw = im; setLogo(); renderAll(); }, setText: () => { P.textC = textCanvas(); renderAll(); } };
+  window.TBDPreview = { P, autoLayout, loadPreset, setPhoto, renderAll, exportImage, setLogoImage: im => { P.logoRaw = im; setLogo(); renderAll(); }, setText: () => { P.textC = textCanvas(); renderAll(); } };
 })();
 </script>
 
