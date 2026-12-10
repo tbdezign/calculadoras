@@ -41,7 +41,7 @@
   table.lines td { padding: 3px 4px; vertical-align: middle; }
   table.lines input { width: 100%; }
   table.lines td.c { width: 110px; } table.lines td.q { width: 70px; } table.lines td.d { width: 34px; }
-  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; } details.per { margin-top: 8px; font-size: 13px; } details.per summary { cursor: pointer; color: #1a7698; font-weight: 500; } table.per-t { margin-top: 8px; border-collapse: collapse; } table.per-t td { padding: 3px 8px 3px 0; font-size: 13px; } table.per-t select { min-width: 230px; }
+  table.lines td.s { font-size: 12px; color: #6b7280; min-width: 160px; } details.per { margin-top: 8px; font-size: 13px; } details.per summary { cursor: pointer; color: #1a7698; font-weight: 500; } table.per-t { margin-top: 8px; border-collapse: collapse; } table.per-t td { padding: 3px 8px 3px 0; font-size: 13px; } table.per-t select { min-width: 230px; } .vers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; } .vers .ver { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; padding: 3px 4px 3px 10px; font-size: 13px; }
   .ok { color: #2f5410; } .warn { color: #b45309; } .bad { color: #dc2626; }
   .spot { background: #fff; border: 1px solid #e3e6ea; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
   .spot .row { margin-top: 6px; }
@@ -242,7 +242,7 @@ const PLACES = {
   fb: { side: 'back', w: 11, cx: .50, cy: .42 }, bn: { side: 'back', w: 3, cx: .50, cy: .20 },
 };
 const L10N = {
-  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura', white: 'logo todo branco', alt: 'outra versão do logo',
+  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura', white: 'logo todo branco', ver: n => 'logo versão ' + n,
         place: { lc: 'peito esquerdo', cc: 'centro do peito', mf: 'centro da frente', ff: 'frente inteira', fb: 'costas', bn: 'nuca' },
         method: { emb: 'Bordado', silk: 'Silk Screen', dtf: 'DTF' },
         foot: 'Medidas reais de impressão, em polegadas. Confira tamanho, posição e ortografia antes de aprovar.',
@@ -251,7 +251,7 @@ const L10N = {
         colors: { emb: 'As cores da linha seguem a cartela disponível. Detalhes muito finos podem ser simplificados no bordado.', silk: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa do silk screen e do tecido.', dtf: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa da impressão e do tecido.' },
         check: 'Confira tamanho, posição e ortografia. Depois da aprovação o pedido vai para produção e não dá mais para alterar.',
         approve: 'Está tudo certo? É só responder "Aprovado" que já mandamos para produção.' },
-  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall', white: 'all-white logo', alt: 'alternate logo version',
+  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall', white: 'all-white logo', ver: n => 'logo version ' + n,
         place: { lc: 'left chest', cc: 'center chest', mf: 'center front', ff: 'full front', fb: 'back', bn: 'back neck' },
         method: { emb: 'Embroidery', silk: 'Screen print', dtf: 'DTF print' },
         foot: 'Real print sizes, in inches. Please check size, placement and spelling before approving.',
@@ -260,7 +260,7 @@ const L10N = {
         colors: { emb: 'Thread colors follow the available thread chart. Very fine details may be simplified in embroidery.', silk: 'Colors on screen are digital. The printed shade may vary slightly due to screen printing and the fabric.', dtf: 'Colors on screen are digital. The printed shade may vary slightly due to printing and the fabric.' },
         check: 'Please check size, placement and spelling. Once approved, the order goes to production and can no longer be changed.',
         approve: 'All good? Just reply "Approved" and we will send it to production.' },
-  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto', white: 'logo todo blanco', alt: 'otra versión del logo',
+  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto', white: 'logo todo blanco', ver: n => 'logo versión ' + n,
         place: { lc: 'pecho izquierdo', cc: 'centro del pecho', mf: 'centro del frente', ff: 'frente completo', fb: 'espalda', bn: 'nuca' },
         method: { emb: 'Bordado', silk: 'Serigrafía', dtf: 'DTF' },
         foot: 'Medidas reales de impresión, en pulgadas. Revise tamaño, posición y ortografía antes de aprobar.',
@@ -448,7 +448,8 @@ function logoFor(l, sp) {
   const c = sp.logo && sp.logo.canvas; if (!c) return null;
   const m = l && sp.per && sp.per[l.id];
   if (m === 'white') return whiteOf(c);
-  if (m === 'alt' && sp.alt && sp.alt.canvas) return sp.alt.canvas;
+  const v = m && /^v\d+$/.test(m) ? (sp.alts || [])[+m.slice(1) - 1] : m === 'alt' ? (sp.alts || [])[0] : null;
+  if (v && v.logo && v.logo.canvas) return v.logo.canvas;
   return c;
 }
 function spotBox(sp, img, meta, sc, lgc) {
@@ -701,7 +702,8 @@ async function useOrderFile(sp, f, quiet, alt) {
     if (!logoCache[f.path]) { const r = await TBDCloud.sb.storage.from('photos').download(f.path); if (r.error) throw r.error; logoCache[f.path] = r.data; }
     const blob = logoCache[f.path];
     if (!/^image\//.test(blob.type) && !/\.(png|jpe?g|webp|gif|svg)$/i.test(f.name)) throw new Error('não é imagem (' + f.name + ')');
-    if (alt) { sp.alt = await logoFromBlob(blob, f.name); sp.altName = f.name; sp.altSrc = f.path; return; }
+    if (alt === true || typeof alt === 'number') { const lg = await logoFromBlob(blob, f.name), at = typeof alt === 'number' ? alt : -1, v = { logo: lg, name: f.name, src: f.path };
+      sp.alts = sp.alts || []; if (at >= 0) sp.alts[at] = v; else sp.alts.push(v); return; }
     sp.logo = await logoFromBlob(blob, f.name); sp.fileName = f.name; sp.removeWhite = sp.logo.removeWhite; sp.src = f.path;
   } catch (e) { if (!quiet) alert('Não consegui abrir esse arquivo: ' + (e.message || e)); }
 }
@@ -709,12 +711,13 @@ let pickFor = null, pickAlt = false;
 // a second logo for this spot (e.g. a white version) and which shirts use it
 function perShirtHTML(sp, i) {
   const lines = linesOk(); if (!sp.logo || !lines.length) return '';
-  const opt = (l, v, t) => '<option value="' + v + '"' + (((sp.per || {})[l.id] || '') === v ? ' selected' : '') + '>' + t + '</option>';
-  return '<details class="per"' + (sp.alt || Object.values(sp.per || {}).some(Boolean) ? ' open' : '') + '><summary>Logo diferente em algumas camisas (ex.: versão branca nas cinzas)</summary>'
-    + '<div class="row"><label class="f grow">Logo 2<select data-k="altfile"><option value="">' + (sp.altName ? esc(sp.altName) : '— nenhum —') + '</option>'
-    + S.files.map((f, j) => '<option value="f' + j + '">Do pedido: ' + esc(f.role + ' · ' + f.name) + '</option>').join('') + '<option value="up">Enviar arquivo…</option>' + (sp.alt ? '<option value="x">Tirar o logo 2</option>' : '') + '</select></label></div>'
+  const alts = (sp.alts || []).filter(v => v && v.logo);
+  const opt = (l, v, t) => '<option value="' + v + '"' + (((sp.per || {})[l.id] || '') === v ? ' selected' : '') + '>' + esc(t) + '</option>';
+  const addSel = '<select data-k="addalt"><option value="">+ Adicionar versão do logo…</option>' + S.files.map((f, j) => '<option value="f' + j + '">Do pedido: ' + esc(f.role + ' · ' + f.name) + '</option>').join('') + '<option value="up">Enviar arquivo…</option></select>';
+  return '<details class="per"' + (alts.length || Object.values(sp.per || {}).some(Boolean) ? ' open' : '') + '><summary>Versões do logo por camisa (ex.: branca nas cinzas, colorida nas pretas)</summary>'
+    + '<div class="vers">' + (sp.alts || []).map((v, j) => v && v.logo ? '<span class="ver">Logo ' + (j + 2) + ': ' + esc(v.name) + ' <button class="x" data-rmalt="' + j + '" title="Tirar esta versão">×</button></span>' : v ? '<span class="ver warn">Logo ' + (j + 2) + ': ' + esc(v.name) + ' (envie de novo) <button class="x" data-rmalt="' + j + '" title="Tirar">×</button></span>' : '').join('') + addSel + '</div>'
     + '<table class="per-t">' + lines.map(l => '<tr><td>' + esc(l.code + ' · ' + titleCase(l.color)) + '</td><td><select data-per="' + esc(l.id) + '">'
-      + opt(l, '', 'Logo principal') + (sp.alt ? opt(l, 'alt', 'Logo 2 (' + esc(sp.altName) + ')') : '') + opt(l, 'white', 'Logo principal todo branco') + '</select></td></tr>').join('') + '</table></details>';
+      + opt(l, '', 'Logo principal') + (sp.alts || []).map((v, j) => v && v.logo ? opt(l, 'v' + (j + 1), 'Logo ' + (j + 2) + ' (' + v.name + ')') : '').join('') + opt(l, 'white', 'Logo principal todo branco') + '</select></td></tr>').join('') + '</table></details>';
 }
 function renderSpots() {
   $('spots').innerHTML = S.spots.map((sp, i) => {
@@ -743,10 +746,9 @@ $('spots').addEventListener('change', async e => {
   if (k === 'place') { const was = PLACES[sp.place].w; sp.place = e.target.value; if (sp.wIn === was) sp.wIn = PLACES[sp.place].w; sp.dx = sp.dy = 0; renderSpots(); renderLines(); redraw(); }
   else if (k === 'removeWhite' && sp.logo) { sp.removeWhite = sp.logo.removeWhite = e.target.checked; buildLogo(sp.logo); renderSpots(); redraw(); }
   else if (e.target.dataset.per) { sp.per = { ...(sp.per || {}), [e.target.dataset.per]: e.target.value }; redraw(); }
-  else if (k === 'altfile') {
+  else if (k === 'addalt') {
     const v = e.target.value;
     if (v === 'up') { pickFor = sp; pickAlt = true; $('logoFile').click(); renderSpots(); return; }
-    if (v === 'x') { sp.alt = null; sp.altName = ''; sp.altSrc = null; Object.keys(sp.per || {}).forEach(id => { if (sp.per[id] === 'alt') sp.per[id] = ''; }); }
     if (v.startsWith('f')) await useOrderFile(sp, S.files[+v.slice(1)], false, true);
     renderSpots(); redraw();
   }
@@ -757,13 +759,20 @@ $('spots').addEventListener('change', async e => {
   } else if (k === 'wIn' || k === 'hIn') renderSpots();
 });
 $('spots').addEventListener('click', e => {
+  if (e.target.dataset.rmalt != null) {
+    const sp = S.spots[+e.target.closest('.spot').dataset.i], j = +e.target.dataset.rmalt;
+    sp.alts.splice(j, 1);
+    // shirts on a removed version go back to the main logo; later versions move up one number
+    Object.keys(sp.per || {}).forEach(id => { const m = sp.per[id]; if (!/^v\d+$/.test(m)) return; const n = +m.slice(1) - 1; sp.per[id] = n === j ? '' : n > j ? 'v' + n : m; });
+    renderSpots(); redraw(); return;
+  }
   if (e.target.dataset.rm != null) { S.spots.splice(+e.target.dataset.rm, 1); renderSpots(); renderLines(); redraw(); }
   if (e.target.dataset.reset != null) { const sp = S.spots[+e.target.dataset.reset]; sp.dx = sp.dy = 0; renderSpots(); redraw(); }
 });
 $('logoFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !pickFor) return;
   try {
-    if (pickAlt) { pickFor.alt = await logoFromBlob(f, f.name); pickFor.altName = f.name; pickFor.altSrc = null; }
+    if (pickAlt) { (pickFor.alts = pickFor.alts || []).push({ logo: await logoFromBlob(f, f.name), name: f.name, src: null }); }
     else { pickFor.logo = await logoFromBlob(f, f.name); pickFor.fileName = f.name; pickFor.removeWhite = pickFor.logo.removeWhite; pickFor.src = null; }
   } catch (err) { alert('Não consegui abrir essa imagem.'); }
   pickFor = null; pickAlt = false; renderSpots(); redraw();
@@ -792,7 +801,8 @@ $('pCopy').onclick = async () => {
 // ════ message text ════
 function lineNote(l, L) {
   const ms = S.spots.filter(sp => sp.logo).map(sp => (sp.per || {})[l.id] || '');
-  return ms.includes('white') ? ' · ' + L.white : ms.includes('alt') ? ' · ' + L.alt : '';
+  // the client sees each version in the picture; the text only points out the all-white one
+  return ms.includes('white') ? ' · ' + L.white : '';
 }
 function renderText() {
   const L = T(), lines = linesOk(), total = lines.reduce((a, l) => a + (+l.qty || 0), 0);
@@ -816,18 +826,18 @@ $('copyWa').onclick = async () => { try { await navigator.clipboard.writeText($(
 let saveT = 0;
 function saveDraft() {
   clearTimeout(saveT);
-  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, alt, ...r }) => r) })); } catch (e) {} }, 400);
+  saveT = setTimeout(() => { try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...S, spots: S.spots.map(({ logo, alt, alts, ...r }) => ({ ...r, alts: (alts || []).map(v => v && { name: v.name, src: v.src }) })) })); } catch (e) {} }, 400);
 }
 function renderAll() { renderGroups(); $('oClient').value = S.client; $('oMethod').value = S.method; renderLines(); renderSpots(); redraw(); }
 (function init() {
-  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && Array.isArray(d.lines)) S = { ...S, ...d, spots: (d.spots || []).map(sp => ({ ...sp, logo: null })) }; } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); if (d && Array.isArray(d.lines)) S = { ...S, ...d, spots: (d.spots || []).map(sp => ({ ...sp, logo: null, alts: sp.alts || (sp.altName ? [{ name: sp.altName, src: sp.altSrc || null }] : []), per: Object.fromEntries(Object.entries(sp.per || {}).map(([k, m]) => [k, m === 'alt' ? 'v1' : m])) })) }; } catch (e) {}
   try { const l = localStorage.getItem(LANG_KEY); if (l && L10N[l]) S.lang = l; } catch (e) {}
   if (!S.spots.length) S.spots = [newSpot('lc')];
   $('oNum').value = S.orderName ? S.orderName.replace('#', '') : '';
   renderAll();
   // logos from the order come back by themselves after login
   TBDCloud.onLoad(async () => { for (const sp of S.spots) if (!sp.logo && sp.src) { const f = (S.files || []).find(f => f.path === sp.src) || { path: sp.src, name: sp.fileName || 'logo' }; await useOrderFile(sp, f, true); }
-    for (const sp of S.spots) if (!sp.alt && sp.altSrc) await useOrderFile(sp, { path: sp.altSrc, name: sp.altName || 'logo' }, true, true);
+    for (const sp of S.spots) for (const [j, v] of (sp.alts || []).entries()) if (v && !v.logo && v.src) await useOrderFile(sp, { path: v.src, name: v.name || 'logo' }, true, j);
     renderSpots(); redraw(); });
 })();
 </script>
