@@ -340,13 +340,13 @@ function measure(img) {
       for (let i = 0; i < n; i++) if (solid[i]) { body++; if (!m[i]) { const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2]; if (r > 95 && g > 40 && b > 20 && r > g + 12 && r > b + 25 && r - b < 150) skin++; } }
       if (skin < body * .006) {
         let sy0 = -1, sy1 = -1, sx = 0, sk = 0;
-        for (let y = 0; y < H; y++) { let r = 0; for (let xx = 0; xx < W; xx++) r += m[y * W + xx]; if (r >= 3) { if (sy0 < 0) sy0 = y; sy1 = y; } }
+        for (let y = 0; y < H; y++) { let r = 0; for (let xx = 0; xx < W; xx++) r += solid[y * W + xx]; if (r >= 3) { if (sy0 < 0) sy0 = y; sy1 = y; } }
         const Ln = sy1 - sy0;
         if (sy0 >= 0 && Ln > H * .3) {
-          for (let y = Math.round(sy0 + Ln * .55); y < sy0 + Ln * .8; y++) for (let xx = 0; xx < W; xx++) if (m[y * W + xx]) { sx += xx; sk++; }
+          for (let y = Math.round(sy0 + Ln * .55); y < sy0 + Ln * .8; y++) for (let xx = 0; xx < W; xx++) if (solid[y * W + xx]) { sx += xx; sk++; }
           const cx = sk ? Math.round(sx / sk) : W >> 1;
           // width of the piece of shirt that holds the center line (below the armpits the sleeves are separate)
-          const run = y => { let a = cx, b = cx; const on = xx => xx >= 0 && xx < W && (m[y * W + xx] || m[y * W + xx - 1] || m[y * W + xx + 1]);
+          const run = y => { let a = cx, b = cx; const on = xx => xx >= 0 && xx < W && (solid[y * W + xx] || solid[y * W + xx - 1] || solid[y * W + xx + 1]);
             if (!on(cx)) return 0; while (on(a - 1)) a--; while (on(b + 1)) b++; return b - a + 1; };
           const w = []; for (let y = sy0; y <= sy1; y++) w[y] = run(y);
           const base = (() => { const a = []; for (let y = Math.round(sy0 + Ln * .55); y < sy0 + Ln * .8; y++) a.push(w[y]); return a.sort((p, q) => p - q)[a.length >> 1] || 0; })();
@@ -372,8 +372,9 @@ const ppiByCode = {};
 function scaleOf(code, img) {
   const IW = img.naturalWidth, me = measure(img), chest = tableVal(code, 'chest'), len = tableVal(code, 'length'), C = String(code).toUpperCase();
   let ppi = 0, how = '';
-  if (me && me.chestPx && chest) { ppi = me.chestPx / chest; how = 'peito ' + fmt(chest) + '"'; }
-  else if (me && len) { ppi = (me.bottom - me.top) / (len + 0.75); how = 'comprimento ' + fmt(len) + '"'; }
+  const byLen = me && len ? (me.bottom - me.top) / (len + 0.75) : 0;
+  if (me && me.chestPx && chest && (!byLen || Math.abs(me.chestPx / chest / byLen - 1) < 0.12)) { ppi = me.chestPx / chest; how = 'peito ' + fmt(chest) + '"'; }
+  else if (byLen) { ppi = byLen; how = 'comprimento ' + fmt(len) + '"'; }
   if (ppi) { ppiByCode[C] = ppi / IW; return { ppi, how, sure: true }; }
   if (ppiByCode[C]) return { ppi: ppiByCode[C] * IW, how: 'outra cor do modelo', sure: true };
   if (me) return { ppi: (me.bottom - me.top) / 29.75, how: 'estimado (sem tabela de medidas)', sure: false };
