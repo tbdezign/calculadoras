@@ -954,6 +954,8 @@ function cleanProduct(k, p) {
   if (Array.isArray(p.sources)) { const src = p.sources.map(x => { const c = Math.round((+(x && x.c) || 0) * 100) / 100, sl = Math.round((+(x && x.s) || 0) * 100) / 100; const wh = Math.round((+(x && x.w) || 0) * 100) / 100; return { n: String((x && x.n) || "").trim(), c, ...(sl > 0 && sl < c ? { s: sl } : {}), ...(wh > 0 && wh < c ? { w: wh } : {}) }; }).filter(x => x.n && x.c > 0); if (src.length) o.sources = src; }
   // on sale: { std: sale XS–XL cost, until?: "YYYY-MM-DD" }
   if (p.sale && +p.sale.std > 0) o.sale = { std: Math.round(+p.sale.std * 100) / 100, ...(/^\d{4}-\d{2}-\d{2}$/.test(p.sale.until || "") ? { until: p.sale.until } : {}) };
+  // fixed retail price of the blank (optional): { std, x2?, x3? } — replaces the markup formula (pricing.js fixedRetail)
+  if (k !== "v2" && p.retail && +p.retail.std > 0) { const r2 = v => Math.round((+v || 0) * 100) / 100; o.retail = { std: r2(p.retail.std) }; if (+p.retail.x2 > 0) o.retail.x2 = r2(p.retail.x2); if (+p.retail.x3 > 0) o.retail.x3 = r2(p.retail.x3); }
   return ok ? o : null;
 }
 async function addProducts(k, list) {
@@ -977,7 +979,7 @@ function blankCosts(k, p) {
 }
 function convertProduct(m, src) {
   const c = blankCosts(src.k, src.p), p = src.p;
-  const o = { code:p.code, name:p.name, desc:p.desc || "", desc_en:p.desc_en || "", desc_es:p.desc_es || "", vendor:p.vendor || "", memo:p.memo || "", ...(p.sources ? { sources:p.sources } : {}), ...(p.sale ? { sale:p.sale } : {}) };
+  const o = { code:p.code, name:p.name, desc:p.desc || "", desc_en:p.desc_en || "", desc_es:p.desc_es || "", vendor:p.vendor || "", memo:p.memo || "", ...(p.sources ? { sources:p.sources } : {}), ...(p.sale ? { sale:p.sale } : {}), ...(p.retail ? { retail:p.retail } : {}) };
   if (m === "silk") Object.assign(o, { costStd:c.std, cost2xl:c.x2, cost3xl:c.x3 });
   else if (m === "emb") Object.assign(o, { cStd:c.std, c2xl:c.x2, c3xl:c.x3 });
   else if (m === "dtf") o.cost = c.std;
@@ -1025,7 +1027,7 @@ function renderCatalog() {
   let h = '<div class="catalog-panel"><div class="panel-note">' + (cm() === "v2" ? 'Vendor 2 products' : 'Shirt catalog · the same styles and costs for Silk Screen, DTF and Embroidery') + ' · tap one to edit</div>';
   Object.values(cmCat()).sort((a,b) => a.code.localeCompare(b.code)).forEach(p => {
     h += '<div class="catalog-item' + (editProduct === p.code ? ' active' : '') + '" onclick="editProduct=editProduct===\'' + esc(p.code) + '\'?null:\'' + esc(p.code) + '\';renderCatalog()">'
-      + '<span><b>' + esc(p.code) + '</b>' + (p.vendor ? '<span class="vend-tag">' + esc(p.vendor) + '</span>' : '') + (p.sale ? '<span class="sale-tag' + (saleActive(p) ? '' : ' off') + '" title="' + (saleActive(p) ? 'On sale: $' + fmt(p.sale.std).replace("$", "") + ' XS–XL' + (p.sale.until ? ' until ' + p.sale.until : '') : 'Sale ended ' + p.sale.until) + '">' + (saleActive(p) ? 'SALE' : 'SALE ENDED') + '</span>' : '') + (cm() !== "v2" && siteProducts[p.code] && siteProducts[p.code].show ? '<span class="site-tag">Site</span>' : '') + ' <span class="muted">— ' + esc(p.name) + '</span></span><span class="mono small">' + costSummary(p) + '</span></div>';
+      + '<span><b>' + esc(p.code) + '</b>' + (p.vendor ? '<span class="vend-tag">' + esc(p.vendor) + '</span>' : '') + (p.sale ? '<span class="sale-tag' + (saleActive(p) ? '' : ' off') + '" title="' + (saleActive(p) ? 'On sale: $' + fmt(p.sale.std).replace("$", "") + ' XS–XL' + (p.sale.until ? ' until ' + p.sale.until : '') : 'Sale ended ' + p.sale.until) + '">' + (saleActive(p) ? 'SALE' : 'SALE ENDED') + '</span>' : '') + (cm() !== "v2" && p.retail && p.retail.std > 0 ? '<span class="sale-tag" style="background:#1B2A4A" title="Fixed retail price ' + fmt(p.retail.std) + ' XS–XL">' + fmt(p.retail.std) + '</span>' : '') + (cm() !== "v2" && siteProducts[p.code] && siteProducts[p.code].show ? '<span class="site-tag">Site</span>' : '') + ' <span class="muted">— ' + esc(p.name) + '</span></span><span class="mono small">' + costSummary(p) + '</span></div>';
     if (editProduct === p.code) h += productFormHTML(p);
   });
   h += '<button class="add-btn" onclick="editProduct=\'__new__\';renderCatalog()">+ New product</button>';
@@ -1049,10 +1051,34 @@ function productFormHTML(p) {
     + (cm() !== "v2" && !isNew ? siteBoxHTML(p.code) : '')
     + '<label class="lbl">' + CAT_HINT[cm()] + '</label><div class="form-row">'
     + CAT_FIELDS[cm()].map(f => '<div style="flex:1"><label class="lbl">' + f.l + '</label><input type="number" step="0.01" id="pf_' + f.k + '" value="' + (p[f.k] != null ? p[f.k] : "") + '" placeholder="0.00"></div>').join("")
-    + '</div><div class="form-actions"><button class="save-btn" onclick="saveProductForm()">Save</button>'
+    + '</div>' + (cm() !== "v2" ? retailFormHTML(p) : '')
+    + '<div class="form-actions"><button class="save-btn" onclick="saveProductForm()">Save</button>'
     + (isNew ? '' : '<button class="del-btn" onclick="deleteProductForm(\'' + esc(p.code) + '\')">Delete</button>')
     + '<button class="cancel-btn" onclick="editProduct=null;siteDraft=null;renderCatalog()">Cancel</button></div></div>';
 }
+// ── Fixed retail price (optional): for the more expensive styles, instead of the markup (÷0.55 / ×2) ──
+function retailFormHTML(p) {
+  const r = (p && p.retail) || {}, f = [["std", "XS-XL"], ["x2", "2XL"], ["x3", "3XL"]];
+  return '<label class="lbl">Fixed retail price <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· optional, blank shirt only · empty = markup formula</span></label><div class="form-row">'
+    + f.map(([k, l]) => '<div style="flex:1"><label class="lbl">' + l + '</label><input type="number" step="0.01" id="pf_rt_' + k + '" value="' + (r[k] > 0 ? r[k] : "") + '" placeholder="—" oninput="retailHint()"></div>').join("")
+    + '</div><div class="muted small" id="pf_rt_hint" style="margin:-2px 0 8px">' + retailHintText() + '</div>';
+}
+function readRetailForm() {
+  const v = k => { const e = q("pf_rt_" + k); return e ? parseFloat(e.value) : NaN; }, s = v("std");
+  if (!(s > 0)) return null;
+  const o = { std: s }; if (v("x2") > 0) o.x2 = v("x2"); if (v("x3") > 0) o.x3 = v("x3"); return o;
+}
+// margin of the fixed XS–XL price over the cheapest blank cost (before shipping, which is added on top)
+function retailHintText() {
+  const s = q("pf_rt_std") ? parseFloat(q("pf_rt_std").value) : NaN;
+  const costs = [...document.querySelectorAll(".src-row")].filter(r => r.querySelector(".pf_src_on").checked).map(r => parseFloat(r.querySelector(".pf_src_c").value)).filter(c => c > 0);
+  const c = costs.length ? Math.min(...costs) : (q("pf_costStd") ? parseFloat(q("pf_costStd").value) : NaN);
+  const base = "Supplier + client shipping and the print still go on top. A supplier sale doesn't change it. Empty 2XL / 3XL = XS-XL + the cost difference with the usual markup.";
+  if (!(s > 0) || !(c > 0)) return base;
+  const m = (s - c) / s, formula = c / (c < 3 ? 0.5 : 0.55);
+  return '<b style="color:' + (m < 0.3 ? '#c0392b' : '#1A1A1A') + '">Margin ' + Math.round(m * 100) + '%</b> on the blank (' + fmt(s) + ' vs cost ' + fmt(c) + '; formula would be ' + fmt(formula) + '). ' + base;
+}
+function retailHint() { const e = q("pf_rt_hint"); if (e) e.innerHTML = retailHintText(); }
 // ── Where to buy: the suppliers that carry this blank and their XS–XL cost ──
 const SRC_ROWS = ["SanMar", "S&S Activewear", "shirtsbargain"];
 function sourcesFormHTML(p) {
@@ -1092,6 +1118,7 @@ async function saveProductForm() {
   const srcs = cm() !== "v2" ? readSourcesForm() : null;
   const raw = { code:q("pf_code").value.trim(), name:q("pf_name").value.trim(), desc:q("pf_desc").value, desc_en:q("pf_den").value, desc_es:q("pf_des").value, vendor: srcs ? srcs.map(x => x.n).join("/") : q("pf_vendor").value, memo:q("pf_memo").value };
   CAT_FIELDS[cm()].forEach(f => { raw[f.k] = parseFloat(q("pf_" + f.k).value); });
+  if (cm() !== "v2") { const rt = readRetailForm(); if (rt) raw.retail = rt; }
   if (srcs && srcs.length) {
     // the cheapest supplier sets the XS–XL cost; 2XL/3XL move with it (same difference as typed)
     const min = Math.min(...srcs.map(x => x.c)), f = SIZE_COST[cm()] || { std: "cost" }, std0 = raw[f.std] || min;
@@ -1121,6 +1148,7 @@ async function syncBlankCost(from, p) {
     if ((p.vendor || "").trim()) n.vendor = p.vendor;   // same blank, same supplier
     if (p.sources) n.sources = p.sources; else delete n.sources;
     if (p.sale) n.sale = p.sale; else delete n.sale;
+    if (p.retail) n.retail = p.retail; else delete n.retail;
     if (JSON.stringify(n) !== JSON.stringify(o)) await saveProduct(k, n);
   }
 }
@@ -1488,6 +1516,7 @@ function withSale(it, size, r) {
   const stdCost = itemCost(it, "std"); if (saleCost >= stdCost) return r;  // sale cost must be below regular cost
   // Re-run the method's price with the sale blank cost substituted in
   const saleR = METHODS[method].price({ ...it, _saleCost: saleCost }, size);
+  if (saleR && r.fixed) return { ...r, unitCost: saleR.unitCost };   // fixed retail price: price stays, only the cost drops
   if (!saleR || saleR.perPiece >= r.perPiece) return r;
   return { ...r, regular: r.perPiece, perPiece: saleR.perPiece };
 }
@@ -1501,6 +1530,8 @@ function salePrice(it, regular, tierQty) {   // tier lists: return sale retail p
 function priceTxt(r) { return r && r.regular ? "~" + fmt(r.regular) + "~ *" + fmt(r.perPiece) + "*" : fmt(r.perPiece); }
 function totalQty() { return validItems().reduce((s, it) => s + itemQty(it), 0); }
 function prod(it) { return cat()[(it.code||"").toUpperCase()]; }
+// Fixed retail price of the blank (product "Fixed retail price"), 0 = use the markup formula
+function fixedOf(it, size) { return method === "v2" ? 0 : TBDPricing.fixedRetail(method, prod(it), size); }
 // ── Free supplier shipping: blanks from one supplier at $200+ ship free (Silk, DTF Vendor 1, Embroidery) ──
 function blankSubtotal(it) {
   const p = prod(it); if (!p) return 0;
@@ -1538,8 +1569,8 @@ function itemDark(it) {
   const c = ((siteProducts[it.code] || {}).colors || []).find(x => x && x.name.trim().toLowerCase() === it.color.trim().toLowerCase());
   return TBDPricing.isDark(c && c.hex, it.color);
 }
-function silkCalc(blankCost, tq, shipQty, shipIn, dark) {
-  return TBDPricing.silk({ blankCost, tq, shipQty, shipIn, colors: numColors, spots: numSides + extraSpots, dark: dark == null ? true : dark, metallic: isMetallic }, comboCfg("silk", tq));
+function silkCalc(blankCost, tq, shipQty, shipIn, dark, retail) {
+  return TBDPricing.silk({ blankCost, tq, shipQty, shipIn, colors: numColors, spots: numSides + extraSpots, dark: dark == null ? true : dark, metallic: isMetallic, retail }, comboCfg("silk", tq));
 }
 function silkViews() {
   if (numSides === 2) return [["front", mk.frontPlace], ["back", "fb"]];
@@ -1581,16 +1612,16 @@ function dtfUplift(t) {
   const n = t || tq; let prof = 0;
   its.forEach(it => {
     const c = itemCost(it, "std"), share = itemQty(it) / tq;
-    const r = t ? dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, SUPP_SHIP()))
-                : dtfCalc(c, dtfPl(it), tq, shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, SUPP_SHIP()));
+    const r = t ? dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, SUPP_SHIP()), fixedOf(it))
+                : dtfCalc(c, dtfPl(it), tq, shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, SUPP_SHIP()), fixedOf(it));
     prof += (r.perPiece - r.unitCost) * share * n;
   });
   const min = dtfRates().minProfit || 0;
   return prof >= min ? 0 : Math.ceil((min - prof) / n * 10 - 1e-9) / 10;
 }
-function dtfCalc(cost, pl, tq, shipQty, es, esz, shipIn) {
+function dtfCalc(cost, pl, tq, shipQty, es, esz, shipIn, retail) {
   let cfg = comboCfg("dtf", tq) || PCFG; if (dtfSrc === "house") cfg = TBDPricing.houseCfg(cfg);
-  return TBDPricing.dtf({ cost, pl, tq, shipQty, shipIn, extras: Array(es || 0).fill(esz || "small") }, cfg);
+  return TBDPricing.dtf({ cost, pl, tq, shipQty, shipIn, extras: Array(es || 0).fill(esz || "small"), retail }, cfg);
 }
 // ── DTF / Embroidery Vendor 2 ──
 const BLIND_SHIP = PCFG.v2.blindShip, V2_SHIPPING = PCFG.v2.shipping, V2_SHIP_THRESHOLD = PCFG.v2.shipThreshold, V2_TIERS = PCFG.v2.tiers;
@@ -1673,11 +1704,11 @@ function logoPickHTML(it, k) {
   return '<button class="pl-btn' + (!on ? ' active' : '') + '" onclick="setNewLogo(\'' + it.id + '\',\'' + k + '\',0)">Same logo<span class="pl-price">no dig.</span></button>'
     + '<button class="pl-btn' + (on ? ' active' : '') + '" onclick="setNewLogo(\'' + it.id + '\',\'' + k + '\',1)">New logo<span class="pl-price">+' + fmt(DIG_RETAIL) + ' dig.</span></button>';
 }
-function embCalc(blank, tq, extra, suppShip, shipQty, stitches) {
+function embCalc(blank, tq, extra, suppShip, shipQty, stitches, retail) {
   suppShip = suppShip == null ? embSet.suppShip : suppShip;
   // combined order: supplier shipping split over that supplier's pieces, one client delivery split over every piece
-  if (inCombo()) return TBDPricing.emb({ blank, tq, extra, stitches, suppShip: suppShip * tq / Math.max(1, shipQty || tq), clientShip: comboOut(tq) });
-  return TBDPricing.emb({ blank, tq, extra, stitches, suppShip, clientShip: embSet.clientShip });
+  if (inCombo()) return TBDPricing.emb({ blank, tq, extra, stitches, suppShip: suppShip * tq / Math.max(1, shipQty || tq), clientShip: comboOut(tq), retail });
+  return TBDPricing.emb({ blank, tq, extra, stitches, suppShip, clientShip: embSet.clientShip, retail });
 }
 
 const METHODS = {
@@ -1685,8 +1716,8 @@ const METHODS = {
     label:"Silk Screen", min:PCFG.silk.minPieces, tiers:PCFG.silk.tiers, split:true,
     views: it => silkViews(),
     print: it => T().silk + " · " + T().colors(numColors) + (isMetallic ? " · " + T().metallic : "") + " · " + placeText(silkViews(), extraSpots, it),
-    price(it, size) { const c = sizeCost(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, SUPP_SHIP()), itemDark(it)); return { ...r, detail: fmt(c) + "÷" + r.divisor + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + outShipTxt(25) }; },
-    tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, SUPP_SHIP()), itemDark(it)).perPiece; },
+    price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, SUPP_SHIP()), itemDark(it), fx); return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + outShipTxt(25) }; },
+    tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, SUPP_SHIP()), itemDark(it), fixedOf(it, size)).perPiece; },
     setup() { const n = numColors * (numSides + extraSpots), multi = validItems().length > 1, L = T();
       if (isReorder) return { total: 0, cost: 0, lines: ["Screen setup: waived (reorder)"] };
       return { total: n * SCREEN, cost: 0, lines: ["Screen setup: " + fmt(n * SCREEN) + (n > 1 ? " (" + L.screens(n) + ")" : ""), (multi ? L.once : L.oneTime(n)) + L.kept(n)] }; },
@@ -1696,11 +1727,11 @@ const METHODS = {
     get label() { return dtfLabel(); }, min:0, tiers:PCFG.dtf.tiers, split:true,
     views: it => dtfPl(it).views,
     print: it => T().dtf + " · " + placeText(dtfPl(it).views, it.extraSpots || 0, it),
-    price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, pl = dtfPl(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, SUPP_SHIP()));
+    price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, pl = dtfPl(it), fx = fixedOf(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, SUPP_SHIP()), fx);
       const up = dtfUplift(), r = up ? { ...r0, perPiece: Math.round((r0.perPiece + up) * 100) / 100 } : r0;
       const ex = dtfExtra()[dtfExtraSize(it)], R = dtfRates();
-      return { ...r, detail: fmt(p.cost) + "÷" + r.divisor + (r.shipIn ? " + $30/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "") + outShipTxt(20) + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
-    tierPrice(it, t) { const c = it._saleCost != null ? it._saleCost : itemCost(it, "std"); return Math.round((dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, SUPP_SHIP())).perPiece + dtfUplift(t)) * 100) / 100; },
+      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(p.cost) + "÷" + r.divisor) + (r.shipIn ? " + $30/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "") + outShipTxt(20) + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
+    tierPrice(it, t) { const c = it._saleCost != null ? it._saleCost : itemCost(it, "std"); return Math.round((dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, SUPP_SHIP()), fixedOf(it)).perPiece + dtfUplift(t)) * 100) / 100; },
     setup: () => null, ship: () => T().ship(PCFG.dtf.days[0], PCFG.dtf.days[1], true), tierNote: () => T().tierNoteMix,
   },
   v2: {
@@ -1720,9 +1751,9 @@ const METHODS = {
     label:"Embroidery", min:PCFG.emb.minPieces, tiers:PCFG.emb.tiers, split:false,
     views: it => embViews(it),
     print: it => T().emb + " · " + placeText(embPrintViews(it), isCap(it) ? 0 : embSpots(it), isCap(it) ? null : it),
-    price(it, size) { const c = sizeCost(it, size), es = embSpots(it), sp = suppShipFor(it, embSet.suppShip), r = embCalc(c, totalQty(), es, sp, shipQtyFor(it), it.stitches), d = TBDPricing.embDeco(totalQty(), it.stitches);
-      return { ...r, detail: fmt(c) + "×2 + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(embSet.clientShip) : " + $" + (sp + embSet.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
-    tierPrice(it, t, size) { return embCalc(sizeCost(it, size), t, embSpots(it), tierSuppShip(sizeCost(it, "std"), t, embSet.suppShip), tierShipQty(t), it.stitches).perPiece; },
+    price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), es = embSpots(it), sp = suppShipFor(it, embSet.suppShip), r = embCalc(c, totalQty(), es, sp, shipQtyFor(it), it.stitches, fx), d = TBDPricing.embDeco(totalQty(), it.stitches);
+      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "×2") + " + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(embSet.clientShip) : " + $" + (sp + embSet.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
+    tierPrice(it, t, size) { return embCalc(sizeCost(it, size), t, embSpots(it), tierSuppShip(sizeCost(it, "std"), t, embSet.suppShip), tierShipQty(t), it.stitches, fixedOf(it, size)).perPiece; },
     setup() { if (!embSet.dig) return null; const L = T(), n = embDigCount();
       if (!n) return { total: 0, cost: 0, lines: [L.digit + ": " + L.digitDone] };
       return { total: n * DIG_RETAIL, cost: n * DIG_COST, lines: [L.digit + ": " + (n > 1 ? n + " × " + fmt(DIG_RETAIL) + " = " : "") + fmt(n * DIG_RETAIL), L.digitNote] }; },

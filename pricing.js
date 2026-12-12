@@ -99,12 +99,13 @@
     const flash = a.dark ? (S.flash || 0) : 0, metallic = a.metallic ? (S.metallic || 0) : 0;
     const vendorPiece = (rate + flash) * totalSpots + metallic;
     const divisor = a.blankCost < 3 ? 0.50 : 0.55;
-    const blankRetail = ceil10(a.blankCost / divisor + shipIn / shipQty);
+    const fixed = +a.retail > 0;   // fixed retail price for the blank (expensive styles), instead of cost ÷ divisor
+    const blankRetail = ceil10((fixed ? +a.retail : a.blankCost / divisor) + shipIn / shipQty);
     const printCostVendor = tq < minQ ? (vendorPiece * minQ) / tq : vendorPiece;
     const printAddon = ceil10(printCostVendor * 2 + S.shipOut / tq);
     const perPiece = blankRetail + printAddon;
     const unitCost = a.blankCost + shipIn / shipQty + printCostVendor + S.shipOut / tq;
-    return { perPiece, unitCost, divisor, shipQty, shipIn, blankRetail, printAddon, rate, flash, metallic };
+    return { perPiece, unitCost, divisor, shipQty, shipIn, blankRetail, printAddon, rate, flash, metallic, fixed };
   }
   function silkSetup(colors, spots, cfg) { return colors * spots * (cfg || CONFIG).silk.screen; }
 
@@ -118,12 +119,13 @@
     const exRetail = extras.reduce((s, z) => s + D.extra[z || "small"].retail, 0);
     const exCost = extras.reduce((s, z) => s + D.extra[z || "small"].vendorCost, 0);
     const divisor = a.cost < 3 ? 0.5 : 0.55;
-    const blankRetail = a.cost / divisor + shipIn / shipQty;
+    const fixed = +a.retail > 0;
+    const blankRetail = (fixed ? +a.retail : a.cost / divisor) + shipIn / shipQty;
     const sheet = (D.sheetShip || 0) / Math.max(tq, D.sheetMinQty || 1);
     const printAddon = a.pl.retail + exRetail + D.shipOut / tq + sheet;
     const totalRetail = round10(blankRetail + printAddon);
     const totalCost = a.cost + a.pl.vendorCost + exCost + shipIn / shipQty + D.shipOut / tq + sheet;
-    return { perPiece: totalRetail, unitCost: totalCost, divisor, shipQty, shipIn };
+    return { perPiece: totalRetail, unitCost: totalCost, divisor, shipQty, shipIn, fixed };
   }
 
   // ── Embroidery: blank × 2 + rate × 2 per spot + (supplier + client shipping) ÷ pieces; shipping is pass-through
@@ -143,9 +145,10 @@
     const deco = d.main + d.base * (spots - 1), decoCost = d.costMain + d.costBase * (spots - 1);
     const suppShip = a.suppShip == null ? E.suppShip : a.suppShip, clientShip = a.clientShip == null ? E.clientShip : a.clientShip;
     const ship = (suppShip + clientShip) / a.tq;
-    const rp = ceil10((a.blank * 2) + deco + ship);
+    const fixed = +a.retail > 0;
+    const rp = ceil10((fixed ? +a.retail : a.blank * 2) + deco + ship);
     const cp = a.blank + decoCost + ship;
-    return { perPiece: rp, unitCost: cp, deco };
+    return { perPiece: rp, unitCost: cp, deco, fixed };
   }
 
   // config for DTF made in-house: the DTF block with the in-house rates on top
@@ -201,6 +204,17 @@
     const s = regular ? 0 : saleCost(method, p);
     return s ? Math.round((reg - regStd(method, p) + s) * 100) / 100 : reg;
   }
+  // ── Fixed retail price (optional, for the more expensive styles): p.retail = { std, x2?, x3? } replaces the blank's
+  // markup (cost ÷ divisor / × 2). Supplier + client shipping and the decoration still go on top. A supplier sale
+  // doesn't change it (only the cost/profit). Empty 2XL / 3XL = the XS–XL price + the cost difference marked up as usual.
+  function fixedRetail(method, p, size) {
+    const r = p && p.retail; if (!r || !(+r.std > 0)) return 0;
+    const z = size || "std"; if (z === "std" || method === "dtf") return +r.std;
+    if (+r[z] > 0) return +r[z];
+    const diff = blankCost(method, p, z, true) - blankCost(method, p, "std", true); if (!(diff > 0)) return +r.std;
+    const mk = method === "emb" ? 2 : 1 / (blankCost(method, p, "std", true) < 3 ? 0.5 : 0.55);
+    return Math.round((+r.std + diff * mk) * 100) / 100;
+  }
   function quoteOrder(order, products, cfg) {
     const C0 = cfg || CONFIG, R = !!order._regular;
     const items = (order.items || []).map(it => ({ ...it, qty: { std: +((it.qty || {}).std) || 0, x2: +((it.qty || {}).x2) || 0, x3: +((it.qty || {}).x3) || 0 } }));
@@ -245,18 +259,18 @@
         if (method === "silk") {
           const spots = (other ? otherSpots.length : place.sides) + sleeves;
           spotsForSetup = spots;
-          r = silk({ blankCost: blankCost("silk", p, size, R), tq: total, shipQty: g.qty, shipIn: g.blanks >= C.freeShipMin ? 0 : C.silk.shipIn, colors: Math.max(1, Math.min(3, +order.colors || 1)), spots, dark: it.dark == null ? true : !!it.dark, metallic: !!order.metallic }, C);
+          r = silk({ blankCost: blankCost("silk", p, size, R), tq: total, shipQty: g.qty, shipIn: g.blanks >= C.freeShipMin ? 0 : C.silk.shipIn, colors: Math.max(1, Math.min(3, +order.colors || 1)), spots, dark: it.dark == null ? true : !!it.dark, metallic: !!order.metallic, retail: fixedRetail("silk", p, size) }, C);
         } else if (method === "dtf") {
           let pl, extras;
           if (other) { pl = C.dtf.extra[otherSpots[0] || "small"]; extras = otherSpots.slice(1); }
           else { pl = C.dtf.placements[place.dtf]; extras = []; }
           for (let i = 0; i < sleeves; i++) extras.push("small");
-          r = dtf({ cost: blankCost("dtf", p, "std", R), pl, tq: total, shipQty: g.qty, extras, shipIn: g.blanks >= C.freeShipMin ? 0 : C.dtf.shipIn }, C);
+          r = dtf({ cost: blankCost("dtf", p, "std", R), pl, tq: total, shipQty: g.qty, extras, shipIn: g.blanks >= C.freeShipMin ? 0 : C.dtf.shipIn, retail: fixedRetail("dtf", p, "std") }, C);
         } else {
           const extra = (other ? otherSpots.length - 1 : 0) + sleeves;
           // Digitizing is per different logo: the same logo in more spots is digitized once (newLogos = extra spots with a different logo).
           spotsForSetup = 1 + (order.newLogos != null ? Math.max(0, Math.min(+order.newLogos || 0, extra)) : extra);
-          r = emb({ blank: blankCost("emb", p, size, R), tq: total, extra, stitches: order.stitches, suppShip: g.blanks >= C.freeShipMin ? 0 : C.emb.suppShip }, C);
+          r = emb({ blank: blankCost("emb", p, size, R), tq: total, extra, stitches: order.stitches, suppShip: g.blanks >= C.freeShipMin ? 0 : C.emb.suppShip, retail: fixedRetail("emb", p, size) }, C);
         }
         out.lines.push({ code: p.code, name: p.name, color: it.color || "", size, q, unit: Math.round(r.perPiece * 100) / 100, amount: Math.round(r.perPiece * q * 100) / 100 });
         out.subtotal += r.perPiece * q; out.cost += r.unitCost * q;
@@ -334,7 +348,7 @@
     return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, saleCost, todayNY, supplierKey, unifyCatalog, productAs, blankCostsOf };
+  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, unifyCatalog, productAs, blankCostsOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
