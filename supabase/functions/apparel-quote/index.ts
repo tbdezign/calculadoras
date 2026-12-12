@@ -16,15 +16,15 @@ const json = (body: unknown, status = 200) =>
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const SB_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
+// One shirt catalog: a style saved in Silk, DTF or Embroidery is priced in all three (pricing.js unifyCatalog).
 async function products(method: string) {
-  const r = await fetch(`${SB_URL}/rest/v1/apparel_products?method=eq.${method}&select=code,data`, {
+  const r = await fetch(`${SB_URL}/rest/v1/apparel_products?method=in.(silk,dtf,emb)&select=method,code,data`, {
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
   });
   if (!r.ok) throw new Error("products " + r.status);
-  const rows = await r.json();
-  const out: Record<string, unknown> = {};
-  for (const row of rows) out[row.code] = row.data;
-  return out;
+  const cats: Record<string, Record<string, unknown>> = { silk: {}, dtf: {}, emb: {} };
+  for (const row of await r.json()) if (cats[row.method]) cats[row.method][row.code] = row.data;
+  return P.unifyCatalog(cats)[method] || {};
 }
 
 async function rest(path: string) {
@@ -51,6 +51,12 @@ async function catalog() {
   for (const r of revRows || []) if (r.reviews && r.reviews.count > 0) rev[r.code] = r.reviews;
   const by: Record<string, Record<string, any>> = {};
   for (const r of prods) (by[r.code] ||= {})[r.method] = r.data;
+  // one shirt catalog: fill Silk / DTF / Embroidery from whichever the style was saved in (Vendor 2 kept apart)
+  for (const code of Object.keys(by)) {
+    const m = by[code]; if (!(m.silk || m.dtf || m.emb)) continue;
+    const u = P.unifyCatalog({ silk: m.silk ? { [code]: m.silk } : {}, dtf: m.dtf ? { [code]: m.dtf } : {}, emb: m.emb ? { [code]: m.emb } : {} });
+    m.silk = u.silk[code]; m.dtf = u.dtf[code]; m.emb = u.emb[code];
+  }
   const pics = photos.filter((p: any) => p.meta && codes.includes(p.meta.code));
   let signed: Record<string, string> = {};
   const charts = site.map((r: any) => r.data && r.data.sizeChart).filter(Boolean);
@@ -72,7 +78,7 @@ async function catalog() {
     const d = s.data || {};
     return {
       code: s.key, name: cleanName(base.name), type: d.type || "", fit: d.fit || "", material: d.material || "",
-      // specs: the most complete English description among the method rows (they're edited separately in the calculator)
+      // specs: the most complete English description among the method rows
       description: ["silk", "dtf", "emb", "v2"].map(k => String((m[k] && m[k].desc_en) || "").trim()).sort((a, b) => b.length - a.length)[0] || "",
       methods: ["silk", "dtf", "emb"].filter(k => m[k]),
       // the main color (picked in the calculator) goes first: its photo is the card's thumbnail and the default color

@@ -46,14 +46,15 @@ async function gql(query: string, variables?: unknown, retry = true): Promise<an
   return j.data;
 }
 
+// One shirt catalog: a style saved in Silk, DTF or Embroidery is priced in all three (pricing.js unifyCatalog).
 async function products(method: string) {
-  const r = await fetch(`${SB_URL}/rest/v1/apparel_products?method=eq.${method}&select=code,data`, {
+  const r = await fetch(`${SB_URL}/rest/v1/apparel_products?method=in.(silk,dtf,emb)&select=method,code,data`, {
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` },
   });
   if (!r.ok) throw new Error("products " + r.status);
-  const out: Record<string, unknown> = {};
-  for (const row of await r.json()) out[row.code] = row.data;
-  return out;
+  const cats: Record<string, Record<string, unknown>> = { silk: {}, dtf: {}, emb: {} };
+  for (const row of await r.json()) if (cats[row.method]) cats[row.method][row.code] = row.data;
+  return P.unifyCatalog(cats)[method] || {};
 }
 
 // logo files: data URL → private storage + a signed link (1 year)

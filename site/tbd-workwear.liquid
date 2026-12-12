@@ -1050,8 +1050,8 @@
       if (O.checkout === 'error') h += '<div class="ww-msg red" style="margin-top:16px">We couldn\u2019t add your order just now. Please try again in a moment.<br>Still not working? ' + (chatEl() ? '<button type="button" data-chat style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">Chat with us</button>, email' : 'Email') + ' <a href="mailto:info@tbdezign.com">info@tbdezign.com</a> or message us on <a href="https://wa.me/19548714646" target="_blank" rel="noopener">WhatsApp</a> and we\u2019ll finish your order for you.</div>';
     }
     h += '<div class="ww-nav"><button class="ww-btn ghost" data-back' + (O.step === 1 ? ' disabled' : '') + '>Back</button>'
-      + (O.step < 5 ? '<button class="ww-btn" data-next' + (stepOk(O.step) ? '' : ' disabled') + '>Continue</button>' : '<button class="ww-btn pay" data-pay' + (O.quote && O.checkout !== 'busy' ? '' : ' disabled') + '>' + (O.checkout === 'busy' ? 'Adding to your cart…' : O.editRef ? 'Update cart' : 'Add to cart') + '</button>') + '</div>'
-      + (O.step === 5 ? '<div class="ww-fine" style="text-align:right;margin-top:8px">' + (O.quote ? '<span style="font-size:15px;color:#051024">Total <b>' + money(O.quote.total$) + '</b>' + (O.quote.setup ? ' (incl. ' + money(O.quote.setup) + ' ' + (method() === 'emb' ? 'digitizing' : 'screen setup') + ')' : '') + ' · free shipping</span><br>' : '') + 'You\u2019ll approve a proof before anything prints.</div>' : '');
+      + (O.step < 5 ? '<button class="ww-btn" data-next' + (stepOk(O.step) ? '' : ' disabled') + '>Continue</button>' : '<button class="ww-btn pay" data-pay' + (goodQ(O.quote) && O.checkout !== 'busy' ? '' : ' disabled') + '>' + (O.checkout === 'busy' ? 'Adding to your cart…' : O.editRef ? 'Update cart' : 'Add to cart') + '</button>') + '</div>'
+      + (O.step === 5 ? '<div class="ww-fine" style="text-align:right;margin-top:8px">' + (goodQ(O.quote) ? '<span style="font-size:15px;color:#051024">Total <b>' + money(O.quote.total$) + '</b>' + (O.quote.setup ? ' (incl. ' + money(O.quote.setup) + ' ' + (method() === 'emb' ? 'digitizing' : 'screen setup') + ')' : '') + ' · free shipping</span><br>' : '') + 'You\u2019ll approve a proof before anything prints.</div>' : '');
     p.innerHTML = h;
     if (O.step === 3 && O.textOpen) { tlPaint(); if (!O.tlFocused) { O.tlFocused = 1; var tn = app.querySelector('.ww-tltext'); if (tn && !tn.value) tn.focus(); } }
     if (O.step === 5) fitLogos(p);
@@ -1275,7 +1275,10 @@
   }
 
   // Per piece WITHOUT the one-time fee, the math closing in front of the client: N × $X, the fee on its own line, then the total.
+  // a quote the page can sell: no errors and at least one priced line (e.g. a style missing from the catalog comes back with an error)
+  function goodQ(q) { return !!(q && q.total && !(q.errors || []).length && (q.lines || []).length && isFinite(q.total$) && q.total$ > 0); }
   function priceRows(q, m) {
+    if (q && q.total && !goodQ(q)) return '<div class="ww-row"><span>Per piece</span><b>—</b></div><div class="ww-fine" style="margin-top:6px">We can\'t price this order online right now. Message us and we\'ll send your quote.</div>';
     if (!(q && q.total)) return fromPrice('print') ? '<div class="ww-row"><span>Per piece</span><b>from ' + money(Math.min(fromPrice('print'), fromPrice('emb') || 1e9)) + '</b></div>' : '<div class="ww-row"><span>Per piece</span><b>—</b></div>';
     var units = q.lines.map(function (l) { return l.unit; }), lo = Math.min.apply(null, units), hi = Math.max.apply(null, units), same = hi - lo < 0.005;
     // styles on sale: the regular price crossed out next to the sale price
@@ -1366,7 +1369,7 @@
     setTimeout(function () { if (location.hash === '#chat' && history.replaceState) history.replaceState(null, '', location.pathname + location.search + keep); }, 50);
   }
   function startCart() {
-    if (O.checkout === 'busy' || !O.quote) return;
+    if (O.checkout === 'busy' || !goodQ(O.quote)) return;
     O.checkout = 'busy'; renderPanel();
     var oldRef = O.editRef;
     logoFiles().then(function (files) {
@@ -1418,7 +1421,7 @@
       + (O.step >= 4 ? '<div class="ww-row"><span>Logo</span><b>' + esc(place) + '</b></div>' : '')
       + (m ? '<div class="ww-row"><span>Production</span><b>' + DATA.days[m][0] + '–' + DATA.days[m][1] + ' business days</b></div>' : '')
       + priceRows(q, m)
-      + '<div class="ww-total"><span>Total</span><b>' + (q ? money(q.total$) : '—') + '</b></div>'
+      + '<div class="ww-total"><span>Total</span><b>' + (goodQ(q) ? money(q.total$) : '—') + '</b></div>'
       + '<div class="ww-fine">Free shipping.' + (!m ? ' Estimated price. Your final price shows after you tell us about your logo.' : '') + '</div>';
     a.innerHTML = h;
   }

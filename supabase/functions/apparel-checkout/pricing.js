@@ -292,6 +292,32 @@
     return out;
   }
 
+  // ── One shirt catalog for Silk Screen, DTF and Embroidery ──
+  // Same blank whatever the decoration: a style saved in any of the three is sold in all three.
+  // Fills the methods a code is missing from (cost fields converted); a method's own row always wins. Vendor 2 stays separate.
+  const BLANK_METHODS = ["silk", "dtf", "emb"], COST_KEYS = ["cost", "costStd", "cost2xl", "cost3xl", "cStd", "c2xl", "c3xl"];
+  function blankCostsOf(method, p) {
+    if (method === "dtf") { const c = +p.cost || 0; return { std: c, x2: c, x3: c }; }
+    const f = SIZE_FIELDS[method], s = +p[f.std] || 0;
+    return { std: s, x2: +p[f.x2] || s, x3: +p[f.x3] || s };
+  }
+  function productAs(method, p, c) {
+    const n = { ...p }; COST_KEYS.forEach(k => delete n[k]);
+    if (method === "dtf") n.cost = c.std; else { const f = SIZE_FIELDS[method]; n[f.std] = c.std; n[f.x2] = c.x2; n[f.x3] = c.x3; }
+    return n;
+  }
+  function unifyCatalog(cats) {
+    const out = { ...(cats || {}) };
+    BLANK_METHODS.forEach(m => { out[m] = { ...((cats || {})[m] || {}) }; });
+    const codes = new Set(); BLANK_METHODS.forEach(m => Object.keys(out[m]).forEach(c => codes.add(c)));
+    codes.forEach(code => {
+      const src = ["silk", "emb", "dtf"].find(m => out[m][code]);   // Silk / Embroidery carry the 2XL / 3XL costs
+      const p = out[src][code], c = blankCostsOf(src, p);
+      BLANK_METHODS.forEach(m => { if (!out[m][code]) out[m][code] = productAs(m, p, c); });
+    });
+    return out;
+  }
+
   // Website catalog: "from" price per method (25 pcs, 1-color left chest) and the extra per piece for 2XL / 3XL+.
   // prods = { silk?: product, dtf?: product, emb?: product } for one style.
   function stylePrices(code, prods, cfg) {
@@ -307,7 +333,7 @@
     return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, saleCost, todayNY, supplierKey };
+  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, saleCost, todayNY, supplierKey, unifyCatalog, productAs, blankCostsOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

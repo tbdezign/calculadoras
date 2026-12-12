@@ -662,7 +662,7 @@ const CAT_FIELDS = {
   v2:  [ {k:"t2", l:"2 pc"}, {k:"t4", l:"4 pc"}, {k:"t8", l:"8 pc"}, {k:"t16", l:"16 pc"} ],
   emb: [ {k:"cStd", l:"XS-XL"}, {k:"c2xl", l:"2XL"}, {k:"c3xl", l:"3XL"} ],
 };
-const CAT_HINT = { silk:"Blank cost from the supplier · also updates DTF and Embroidery", dtf:"Blank cost from the supplier · also updates Silk and Embroidery (XS-XL)", v2:"Vendor price per tier", emb:"Blank cost from the supplier · also updates Silk and DTF" };
+const CAT_HINT = { silk:"Blank cost from the supplier · used by Silk Screen, DTF and Embroidery", dtf:"Blank cost from the supplier · also updates Silk and Embroidery (XS-XL)", v2:"Vendor price per tier", emb:"Blank cost from the supplier · also updates Silk and DTF" };
 let cats = {};
 function cat() { return cats[method]; }
 function allVendors() { const s = new Set(SUPPLIER_LIST); METHOD_KEYS.forEach(k => Object.values(cats[k] || {}).forEach(p => { if (p && p.vendor) s.add(p.vendor); })); return [...s].sort((a, b) => a.localeCompare(b)); }
@@ -677,6 +677,7 @@ function loadCatalogs() {
     } catch {}
   });
 }
+function unifyCats() { Object.assign(cats, TBDPricing.unifyCatalog(cats)); }
 function saveCatLS(k) { try { localStorage.setItem(CAT_LS[k], JSON.stringify(cats[k])); } catch {} }
 function catDocId(code) { return String(code).toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"") || "X"; }
 const catDbReady = {};
@@ -722,9 +723,10 @@ TBDCloud.onLoad(async () => {
   const { data, error } = await TBDCloud.sb.from("apparel_products").select("method,code,data").limit(5000);
   if (error) throw error;
   (data || []).forEach(r => { if (fromDb[r.method]) fromDb[r.method][r.code] = r.data; });
+  Object.assign(fromDb, TBDPricing.unifyCatalog(fromDb));   // one shirt catalog: a style in any method is in all three
   METHOD_KEYS.forEach(k => { cats[k] = fromDb[k]; saveCatLS(k); });
   // Don't redraw a product form someone is typing in (a background reload would wipe what they typed).
-  if (!editProduct) renderCatalog(); else q("catalogLabel").textContent = Object.keys(cat()).length + " products";
+  if (!editProduct) renderCatalog(); else q("catalogLabel").textContent = Object.keys(cmCat()).length + " products";
   renderOrderItems();
 });
 // ── Site catalog info (one per style code, shared by every method; no costs here, the site reads it) ──
@@ -993,6 +995,14 @@ async function pullProduct(code, id) {
 }
 
 // ── Catalog panel ──
+// One shirt catalog for Silk Screen, DTF and Embroidery (same blank, same costs): the panel edits it in Silk's fields
+// and every save writes the style to all three. Vendor 2 keeps its own list (its price already includes the decoration).
+function cm() { return method === "v2" ? "v2" : "silk"; }
+function cmCat() { return cats[cm()] || {}; }
+async function saveEverywhere(p) {   // p = Silk-format product
+  for (const k of ["dtf", "emb"]) { const o = cleanProduct(k, convertProduct(k, { k:"silk", p })); if (o && !await saveProduct(k, o)) return false; }
+  return true;
+}
 let showCatalog = false, editProduct = null, showImport = false;
 function toggleCatalog() { showCatalog = !showCatalog; editProduct = null; showImport = false; renderCatalog(); }
 function addToCatalog(code) {
@@ -1004,41 +1014,41 @@ function addToCatalog(code) {
   });
 }
 function costSummary(p) {
-  if (method === "v2") return ["t2","t4","t8","t16"].map(t => fmt(p[t]||0)).join(" / ");
-  return CAT_FIELDS[method].map(f => fmt(p[f.k]||0)).join(" / ");
+  if (cm() === "v2") return ["t2","t4","t8","t16"].map(t => fmt(p[t]||0)).join(" / ");
+  return CAT_FIELDS[cm()].map(f => fmt(p[f.k]||0)).join(" / ");
 }
 function renderCatalog() {
-  q("catalogLabel").textContent = Object.keys(cat()).length + " products";
+  q("catalogLabel").textContent = Object.keys(cmCat()).length + " products";
   const panel = q("catalogPanel");
   if (!showCatalog) { panel.hidden = true; return; }
   panel.hidden = false;
-  let h = '<div class="catalog-panel"><div class="panel-note">' + METHODS[method].label + ' products · tap one to edit</div>';
-  Object.values(cat()).sort((a,b) => a.code.localeCompare(b.code)).forEach(p => {
+  let h = '<div class="catalog-panel"><div class="panel-note">' + (cm() === "v2" ? 'Vendor 2 products' : 'Shirt catalog · the same styles and costs for Silk Screen, DTF and Embroidery') + ' · tap one to edit</div>';
+  Object.values(cmCat()).sort((a,b) => a.code.localeCompare(b.code)).forEach(p => {
     h += '<div class="catalog-item' + (editProduct === p.code ? ' active' : '') + '" onclick="editProduct=editProduct===\'' + esc(p.code) + '\'?null:\'' + esc(p.code) + '\';renderCatalog()">'
-      + '<span><b>' + esc(p.code) + '</b>' + (p.vendor ? '<span class="vend-tag">' + esc(p.vendor) + '</span>' : '') + (p.sale ? '<span class="sale-tag' + (saleActive(p) ? '' : ' off') + '" title="' + (saleActive(p) ? 'On sale: $' + fmt(p.sale.std).replace("$", "") + ' XS–XL' + (p.sale.until ? ' until ' + p.sale.until : '') : 'Sale ended ' + p.sale.until) + '">' + (saleActive(p) ? 'SALE' : 'SALE ENDED') + '</span>' : '') + (method !== "v2" && siteProducts[p.code] && siteProducts[p.code].show ? '<span class="site-tag">Site</span>' : '') + ' <span class="muted">— ' + esc(p.name) + '</span></span><span class="mono small">' + costSummary(p) + '</span></div>';
+      + '<span><b>' + esc(p.code) + '</b>' + (p.vendor ? '<span class="vend-tag">' + esc(p.vendor) + '</span>' : '') + (p.sale ? '<span class="sale-tag' + (saleActive(p) ? '' : ' off') + '" title="' + (saleActive(p) ? 'On sale: $' + fmt(p.sale.std).replace("$", "") + ' XS–XL' + (p.sale.until ? ' until ' + p.sale.until : '') : 'Sale ended ' + p.sale.until) + '">' + (saleActive(p) ? 'SALE' : 'SALE ENDED') + '</span>' : '') + (cm() !== "v2" && siteProducts[p.code] && siteProducts[p.code].show ? '<span class="site-tag">Site</span>' : '') + ' <span class="muted">— ' + esc(p.name) + '</span></span><span class="mono small">' + costSummary(p) + '</span></div>';
     if (editProduct === p.code) h += productFormHTML(p);
   });
   h += '<button class="add-btn" onclick="editProduct=\'__new__\';renderCatalog()">+ New product</button>';
   if (editProduct === "__new__") h += productFormHTML(null);
   h += '<div class="row-end"><button class="mk-link" onclick="exportCatalog(this)">Copy product list</button><button class="mk-link" onclick="showImport=!showImport;renderCatalog()">Paste product list</button></div>';
-  if (showImport) h += '<div class="cat-form"><label class="lbl">Paste a ' + METHODS[method].label + ' product list (from Copy product list, or the translated list Claude sends back)</label><textarea id="importBox" rows="4" class="mono small"></textarea><div class="form-actions"><button class="save-btn" onclick="importCatalog()">Add products</button><button class="cancel-btn" onclick="showImport=false;renderCatalog()">Cancel</button></div><div id="importMsg" class="err-text"></div></div>';
+  if (showImport) h += '<div class="cat-form"><label class="lbl">Paste a ' + METHODS[cm()].label + ' product list (from Copy product list, or the translated list Claude sends back)</label><textarea id="importBox" rows="4" class="mono small"></textarea><div class="form-actions"><button class="save-btn" onclick="importCatalog()">Add products</button><button class="cancel-btn" onclick="showImport=false;renderCatalog()">Cancel</button></div><div id="importMsg" class="err-text"></div></div>';
   panel.innerHTML = h + '</div>';
 }
 function productFormHTML(p) {
   const isNew = !p;
-  p = p || { code:"", name:"", desc: method === "v2" ? "" : UV };
+  p = p || { code:"", name:"", desc: cm() === "v2" ? "" : UV };
   return '<div class="cat-form" onclick="event.stopPropagation()">'
     + '<div class="form-row"><div style="flex:0 0 90px"><label class="lbl">Code</label><input id="pf_code" value="' + esc(p.code) + '" ' + (isNew ? '' : 'disabled') + ' placeholder="TT11" oninput="this.value=this.value.toUpperCase()"></div>'
     + '<div style="flex:1"><label class="lbl">Name</label><input id="pf_name" value="' + esc(p.name) + '" placeholder="Product name"></div></div>'
     + '<label class="lbl">Description (quote)</label><textarea id="pf_desc" rows="2">' + esc(p.desc) + '</textarea>'
     + '<div class="form-row"><div style="flex:1"><label class="lbl">Description EN (optional)</label><textarea id="pf_den" rows="2" placeholder="Leave empty to translate automatically">' + esc(p.desc_en||"") + '</textarea></div>'
     + '<div style="flex:1"><label class="lbl">Description ES (optional)</label><textarea id="pf_des" rows="2" placeholder="Leave empty to translate automatically">' + esc(p.desc_es||"") + '</textarea></div></div>'
-    + '<div class="int-box"><div class="int-head">Internal only · never shown to the client</div>' + (method !== "v2" ? sourcesFormHTML(isNew ? null : p) : '<div class="form-row"><div style="flex:0 0 180px"><label class="lbl">Vendor (where this price came from)</label><input id="pf_vendor" list="vendorList" value="' + esc(p.vendor||"") + '" placeholder="e.g. SanMar"></div></div>')
+    + '<div class="int-box"><div class="int-head">Internal only · never shown to the client</div>' + (cm() !== "v2" ? sourcesFormHTML(isNew ? null : p) : '<div class="form-row"><div style="flex:0 0 180px"><label class="lbl">Vendor (where this price came from)</label><input id="pf_vendor" list="vendorList" value="' + esc(p.vendor||"") + '" placeholder="e.g. SanMar"></div></div>')
     + '<div class="form-row"><div style="flex:1"><label class="lbl">Memo</label><textarea id="pf_memo" rows="2" placeholder="e.g. price checked 11/03, item #, contact…">' + esc(p.memo||"") + '</textarea></div></div></div>'
     + '<datalist id="vendorList">' + allVendors().map(v => '<option value="' + esc(v) + '">').join("") + '</datalist>'
-    + (method !== "v2" && !isNew ? siteBoxHTML(p.code) : '')
-    + '<label class="lbl">' + CAT_HINT[method] + '</label><div class="form-row">'
-    + CAT_FIELDS[method].map(f => '<div style="flex:1"><label class="lbl">' + f.l + '</label><input type="number" step="0.01" id="pf_' + f.k + '" value="' + (p[f.k] != null ? p[f.k] : "") + '" placeholder="0.00"></div>').join("")
+    + (cm() !== "v2" && !isNew ? siteBoxHTML(p.code) : '')
+    + '<label class="lbl">' + CAT_HINT[cm()] + '</label><div class="form-row">'
+    + CAT_FIELDS[cm()].map(f => '<div style="flex:1"><label class="lbl">' + f.l + '</label><input type="number" step="0.01" id="pf_' + f.k + '" value="' + (p[f.k] != null ? p[f.k] : "") + '" placeholder="0.00"></div>').join("")
     + '</div><div class="form-actions"><button class="save-btn" onclick="saveProductForm()">Save</button>'
     + (isNew ? '' : '<button class="del-btn" onclick="deleteProductForm(\'' + esc(p.code) + '\')">Delete</button>')
     + '<button class="cancel-btn" onclick="editProduct=null;siteDraft=null;renderCatalog()">Cancel</button></div></div>';
@@ -1046,7 +1056,7 @@ function productFormHTML(p) {
 // ── Where to buy: the suppliers that carry this blank and their XS–XL cost ──
 const SRC_ROWS = ["SanMar", "S&S Activewear", "shirtsbargain"];
 function sourcesFormHTML(p) {
-  const have = p ? productSources(p, method) : [], rows = SRC_ROWS.slice();
+  const have = p ? productSources(p, cm()) : [], rows = SRC_ROWS.slice();
   have.forEach(x => { if (!rows.some(r => TBDPricing.supplierKey(r) === TBDPricing.supplierKey(x.n))) rows.push(x.n); });
   rows.push("");   // Other
   return '<label class="lbl">Where to buy <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">· XS–XL cost at each supplier (2XL/3XL keep the same difference)</span></label><div class="src-grid">'
@@ -1079,20 +1089,20 @@ function srcSale(p, name, white) {
 }
 function saleActive(p) { return !!(p && p.sale && p.sale.std > 0 && !(p.sale.until && TBDPricing.todayNY() > p.sale.until)); }
 async function saveProductForm() {
-  const srcs = method !== "v2" ? readSourcesForm() : null;
+  const srcs = cm() !== "v2" ? readSourcesForm() : null;
   const raw = { code:q("pf_code").value.trim(), name:q("pf_name").value.trim(), desc:q("pf_desc").value, desc_en:q("pf_den").value, desc_es:q("pf_des").value, vendor: srcs ? srcs.map(x => x.n).join("/") : q("pf_vendor").value, memo:q("pf_memo").value };
-  CAT_FIELDS[method].forEach(f => { raw[f.k] = parseFloat(q("pf_" + f.k).value); });
+  CAT_FIELDS[cm()].forEach(f => { raw[f.k] = parseFloat(q("pf_" + f.k).value); });
   if (srcs && srcs.length) {
     // the cheapest supplier sets the XS–XL cost; 2XL/3XL move with it (same difference as typed)
-    const min = Math.min(...srcs.map(x => x.c)), f = SIZE_COST[method] || { std: "cost" }, std0 = raw[f.std] || min;
+    const min = Math.min(...srcs.map(x => x.c)), f = SIZE_COST[cm()] || { std: "cost" }, std0 = raw[f.std] || min;
     raw.sources = srcs; raw[f.std] = min;
     const sale = saleFromSources(srcs, q("pf_sale_until") ? q("pf_sale_until").value : "");
     if (sale) raw.sale = sale;
     if (f.x2) { raw[f.x2] = raw[f.x2] > 0 ? Math.round((min + raw[f.x2] - std0) * 100) / 100 : min; raw[f.x3] = raw[f.x3] > 0 ? Math.round((min + raw[f.x3] - std0) * 100) / 100 : min; }
   }
-  const p = cleanProduct(method, raw); if (!p) return;
-  if (!await saveProduct(method, p)) return;
-  await syncBlankCost(method, p);
+  const p = cleanProduct(cm(), raw); if (!p) return;
+  if (!await saveProduct(cm(), p)) return;
+  if (cm() === "silk" && !await saveEverywhere(p)) return;
   if (!await saveSiteForm(p.code)) return;
   siteDraft = null;
   editProduct = null; renderCatalog(); renderOrderItems();
@@ -1114,18 +1124,21 @@ async function syncBlankCost(from, p) {
     if (JSON.stringify(n) !== JSON.stringify(o)) await saveProduct(k, n);
   }
 }
-async function deleteProductForm(code) { if (!await removeProduct(method, code)) return; editProduct = null; renderCatalog(); renderOrderItems(); }
+async function deleteProductForm(code) {
+  if (cm() === "silk" && !confirm("Delete " + code + " from the catalog? It's removed for Silk Screen, DTF and Embroidery.")) return;
+  for (const k of (cm() === "silk" ? BLANK_SOURCES : [cm()])) if (cats[k][code] && !await removeProduct(k, code)) return; editProduct = null; renderCatalog(); renderOrderItems(); }
 async function exportCatalog(btn) {
-  const txt = JSON.stringify(Object.values(cat()));
-  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied " + Object.keys(cat()).length + " products"; }
+  const txt = JSON.stringify(Object.values(cmCat()));
+  try { await navigator.clipboard.writeText(txt); btn.textContent = "Copied " + Object.keys(cmCat()).length + " products"; }
   catch { showImport = true; renderCatalog(); const b = q("importBox"); b.value = txt; b.select(); }
   setTimeout(() => { btn.textContent = "Copy product list"; }, 2500);
 }
 async function importCatalog() {
   let list; try { list = JSON.parse(q("importBox").value); } catch { q("importMsg").textContent = "That text isn't a product list. Use Copy product list, then paste it here."; return; }
-  const n = await addProducts(method, list);
+  const n = await addProducts(cm(), list);
+  if (cm() === "silk") for (const p of (Array.isArray(list) ? list : Object.values(list || {}))) { const c = cleanProduct("silk", p); if (c) await saveEverywhere(c); }
   showImport = false; renderCatalog(); renderOrderItems();
-  q("catalogLabel").textContent = Object.keys(cat()).length + " products (" + n + " added)";
+  q("catalogLabel").textContent = Object.keys(cmCat()).length + " products (" + n + " added)";
 }
 
 // ════════════════════════════════════════════
@@ -4027,7 +4040,7 @@ window.addEventListener("pagehide", () => { try { saveOpenQuotes(); } catch (e) 
 // ════════════════════════════════════════════
 // INIT
 // ════════════════════════════════════════════
-loadCatalogs();
+loadCatalogs(); unifyCats();
 quotes = [snapshotQuote()];
 renderAll();
 renderBrand();
