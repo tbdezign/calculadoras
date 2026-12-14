@@ -1774,17 +1774,42 @@ function viewsOf(it) {
   return v;
 }
 // Optional logo just for this style (e.g. a different file for the apron than for the polos).
+// With more than one printed spot, each spot (front, back, sleeves) can get its own file for this style only.
+function itemSideLogo(it, side) { return side === "front" ? it.logo : ((it.sideLogos || {})[side] || null); }
 function itemLogoHTML(it) {
-  const pick = 'mk.logoPick=\'item:' + it.id + '\';document.getElementById(\'mkLogoFile\').click()';
-  if (!it.logo) return '<div class="mk-status" style="margin-top:6px"><span>Uses the main client logo.</span><button class="mk-link" onclick="' + pick + '">Use a different logo for this style</button></div>';
-  return '<div class="mk-logo" style="margin-top:8px" ondragover="event.preventDefault()" ondrop="dropItemLogo(event,\'' + it.id + '\')"><img src="' + it.logo.url + '" alt="">'
-    + '<div class="grow"><b style="color:#1A1A1A">Logo for this style</b><br>Only ' + esc(it.code.toUpperCase()) + ' uses this file.'
-    + '<label class="mk-inline"><input type="checkbox" ' + (it.logo.removeWhite ? 'checked' : '') + ' onchange="setRemoveWhite(\'item:' + it.id + '\',this.checked)"> Remove background</label>'
-    + '<button class="mk-link" onclick="clearItemLogo(\'' + it.id + '\')">Use the main logo</button></div>'
-    + '<button class="mk-link" onclick="' + pick + '">Change</button></div>';
+  const pickFor = sd => 'mk.logoPick=\'item:' + it.id + (sd === "front" ? '' : ':' + sd) + '\';document.getElementById(\'mkLogoFile\').click()';
+  const printed = sidesOf(it).filter(sd => !photoOnly(it, sd));
+  const nm = sd => sd === "side" ? (capItem(it) ? "Side" : "Left sleeve") : SIDE_EN[sd];
+  if (printed.length <= 1) {
+    if (!it.logo) return '<div class="mk-status" style="margin-top:6px"><span>Uses the main client logo.</span><button class="mk-link" onclick="' + pickFor("front") + '">Use a different logo for this style</button></div>';
+    return card("front", "Logo for this style");
+  }
+  return printed.map(sd => {
+    if (itemSideLogo(it, sd)) return card(sd, nm(sd) + " logo for this style");
+    let uses;
+    if (sd === "front") uses = "the main client logo";
+    else if (mk.logos[sd]) uses = "the " + nm(sd).toLowerCase() + " logo";
+    else if (it.logo) uses = "the same logo as the front";
+    else uses = "the main client logo";
+    return '<div class="mk-status" style="margin-top:6px"><span>' + nm(sd) + ' uses ' + uses + '.</span><button class="mk-link" onclick="' + pickFor(sd) + '">Use a different ' + nm(sd).toLowerCase() + ' logo for this style</button></div>';
+  }).join("");
+  function card(sd, title) {
+    const lg = itemSideLogo(it, sd), key = 'item:' + it.id + (sd === "front" ? '' : ':' + sd);
+    return '<div class="mk-logo" style="margin-top:8px" ondragover="event.preventDefault()" ondrop="dropItemLogo(event,\'' + it.id + '\',\'' + sd + '\')"><img src="' + lg.url + '" alt="">'
+      + '<div class="grow"><b style="color:#1A1A1A">' + title + '</b><br>Only ' + esc(it.code.toUpperCase()) + ' uses this file.'
+      + '<label class="mk-inline"><input type="checkbox" ' + (lg.removeWhite ? 'checked' : '') + ' onchange="setRemoveWhite(\'' + key + '\',this.checked)"> Remove background</label>'
+      + '<button class="mk-link" onclick="clearItemLogo(\'' + it.id + '\',\'' + sd + '\')">' + (sd === "front" ? 'Use the main logo' : 'Stop using this file') + '</button></div>'
+      + '<button class="mk-link" onclick="' + pickFor(sd) + '">Change</button></div>';
+  }
 }
-function clearItemLogo(id) { const it = itemById(id); if (!it) return; it.logo = null; clearBoxesFor(it.id); mk.sig = ""; renderMockRows(true); renderEditor(); }
-function dropItemLogo(e, id) { e.preventDefault(); const f = [...(e.dataTransfer.files||[])].find(f => f.type.startsWith("image/")); if (f) handleLogoFile(f, "item:" + id); }
+function clearItemBoxes(id, side) { if (!side) return clearBoxesFor(id); Object.keys(mk.boxes).forEach(k => { if (k.startsWith(id + "|" + side + "|")) delete mk.boxes[k]; }); }
+function clearItemLogo(id, side) {
+  const it = itemById(id); if (!it) return;
+  if (!side || side === "front") { it.logo = null; clearBoxesFor(it.id); }
+  else { const o = { ...(it.sideLogos || {}) }; delete o[side]; it.sideLogos = o; clearItemBoxes(it.id, side); }
+  mk.sig = ""; renderMockRows(true); renderEditor();
+}
+function dropItemLogo(e, id, side) { e.preventDefault(); const f = [...(e.dataTransfer.files||[])].find(f => f.type.startsWith("image/")); if (f) handleLogoFile(f, "item:" + id + (side && side !== "front" ? ":" + side : "")); }
 function sleeveChecksHTML(it) {
   const vs = viewsOf(it), st = sd => { const v = vs.find(x => x[0] === sd); return v ? (v[1] === "none" ? " · photo only" : " · with print") : ""; };
   const cb = (f, sd, label) => '<label class="mk-inline"><input type="checkbox" ' + (it[f] ? 'checked' : '') + ' onchange="toggleSleeve(\'' + it.id + '\',\'' + f + '\')"> ' + label + st(sd) + '</label>';
@@ -2219,7 +2244,7 @@ function orderPartsForShopify() {
 async function logoFilesForOrder() {
   const seen = new Set(), out = [], add = (lg, role) => { if (lg && !seen.has(lg)) { seen.add(lg); out.push({ lg, role }); } };
   add(mk.logos.front, "main logo"); ["back", "side", "rside"].forEach(k => add(mk.logos[k], SIDE_EN[k].toLowerCase()));
-  orderItems.forEach(it => add(it.logo, (it.code || "style") + " logo"));
+  orderItems.forEach(it => { add(it.logo, (it.code || "style") + " logo"); Object.entries(it.sideLogos || {}).forEach(([k, lg]) => add(lg, (it.code || "style") + " " + SIDE_EN[k].toLowerCase() + " logo")); });
   const data = async lg => {
     try {
       if (lg.url) { const b = await (await fetch(lg.url)).blob(); return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(b); }); }
@@ -2344,8 +2369,8 @@ function colorName(it) { return titleCase((it.color || "").trim()) || "—"; }
 // Copy of the style with everything chosen (code, color, quantities, prints, logo and its position, sale price)
 function duplicateItem(id) {
   const src = itemById(id); if (!src) return;
-  const nu = Object.assign(JSON.parse(JSON.stringify({ ...src, logo: null })), { id: Date.now() + Math.random() });
-  nu.logo = src.logo;
+  const nu = Object.assign(JSON.parse(JSON.stringify({ ...src, logo: null, sideLogos: null })), { id: Date.now() + Math.random() });
+  nu.logo = src.logo; nu.sideLogos = { ...(src.sideLogos || {}) };
   orderItems.splice(orderItems.indexOf(src) + 1, 0, nu);
   Object.keys(mk.boxes).forEach(k => { if (k.startsWith(src.id + "|")) mk.boxes[nu.id + k.slice(String(src.id).length)] = { ...mk.boxes[k] }; });
   mk.sig = ""; renderOrderItems(); renderMockRows(true); renderQuote();
@@ -2353,9 +2378,9 @@ function duplicateItem(id) {
 }
 function addColorOf(id) {
   const src = itemById(id); if (!src) return;
-  const copy = JSON.parse(JSON.stringify({ ...src, logo: null }));
+  const copy = JSON.parse(JSON.stringify({ ...src, logo: null, sideLogos: null }));
   const nu = Object.assign(copy, { id: Date.now() + Math.random(), color: "", qty: "", q2: "", q3: "", supplier: src.supplier || "" });
-  nu.logo = src.logo;  // same logo for every color
+  nu.logo = src.logo; nu.sideLogos = { ...(src.sideLogos || {}) };  // same logos for every color
   orderItems.splice(orderItems.indexOf(src) + 1, 0, nu);
   // copy the logo position too
   Object.keys(mk.boxes).forEach(k => { if (k.startsWith(src.id + "|")) mk.boxes[nu.id + k.slice(String(src.id).length)] = { ...mk.boxes[k] }; });
@@ -2600,8 +2625,9 @@ function placeOf(it, side) { const v = viewsOf(it).find(v => v[0] === side); ret
 function boxKey(it, side) { return it.id + "|" + side + "|" + placeOf(it, side); }
 function usedExtraSides() { return EXTRA_SIDES.filter(s => mockItems().some(it => sidesOf(it).includes(s) && !photoOnly(it, s))); }
 // Logo for a spot: a spot's own logo (back, sleeves…) wins; otherwise the style's own logo; otherwise the main logo.
-function logoFor(side, it) { if (side !== "front" && mk.logos[side]) return mk.logos[side]; return (it && it.logo) || mk.logos.front; }
-function logoSlot(which) { if (String(which).startsWith("item:")) { const it = itemById(which.slice(5)); return it ? it.logo : null; } return mk.logos[which]; }
+function logoFor(side, it) { if (it && side !== "front" && it.sideLogos && it.sideLogos[side]) return it.sideLogos[side]; if (side !== "front" && mk.logos[side]) return mk.logos[side]; return (it && it.logo) || mk.logos.front; }
+function itemPick(which) { const [, id, side] = String(which).split(":"); return { it: itemById(id), id, side: side || "front" }; }
+function logoSlot(which) { if (String(which).startsWith("item:")) { const { it, side } = itemPick(which); return it ? itemSideLogo(it, side) : null; } return mk.logos[which]; }
 function mockItems() { return orderItems.filter(it => cat()[(it.code||"").toUpperCase()]); }
 
 // ── capabilities (library storage + file saving) ──
@@ -3039,8 +3065,8 @@ async function handleLogoFile(file, which) {
     const lg = { raw, url, removeWhite: /jpe?g/i.test(file.type), canvas:null };
     buildLogo(lg);
     if (String(which).startsWith("item:")) {
-      const it = itemById(which.slice(5)); if (!it) return;
-      it.logo = lg; clearBoxesFor(it.id); mk.sig = ""; renderMockRows(true); renderEditor(); mkMsg(""); return;
+      const { it, side } = itemPick(which); if (!it) return;
+      if (side === "front") { it.logo = lg; clearBoxesFor(it.id); } else { it.sideLogos = { ...(it.sideLogos || {}), [side]: lg }; clearItemBoxes(it.id, side); } mk.sig = ""; renderMockRows(true); renderEditor(); mkMsg(""); return;
     }
     mk.logos[which] = lg;
     clearBoxes(which); if (which === "front") clearFollowers();
@@ -3049,7 +3075,7 @@ async function handleLogoFile(file, which) {
 }
 function setRemoveWhite(which, on) {
   const lg = logoSlot(which); if (!lg) return;
-  if (String(which).startsWith("item:")) { lg.removeWhite = on; buildLogo(lg); clearBoxesFor(which.slice(5)); refreshViews(); renderEditor(); return; }
+  if (String(which).startsWith("item:")) { const ip = itemPick(which); lg.removeWhite = on; buildLogo(lg); clearItemBoxes(ip.id, ip.side === "front" ? null : ip.side); refreshViews(); renderEditor(); return; }
   lg.removeWhite = on; buildLogo(lg);
   clearBoxes(which); if (which === "front") clearFollowers();
   refreshViews(); renderEditor();
@@ -3958,12 +3984,12 @@ function quoteToJSON(sq) {
     return { ref: id };
   };
   const logos = {}; Object.entries(sq.logos || {}).forEach(([k, v]) => logos[k] = ref(v));
-  return { ...sq, logos, logoBank: bank, orderItems: (sq.orderItems || []).map(it => ({ ...it, logo: ref(it.logo) })) };
+  return { ...sq, logos, logoBank: bank, orderItems: (sq.orderItems || []).map(it => { const sl = {}; Object.entries(it.sideLogos || {}).forEach(([k, v]) => { const r = ref(v); if (r) sl[k] = r; }); return { ...it, logo: ref(it.logo), sideLogos: sl }; }) };
 }
 async function quoteFromJSON(j) {
   const cache = {}, get = async v => { if (!v) return null; if (v.ref) { if (!(v.ref in cache)) cache[v.ref] = await bankLogo((j.logoBank || {})[v.ref]); return cache[v.ref]; } return logoFromJSON(v); };
   const logos = {}; for (const [k, v] of Object.entries(j.logos || {})) logos[k] = await get(v);
-  const items = []; for (const it of (j.orderItems || [])) items.push({ ...it, logo: await get(it.logo) });
+  const items = []; for (const it of (j.orderItems || [])) { const sl = {}; for (const [k, v] of Object.entries(it.sideLogos || {})) { const lg = await get(v); if (lg) sl[k] = lg; } items.push({ ...it, logo: await get(it.logo), sideLogos: sl }); }
   const { logoBank, ...rest } = j;
   return { ...blankQuote(j.method), ...rest, logos: { front:null, back:null, side:null, rside:null, ...logos }, orderItems: items.length ? items : null, boxes: j.boxes || {} };
 }
