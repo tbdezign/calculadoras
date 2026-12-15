@@ -2069,7 +2069,7 @@ function codeMatches(s) {
     const starts = list.filter(p => p.code.toUpperCase().startsWith(s));
     return starts.concat(list.filter(p => !starts.includes(p) && (p.code.toUpperCase().includes(s) || p.name.toUpperCase().includes(s))));
   };
-  return match(own).concat(s ? match(other) : []).slice(0, 8);
+  return match(own).concat(s ? match(other) : []).slice(0, 60);   // the list scrolls, so show every match (was 8)
 }
 function showCodeSuggest(id) {
   const box = q("oiac-" + id), inp = q("oic-" + id); if (!box || !inp) return;
