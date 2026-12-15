@@ -466,6 +466,8 @@
     return ps.filter(function (p) { return slug(p.color) === c; })[0]
       || ps.filter(function (p) { var pc = slug(p.color); return (' ' + c + ' ').indexOf(' ' + pc + ' ') >= 0 || (' ' + pc + ' ').indexOf(' ' + c + ' ') >= 0; })[0] || null;
   }
+  // two-color shirts: main color on the left, second color on the right
+  function swBg(c) { return c.hex2 ? 'linear-gradient(135deg,' + c.hex + ' 50%,' + c.hex2 + ' 50%)' : c.hex; }
   function hexOf(st, color) { var c = (st.colors || []).filter(function (x) { return x.name === color; })[0]; return c ? c.hex : '#ffffff'; }
   // order line picture: one photo, or a little gallery when the color has back / side photos too
   var SIDE_NAMES = { front: 'Front', back: 'Back', side: 'Side', rside: 'Right side' };
@@ -603,7 +605,7 @@
       var mb = MAT[s.material], badges = (s.sale ? '<span class="ww-sale">SALE</span>' : '') + (mb ? '<span class="ww-badge" style="color:' + mb[0] + ';background:' + mb[1] + '">' + esc(s.material) + '</span>' : '');
       return '<article class="ww-card"><a class="ww-img" href="#order/' + encodeURIComponent(s.code) + '" tabindex="-1">' + bestHtml(s) + imgHtml(s, shown) + '</a><div class="ww-cbody">'
         + '<div class="ww-badges">' + badges + '</div><h2 class="ww-cname">' + esc(s.name) + '</h2>' + rateHtml(s)
-        + '<div class="ww-dots" aria-label="Available colors">' + s.colors.slice(0, 8).map(function (c) { return '<span class="d" title="' + esc(c.name) + '" style="background:' + esc(c.hex) + '"></span>'; }).join('')
+        + '<div class="ww-dots" aria-label="Available colors">' + s.colors.slice(0, 8).map(function (c) { return '<span class="d" title="' + esc(c.name) + '" style="background:' + esc(swBg(c)) + '"></span>'; }).join('')
         + (s.colors.length > 8 ? '<small>+' + (s.colors.length - 8) + '</small>' : '') + '</div>'
         + ((s.sizeChart || s.sizeTable) || specsOf(s).length ? '<span style="display:flex;gap:14px">' + (specsOf(s).length ? '<button class="ww-link" style="padding:0;font-size:13px;text-align:left" data-specs="' + esc(s.code) + '">Specs</button>' : '') + (s.sizeChart || s.sizeTable ? '<button class="ww-link" style="padding:0;font-size:13px;text-align:left" data-chart="' + esc(s.code) + '">Size chart</button>' : '') + '</span>' : '')
         + (s.from ? '<div class="ww-from">From ' + (s.sale && s.fromRegular > s.from ? '<span class="ww-was">' + money(s.fromRegular) + '</span><b class="ww-salep">' + money(s.from) + '</b>' : '<b>' + money(s.from) + '</b>') + ' / piece' + saleEnd(s) + '</div>' : '<div class="ww-from"></div>')
@@ -883,7 +885,7 @@
         var st = byCode[l.code];
         h += '<div class="ww-line">' + linePicHtml(st, l) + '<div class="ww-lbody"><div class="ww-lhead"><div><div><b style="font-size:15px">' + esc(st.name) + '</b>' + (st.sale ? ' <span class="ww-sale">SALE</span>' : '') + '<br><small style="color:#4b5563" id="pcs' + l.id + '">' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small>' + (st.from ? '<br><small style="color:#4b5563">From <b style="color:#051024">' + money(Math.min.apply(null, [st.from].concat(Object.keys(st.fromBy || {}).map(function (k) { return st.fromBy[k]; }).filter(function (x) { return x != null; })))) + '</b> / shirt with your logo</small>' : '') + (specsOf(st).length ? '<br><small class="ww-spec1">' + esc(specsOf(st)[0]) + '</small>' : '') + '</div></div>'
           + '<span class="ww-llinks">' + (specsOf(st).length ? '<button class="ww-link" data-specs="' + esc(st.code) + '">Specs</button>' : '') + (st.sizeChart || st.sizeTable ? '<button class="ww-link" data-chart="' + esc(st.code) + '">Size chart</button>' : '') + '<button class="ww-link" data-dup="' + l.id + '">+ Another color</button><button class="ww-link" style="color:#4b5563" data-rm="' + l.id + '">Remove</button></span></div>'
-          + '<div class="ww-lsec"><span class="ww-lab">Color</span><div class="ww-sw" role="group" aria-label="Color">' + st.colors.map(function (c) { return '<button class="' + (c.name === l.color ? 'on' : '') + '" style="background:' + esc(c.hex) + '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '" data-line="' + l.id + '" data-color="' + esc(c.name) + '"></button>'; }).join('') + '</div></div>'
+          + '<div class="ww-lsec"><span class="ww-lab">Color</span><div class="ww-sw" role="group" aria-label="Color">' + st.colors.map(function (c) { return '<button class="' + (c.name === l.color ? 'on' : '') + '" style="background:' + esc(swBg(c)) + '" title="' + esc(c.name) + '" aria-label="' + esc(c.name) + '" data-line="' + l.id + '" data-color="' + esc(c.name) + '"></button>'; }).join('') + '</div></div>'
           + '<div class="ww-lsec bottom"><span class="ww-lab">Quantity per size</span>' + sizesHtml(l) + '</div></div></div>';
       });
       var collapsed = O.lines.length && !O.pickOpen;

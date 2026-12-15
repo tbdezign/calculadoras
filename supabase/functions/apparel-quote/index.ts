@@ -82,7 +82,7 @@ async function catalog() {
       description: ["silk", "dtf", "emb", "v2"].map(k => String((m[k] && m[k].desc_en) || "").trim()).sort((a, b) => b.length - a.length)[0] || "",
       methods: ["silk", "dtf", "emb"].filter(k => m[k]),
       // the main color (picked in the calculator) goes first: its photo is the card's thumbnail and the default color
-      colors: (d.colors || []).filter((c: any) => c && c.on && c.name).map((c: any) => ({ name: c.name, hex: c.hex }))
+      colors: (d.colors || []).filter((c: any) => c && c.on && c.name).map((c: any) => ({ name: c.name, hex: c.hex, ...(c.hex2 ? { hex2: c.hex2 } : {}) }))
         .sort((a: any, b: any) => (b.name === d.mainColor ? 1 : 0) - (a.name === d.mainColor ? 1 : 0)),
       photos: pics.filter((p: any) => p.meta.code === s.key && signed[p.key + ".img"])
         .map((p: any) => ({ color: p.meta.color, side: p.meta.side, url: signed[p.key + ".img"], place: p.meta.place || {} })),
