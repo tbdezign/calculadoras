@@ -267,26 +267,6 @@
   // ---------- Materials ----------
   // Sizes are inches. Each material builds a flat "item" canvas (artwork + die cut / hardware);
   // the shared styles (flat, angled, 3D, stacked) and scenes place it in the proof.
-  // Vinyl colors (one-color cut vinyl)
-  const VCOL = [
-    { v: '#ffffff', en: 'White', pt: 'Branco', es: 'Blanco' },
-    { v: '#111111', en: 'Black', pt: 'Preto', es: 'Negro' },
-    { v: '#c8102e', en: 'Red', pt: 'Vermelho', es: 'Rojo' },
-    { v: '#f6c500', en: 'Yellow', pt: 'Amarelo', es: 'Amarillo' },
-    { v: '#f26b1d', en: 'Orange', pt: 'Laranja', es: 'Naranja' },
-    { v: '#1f3f9a', en: 'Royal Blue', pt: 'Azul royal', es: 'Azul rey' },
-    { v: '#4aa3df', en: 'Light Blue', pt: 'Azul claro', es: 'Azul claro' },
-    { v: '#1d7a3a', en: 'Green', pt: 'Verde', es: 'Verde' },
-    { v: '#e5429b', en: 'Pink', pt: 'Rosa', es: 'Rosa' },
-    { v: '#5b2a86', en: 'Purple', pt: 'Roxo', es: 'Morado' },
-    { v: '#8a8d91', en: 'Gray', pt: 'Cinza', es: 'Gris' },
-    { v: 'gold', en: 'Metallic Gold', pt: 'Dourado metálico', es: 'Dorado metálico', bg: 'linear-gradient(135deg,#8a6a1f,#f3d98a 50%,#b8902f)' },
-    { v: 'silver', en: 'Metallic Silver', pt: 'Prata metálico', es: 'Plateado metálico', bg: 'linear-gradient(135deg,#7e858c,#f1f3f5 50%,#a9afb5)' },
-    { v: 'frosted', en: 'Frosted Glass', pt: 'Jateado (vidro fosco)', es: 'Esmerilado', bg: 'repeating-linear-gradient(45deg,#e4eaee 0 3px,#cfd8de 3px 6px)' }
-  ];
-  const vName = v => VCOL.find(c => c.v === v) || { en: `Custom color ${v}`, pt: `Cor ${v}`, es: `Color ${v}` };
-  const vMargin = d => Math.max(0.5, Math.max(d.w, d.h) * 0.05);       // backing paper around the decal (flat view)
-
   const FEET = n => n % 12 === 0 ? `${n / 12}′` : `${n}″`;
   const P = {
     card: {
@@ -423,21 +403,13 @@
       check: { dpi: [100, 60], safe: 1.5, minIn: 1 }, names: { pt: 'Banner de lona', es: 'Banner de vinil' }
     },
     decal: {
-      name: 'Vinyl Lettering & Decals', sub: 'Cut vinyl · 1 color', vinyl: true,
+      name: 'Vinyl Lettering & Decals', sub: 'Cut to shape', vinyl: true, bgDef: 'color',
       sizes: [], def: 'custom', custom: { w: 24, h: 6, min: 1, max: 240, step: 0.25 },
       sides: ['front'], sideNames: { front: 'Artwork' }, sideNotes: { front: 'PNG, JPG or PDF' }, bleed: 0, dimsDef: true,
-      styles: [['flat', 'Flat'], ['window', 'Store', 'window'], ['car', 'Car', 'rear glass'], ['van', 'Van', 'side'], ['wall', 'Wall', 'indoor']],
-      opts: [
-        { id: 'vcolor', label: 'Vinyl color', type: 'swatch', def: '#ffffff', choices: VCOL.map(c => [c.v, c.en, c.bg]) },
-        { id: 'place', label: 'Position on the surface', type: 'seg', def: 'center', choices: [['top', 'Top'], ['center', 'Center'], ['bottom', 'Bottom']] },
-        { id: 'apply', label: 'Applied on', type: 'seg', def: 'out', choices: [['out', 'Outside'], ['in', 'Inside glass', 'reverse cut']] },
-        { id: 'lock', def: true, hidden: true }
-      ],
-      scene: 'desk', note: 'One-color cut vinyl · the artwork background is removed automatically',
-      radius: () => 0,
-      extent: (a, s, style) => style === 'flat' ? { w: a.w + 2 * vMargin(a), h: a.h + 2 * vMargin(a) } : a,
+      styles: [['flat', 'Flat']],
+      opts: [{ id: 'lock', def: true, hidden: true }],
+      scene: 'desk', radius: () => 0,
       build: buildDecal,
-      extra: s => vName(s.vcolor).en + (s.apply === 'in' ? ' · inside glass' : ''),
       check: { dpi: [120, 60], safe: 0, minIn: 0.5 }, names: { pt: 'Letras e adesivos de vinil', es: 'Letras y calcomanías de vinil' }
     }
   };
@@ -448,7 +420,7 @@
   function defaults(key) {
     const p = P[key], st = {
       size: p.def || p.sizes[0].id, orient: p.orient || null,
-      view: p.sides[0], style: 'flat', bg: 'white', bgColor: '#e6edf3', door: 'white',
+      view: p.sides[0], style: 'flat', bg: p.bgDef || 'white', bgColor: '#e6edf3', door: 'white',
       cmyk: true, shadow: true, dims: !!p.dimsDef, bleed: 'auto', lang: 'pt'
     };
     if (p.custom) { st.cw = p.custom.w; st.ch = p.custom.h; }
@@ -1093,18 +1065,6 @@
   }
 
   // ---------- Vinyl lettering & decals (one-color cut vinyl) ----------
-  const vLight = v => { if (v === 'frosted' || v === 'silver' || v === 'gold') return true; if (!/^#[0-9a-f]{6}$/i.test(v)) return false; const n = parseInt(v.slice(1), 16); return 0.299 * (n >> 16) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255) > 165; };
-  function vinylPaint(x, v, w, h) {
-    if (v === 'gold' || v === 'silver') {
-      const g = x.createLinearGradient(0, 0, w, h), st = v === 'gold'
-        ? ['#7d5f1a', '#e9cc7a', '#b48c2e', '#f6e3a6', '#9a7726', '#d8b65c']
-        : ['#7a8189', '#e7eaed', '#a3a9b0', '#f6f7f8', '#8b9299', '#cfd4d9'];
-      st.forEach((c, i) => g.addColorStop(i / (st.length - 1), c));
-      return g;
-    }
-    if (v === 'frosted') return 'rgba(236,241,244,0.80)';
-    return v;
-  }
   // Design mask: background removed (transparency, or the white of a JPG / flat PNG), cropped to the design
   const maskCache = new WeakMap();
   function vinylMask(img) {
@@ -1122,7 +1082,8 @@
     for (let p = 0, i = 0; p < N; p++, i += 4) {
       const r = d[i], g = d[i + 1], b = d[i + 2], l = 0.299 * r + 0.587 * g + 0.114 * b;
       const a = useAlpha ? d[i + 3] : Math.max(0, Math.min(255, (238 - l) / 48 * 255)) * d[i + 3] / 255;
-      d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a;
+      if (!useAlpha && a > 0) { const k = a / 255; d[i] = Math.max(0, Math.min(255, (r - 255 * (1 - k)) / k)); d[i + 1] = Math.max(0, Math.min(255, (g - 255 * (1 - k)) / k)); d[i + 2] = Math.max(0, Math.min(255, (b - 255 * (1 - k)) / k)); }
+      d[i + 3] = a;
       if (a <= 128) continue;
       ink++; lum += l;
       const xx = p % W, yy = (p / W) | 0;
@@ -1190,205 +1151,22 @@
       x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
       x.drawImage(m.c, (W - dw) / 2, (H - dh) / 2, dw, dh);
     } else {
-      x.fillStyle = '#000'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#051024'; x.textAlign = 'center'; x.textBaseline = 'middle';
       let fs = H * 0.62; x.font = `700 ${fs}px Montserrat`;
       const tw = x.measureText('YOUR TEXT').width;
       if (tw > W * 0.94) { fs *= W * 0.94 / tw; x.font = `700 ${fs}px Montserrat`; }
       x.fillText('YOUR TEXT', W / 2, H / 2);
     }
-    x.globalCompositeOperation = 'source-in';
-    x.fillStyle = vinylPaint(x, s.vcolor, W, H);
-    x.fillRect(0, 0, W, H);
-    if (s.vcolor === 'frosted') { x.globalCompositeOperation = 'source-atop'; x.fillStyle = x.createPattern(getNoise(), 'repeat'); x.fillRect(0, 0, W, H); x.fillRect(0, 0, W, H); }
     return c;
   }
-  // Flat view: decal on its backing paper; scenes use the bare decal
-  function buildDecal(p, s, side, ppi, style) {
+  // The decal floats on the background, at the size typed
+  function buildDecal(p, s, side, ppi) {
     const d = dims(p, s), W = Math.max(2, Math.round(d.w * ppi)), H = Math.max(2, Math.round(d.h * ppi));
-    const vin = vinylLayer(s, side, W, H);
-    if (style !== 'flat') return { c: vin, art: { x: 0, y: 0, w: W, h: H } };
-    const m = Math.round(vMargin(d) * ppi), c = mk(W + 2 * m, H + 2 * m), x = c.getContext('2d'), rad = m * 0.35;
-    pathRect(x, 0, 0, c.width, c.height, rad);
-    x.fillStyle = vLight(s.vcolor) ? '#2f3742' : '#ffffff'; x.fill();
-    x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = Math.max(1, ppi * 0.02); x.stroke();
-    x.drawImage(vin, m, m);
-    x.save(); pathRect(x, 0, 0, c.width, c.height, rad); x.clip();
-    const g = x.createLinearGradient(0, 0, c.width, c.height);
-    g.addColorStop(0, 'rgba(255,255,255,0.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0.06)');
-    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
-    x.restore();
-    return { c, art: { x: m, y: m, w: W, h: H } };
-  }
-
-  // Scenes drawn at real scale. Coordinates are in a 1600-wide unit space; `real` = surface width in inches.
-  const VSCN = { window: { real: 72, label: 'storefront glass' }, car: { real: 50, label: 'rear window' }, van: { real: 100, label: 'van side' }, wall: { real: 120, label: 'wall' } };
-  function roundPoly(pth, pts, r) {
-    const n = pts.length;
-    pth.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
-    for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; pth.arcTo(a[0], a[1], b[0], b[1], r); }
-    pth.closePath();
-    return pth;
-  }
-  const rectPath = r => { const q = new Path2D(); q.rect(r.x, r.y, r.w, r.h); return q; };
-  function glassReflect(x, path, b) {
-    x.save(); x.clip(path);
-    const g = x.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
-    [[0, 0.10], [0.32, 0.02], [0.44, 0.13], [0.5, 0.03], [0.56, 0.09], [0.64, 0.01], [1, 0.05]].forEach(([o, a]) => g.addColorStop(o, `rgba(255,255,255,${a})`));
-    x.fillStyle = g; x.fillRect(b.x, b.y, b.w, b.h);
-    const t = x.createLinearGradient(0, b.y, 0, b.y + b.h * 0.25);
-    t.addColorStop(0, 'rgba(255,255,255,0.10)'); t.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = t; x.fillRect(b.x, b.y, b.w, b.h * 0.25);
-    x.restore();
-  }
-  const vsCache = {};
-  function vinylScene(kind) {
-    if (vsCache[kind]) return vsCache[kind];
-    const c = mk(CW, ZONE_H), x = c.getContext('2d'), u = CW / 1600, HU = ZONE_H / u;
-    x.setTransform(u, 0, 0, u, 0, 0);
-    const lin = (x0, y0, x1, y1, stops) => { const g = x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, cc]) => g.addColorStop(o, cc)); return g; };
-    const noise = () => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = x.createPattern(getNoise(), 'repeat'); x.fillRect(0, 0, CW, ZONE_H); x.restore(); };
-    const groundShadow = (cx, cy, rx, a) => {
-      x.save(); x.translate(cx, cy); x.scale(1, 0.13);
-      const g = x.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = g; x.fillRect(-rx, -rx, 2 * rx, 2 * rx); x.restore();
-    };
-    const fillP = (pth, fs) => { x.fillStyle = fs; x.fill(pth); };
-    let res;
-    if (kind === 'window') {
-      x.fillStyle = '#d6cdbf'; x.fillRect(0, 0, 1600, HU);
-      noise();
-      x.fillStyle = lin(0, 0, 0, 170, [[0, '#2a323c'], [1, '#20272f']]); x.fillRect(0, 0, 1600, 170);
-      x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, 170, 1600, 10);
-      const sw0 = 1262;
-      x.fillStyle = lin(0, sw0, 0, HU, [[0, '#c4beb3'], [1, '#a39d92']]); x.fillRect(0, sw0, 1600, HU - sw0);
-      x.strokeStyle = 'rgba(0,0,0,0.13)'; x.lineWidth = 3;
-      for (let i = 0; i <= 8; i++) { x.beginPath(); x.moveTo(i * 220 - 80, HU); x.lineTo(i * 220 + 10, sw0); x.stroke(); }
-      x.beginPath(); x.moveTo(0, sw0 + 70); x.lineTo(1600, sw0 + 70); x.stroke();
-      const F = { x: 110, y: 230, w: 1380, h: 1032 };
-      x.fillStyle = 'rgba(0,0,0,0.20)'; x.fillRect(F.x - 4, F.y - 4, F.w + 8, F.h + 4);
-      x.fillStyle = lin(0, F.y, 0, F.y + F.h, [[0, '#8d939b'], [1, '#6a7078']]); x.fillRect(F.x, F.y, F.w, F.h);
-      const pane = { x: 138, y: 258, w: 940, h: 950 }, door = { x: 1104, y: 258, w: 358, h: 950 };
-      [pane, door].forEach(r => { x.fillStyle = lin(0, r.y, 0, r.y + r.h, [[0, '#1f2932'], [0.55, '#33424d'], [1, '#25303a']]); x.fillRect(r.x, r.y, r.w, r.h); });
-      x.save(); x.beginPath(); x.rect(pane.x, pane.y, pane.w, pane.h); x.clip();
-      x.fillStyle = 'rgba(255,255,255,0.035)';
-      for (let i = 0; i < 4; i++) x.fillRect(pane.x + 60, pane.y + 250 + i * 160, 380, 14);
-      x.fillStyle = 'rgba(0,0,0,0.20)'; x.fillRect(pane.x + 540, pane.y + 620, 340, 330);
-      const wl = x.createRadialGradient(pane.x + 700, pane.y + 120, 0, pane.x + 700, pane.y + 120, 420);
-      wl.addColorStop(0, 'rgba(255,214,160,0.12)'); wl.addColorStop(1, 'rgba(255,214,160,0)');
-      x.fillStyle = wl; x.fillRect(pane.x, pane.y, pane.w, pane.h);
-      x.restore();
-      x.fillStyle = lin(door.x, 0, door.x + 18, 0, [[0, '#f2f3f4'], [0.5, '#b9bec4'], [1, '#7f858c']]); x.fillRect(door.x + 30, door.y + 380, 18, 300);
-      x.fillStyle = '#737a82'; x.fillRect(door.x, door.y + door.h - 110, door.w, 110);
-      x.fillStyle = '#737a82'; x.fillRect(pane.x, pane.y + pane.h - 60, pane.w, 60);
-      const surf = { x: pane.x, y: pane.y, w: pane.w, h: pane.h - 60 };
-      res = { surf, clip: rectPath(surf), glass: true, eye: 0.38, overlay: xx => { glassReflect(xx, rectPath(pane), pane); glassReflect(xx, rectPath(door), door); } };
-    } else if (kind === 'car') {
-      x.fillStyle = lin(0, 0, 0, 900, [[0, '#b9d1e1'], [1, '#e4ebef']]); x.fillRect(0, 0, 1600, 900);
-      x.fillStyle = '#9fae9f'; x.beginPath(); x.moveTo(0, 905);
-      for (let i = 0; i < 16; i++) x.quadraticCurveTo(i * 100 + 50, 790 + (i % 3) * 30, i * 100 + 100, 905);
-      x.closePath(); x.fill();
-      x.fillStyle = lin(0, 900, 0, HU, [[0, '#8c9196'], [1, '#62676c']]); x.fillRect(0, 900, 1600, HU - 900);
-      noise();
-      x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 14;
-      x.beginPath(); x.moveTo(110, HU); x.lineTo(210, 930); x.moveTo(1490, HU); x.lineTo(1390, 930); x.stroke();
-      groundShadow(800, 1300, 780, 0.5);
-      x.fillStyle = '#16181a'; pathRect(x, 270, 1150, 190, 150, 26); x.fill(); pathRect(x, 1140, 1150, 190, 150, 26); x.fill();
-      const body = new Path2D(); pathRect(body, 220, 600, 1160, 590, 80);
-      const cab = roundPoly(new Path2D(), [[440, 165], [1160, 165], [1330, 640], [270, 640]], 60);
-      const paint = lin(0, 165, 0, 1190, [[0, '#f2f4f6'], [0.5, '#dde1e5'], [1, '#c3c8cd']]);
-      fillP(cab, paint); fillP(body, paint);
-      const side = lin(220, 0, 1380, 0, [[0, 'rgba(0,0,0,0.13)'], [0.15, 'rgba(0,0,0,0)'], [0.85, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0.13)']]);
-      fillP(cab, side); fillP(body, side);
-      x.fillStyle = '#7a1015'; pathRect(x, 700, 182, 200, 16, 8); x.fill();
-      const win = roundPoly(new Path2D(), [[480, 215], [1120, 215], [1245, 600], [355, 600]], 34);
-      fillP(win, lin(0, 215, 0, 600, [[0, '#0c1218'], [1, '#26303a']]));
-      x.save(); x.clip(win); x.fillStyle = 'rgba(255,255,255,0.05)'; pathRect(x, 520, 470, 150, 110, 40); x.fill(); pathRect(x, 930, 470, 150, 110, 40); x.fill(); x.restore();
-      x.lineWidth = 10; x.strokeStyle = '#1b1f24'; x.stroke(win);
-      const tl = [[240, 650], [440, 650], [420, 780], [250, 800]];
-      [tl, tl.map(([a, b]) => [1600 - a, b])].forEach(pts => fillP(roundPoly(new Path2D(), pts, 20), lin(0, 650, 0, 800, [[0, '#e0363d'], [1, '#8e1218']])));
-      x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = 4; x.beginPath(); x.moveTo(300, 835); x.lineTo(1300, 835); x.stroke();
-      pathRect(x, 690, 880, 220, 115, 10); x.fillStyle = '#f7f7f5'; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.3)'; x.lineWidth = 3; x.stroke();
-      x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillStyle = '#3a6ea8'; x.font = '600 22px Poppins'; x.fillText('FLORIDA', 800, 905);
-      x.fillStyle = '#1d2738'; x.font = '700 44px Montserrat'; x.fillText('TBD 123', 800, 958);
-      pathRect(x, 205, 1060, 1190, 120, 40); x.fillStyle = lin(0, 1060, 0, 1180, [[0, '#3a3f45'], [1, '#24282c']]); x.fill();
-      res = { surf: { x: 355, y: 215, w: 890, h: 385 }, clip: win, glass: true, eye: 0.5, overlay: xx => glassReflect(xx, win, { x: 355, y: 215, w: 890, h: 385 }) };
-    } else if (kind === 'van') {
-      x.fillStyle = lin(0, 0, 0, 1000, [[0, '#c3d8e6'], [1, '#e6edf1']]); x.fillRect(0, 0, 1600, 1000);
-      x.fillStyle = lin(0, 1000, 0, HU, [[0, '#8a8f93'], [1, '#62676b']]); x.fillRect(0, 1000, 1600, HU - 1000);
-      noise();
-      groundShadow(820, 1262, 800, 0.5);
-      const body = new Path2D();
-      body.moveTo(110, 1160); body.lineTo(110, 660); body.quadraticCurveTo(118, 540, 240, 470); body.lineTo(430, 320);
-      body.quadraticCurveTo(470, 290, 530, 290); body.lineTo(1480, 290); body.quadraticCurveTo(1530, 290, 1530, 340); body.lineTo(1530, 1160); body.closePath();
-      fillP(body, lin(0, 290, 0, 1160, [[0, '#fbfbfc'], [0.6, '#eceef0'], [1, '#d5d9dc']]));
-      x.save(); x.clip(body); x.fillStyle = '#c4c9ce'; x.fillRect(0, 1060, 1600, 100); x.restore();
-      x.strokeStyle = 'rgba(0,0,0,0.10)'; x.lineWidth = 4; x.beginPath(); x.moveTo(540, 330); x.lineTo(1500, 330); x.stroke();
-      fillP(roundPoly(new Path2D(), [[262, 520], [445, 372], [575, 372], [575, 610], [262, 610]], 18), lin(0, 372, 0, 610, [[0, '#121a22'], [1, '#2c3843']]));
-      x.strokeStyle = 'rgba(0,0,0,0.16)'; x.lineWidth = 3;
-      [600, 1090, 1505].forEach(sx => { x.beginPath(); x.moveTo(sx, 300); x.lineTo(sx, 1130); x.stroke(); });
-      x.fillStyle = '#c4c9ce'; pathRect(x, 615, 690, 60, 18, 8); x.fill(); pathRect(x, 1105, 690, 60, 18, 8); x.fill();
-      fillP(roundPoly(new Path2D(), [[220, 560], [262, 560], [262, 640], [220, 650]], 10), '#2a2e33');
-      pathRect(x, 112, 700, 70, 60, 14); x.fillStyle = '#e3e9ed'; x.fill(); x.strokeStyle = 'rgba(0,0,0,0.25)'; x.lineWidth = 3; x.stroke();
-      x.fillStyle = '#2c3035'; pathRect(x, 100, 1080, 140, 80, 20); x.fill();
-      [380, 1310].forEach(cx => {
-        x.fillStyle = '#1e2124'; x.beginPath(); x.arc(cx, 1160, 142, Math.PI, 0); x.closePath(); x.fill();
-        x.fillStyle = '#141618'; x.beginPath(); x.arc(cx, 1168, 122, 0, PI2); x.fill();
-        const rg = x.createRadialGradient(cx - 20, 1148, 6, cx, 1168, 64); rg.addColorStop(0, '#e4e7ea'); rg.addColorStop(1, '#868c93');
-        x.fillStyle = rg; x.beginPath(); x.arc(cx, 1168, 64, 0, PI2); x.fill();
-        x.fillStyle = '#6f757b'; x.beginPath(); x.arc(cx, 1168, 18, 0, PI2); x.fill();
-      });
-      res = {
-        surf: { x: 620, y: 350, w: 870, h: 690 }, clip: body, glass: false, eye: 0.42,
-        overlay: xx => { xx.save(); xx.clip(body); xx.fillStyle = (() => { const g = xx.createLinearGradient(0, 290, 0, 1160); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.12, 'rgba(255,255,255,0.28)'); g.addColorStop(0.2, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.04)'); return g; })(); xx.fillRect(0, 280, 1600, 900); xx.restore(); }
-      };
-    } else {
-      x.fillStyle = '#e8e2d8'; x.fillRect(0, 0, 1600, HU);
-      noise();
-      const v = x.createRadialGradient(800, 560, 200, 800, 600, 1250); v.addColorStop(0, 'rgba(255,255,255,0.14)'); v.addColorStop(1, 'rgba(0,0,0,0.16)');
-      x.fillStyle = v; x.fillRect(0, 0, 1600, HU);
-      x.fillStyle = lin(0, 1190, 0, HU, [[0, '#b48a62'], [1, '#8f6646']]); x.fillRect(0, 1190, 1600, HU - 1190);
-      x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = 2;
-      for (let y = 1190, row = 0; y < HU; y += 46, row++) { x.beginPath(); x.moveTo(0, y); x.lineTo(1600, y); x.stroke(); for (let jx = (row % 2) * 240 + 80; jx < 1600; jx += 480) { x.beginPath(); x.moveTo(jx, y); x.lineTo(jx, y + 46); x.stroke(); } }
-      x.fillStyle = '#f7f5f0'; x.fillRect(0, 1150, 1600, 40);
-      x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(0, 1150, 1600, 2);
-      x.fillStyle = lin(0, 1190, 0, 1206, [[0, 'rgba(0,0,0,0.20)'], [1, 'rgba(0,0,0,0)']]); x.fillRect(0, 1190, 1600, 16);
-      [[1440, 880, 70, 150, -0.5, '#4f7d4a'], [1400, 930, 60, 130, -1.0, '#3e6a3b'], [1480, 920, 60, 140, 0.5, '#3e6a3b'], [1445, 950, 55, 120, 0.1, '#5b8b55'], [1500, 980, 50, 110, 1.0, '#4f7d4a'], [1385, 990, 50, 100, -1.3, '#5b8b55']]
-        .forEach(([cx, cy, rx, ry, a, col]) => { x.save(); x.translate(cx, cy); x.rotate(a); x.fillStyle = col; x.beginPath(); x.ellipse(0, -ry * 0.5, rx * 0.5, ry * 0.6, 0, 0, PI2); x.fill(); x.restore(); });
-      fillP(roundPoly(new Path2D(), [[1370, 1030], [1510, 1030], [1490, 1190], [1390, 1190]], 10), lin(1370, 0, 1510, 0, [[0, '#e4e0d9'], [1, '#c5bfb5']]));
-      groundShadow(1440, 1192, 110, 0.35);
-      const surf = { x: 70, y: 60, w: 1260, h: 1060 };
-      res = { surf, clip: rectPath(surf), glass: false, eye: 0.42 };
-    }
-    x.setTransform(1, 0, 0, 1, 0, 0);
-    return vsCache[kind] = Object.assign({ c }, res);
-  }
-  function renderVinyl(p, s) {
-    const kind = s.style, sc = VSCN[kind], u = CW / 1600, bg = vinylScene(kind);
-    zx.setTransform(1, 0, 0, 1, 0, 0);
-    zx.clearRect(0, 0, CW, ZONE_H);
-    zx.drawImage(bg.c, 0, 0);
-    const ppi = bg.surf.w / sc.real * u;                 // canvas pixels per inch on this surface
-    const item = getItem('front', ppi, kind).c;
-    const sx = bg.surf.x * u, sy = bg.surf.y * u, sw = bg.surf.w * u, sh = bg.surf.h * u;
-    const fy = { top: 0.2, center: bg.eye, bottom: 0.78 }[s.place] || bg.eye;
-    let dx = sx + sw / 2 - item.width / 2, dy = sy + sh * fy - item.height / 2;
-    if (item.height < sh) dy = Math.min(Math.max(dy, sy + sh * 0.04), sy + sh * 0.96 - item.height);
-    lx.setTransform(1, 0, 0, 1, 0, 0);
-    lx.clearRect(0, 0, CW, ZONE_H);
-    lx.save();
-    lx.setTransform(u, 0, 0, u, 0, 0); lx.clip(bg.clip); lx.setTransform(1, 0, 0, 1, 0, 0);
-    lx.globalAlpha = bg.glass ? 0.97 : 1;
-    lx.imageSmoothingQuality = 'high';
-    lx.drawImage(item, Math.round(dx), Math.round(dy));
-    lx.restore();
-    if (s.shadow) shadowFrom(zx, layer, (bg.glass ? 2 : 3) * S, bg.glass ? 0 : 1 * S, (bg.glass ? 1 : 2) * S, bg.glass ? 0.35 : 0.22);
-    zx.drawImage(layer, 0, 0);
-    if (bg.overlay) { zx.save(); zx.setTransform(u, 0, 0, u, 0, 0); bg.overlay(zx); zx.restore(); }
+    return { c: vinylLayer(s, side, W, H), art: { x: 0, y: 0, w: W, h: H } };
   }
 
   // ---------- Main render ----------
-  const SPECIAL = { door: renderDoor, lawn: renderLawn, hanging: renderHanging, window: renderVinyl, car: renderVinyl, van: renderVinyl, wall: renderVinyl };
+  const SPECIAL = { door: renderDoor, lawn: renderLawn, hanging: renderHanging };
   function render() {
     const p = mat(), s = st();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1471,7 +1249,7 @@
       h.push('</section>');
     }
     // Style
-    h.push(`<section><span class="lbl">Mockup style</span>${seg('style', p.styles, s.style)}</section>`);
+    if (p.styles.length > 1) h.push(`<section><span class="lbl">Mockup style</span>${seg('style', p.styles, s.style)}</section>`);
     // Material options
     if (p.opts.length || p.note) {
       h.push(`<section><span class="lbl">${p.name}</span>`);
@@ -1480,7 +1258,7 @@
         else if (o.type === 'seg') h.push(`<div style="font-size:12px;color:var(--muted);margin:6px 0 6px">${o.label}</div>${seg(o.id, o.choices, s[o.id])}${o.after ? o.after(s) : ''}`);
         else if (o.type === 'swatch') {
           const isCustom = !o.choices.some(c => c[0] === s[o.id]);
-          h.push(`<div style="font-size:12px;color:var(--muted);margin:6px 0 6px">${o.label}${p.vinyl && o.id === 'vcolor' ? ` · <b style="color:var(--navy);font-weight:600">${esc(vName(s[o.id]).en)}</b>` : ''}</div><div class="swatches" data-sw="${o.id}">${o.choices.map(([v, l, bg]) =>
+          h.push(`<div style="font-size:12px;color:var(--muted);margin:6px 0 6px">${o.label}</div><div class="swatches" data-sw="${o.id}">${o.choices.map(([v, l, bg]) =>
             `<div class="sw${s[o.id] === v ? ' on' : ''}" data-v="${v}" title="${l}" style="background:${bg || v}"></div>`).join('')}
             <input type="color" data-c="${o.id}" value="${/^#[0-9a-f]{6}$/i.test(s[o.id]) ? s[o.id] : '#ffffff'}" title="Custom color" style="${isCustom ? 'outline:2px solid var(--accent);' : ''}"></div>`);
         }
@@ -1494,12 +1272,9 @@
         .map(([v, bg, t]) => `<div class="sw${s.door === v ? ' on' : ''}" data-v="${v}" style="background:${bg}" title="${t}"></div>`).join('')}</div></section>`);
     } else if (s.style === 'lawn') {
       h.push(`<section><span class="lbl">Background</span><p class="note" style="margin:0">In lawn uses its own outdoor scene.</p></section>`);
-    } else if (p.vinyl && VSCN[s.style]) {
-      const sc = VSCN[s.style], big = d.w > sc.real * 0.98;
-      h.push(`<section><span class="lbl">Background</span><p class="note" style="margin:0">Real scale: the ${sc.label} shown is ~${sc.real}″ wide.${big ? ` <span class="warn">The decal is wider than that, so it gets cut off here. Try Wall or Van.</span>` : ''}</p></section>`);
     } else {
       const sceneName = { desk: 'Scene', wall: 'Wall', lawn: 'Outdoor' }[p.scene];
-      h.push(`<section><span class="lbl">Background</span>${seg('bg', [['white', 'White'], ['scene', sceneName], ['color', 'Color'], ['transparent', 'None']], s.bg)}`);
+      h.push(`<section><span class="lbl">Background</span>${seg('bg', p.vinyl ? [['white', 'White'], ['color', 'Color'], ['transparent', 'None']] : [['white', 'White'], ['scene', sceneName], ['color', 'Color'], ['transparent', 'None']], s.bg)}`);
       if (s.bg === 'color') h.push(`<div class="row"><span>Custom color</span><input type="color" data-c="bgColor" value="${s.bgColor}"></div>`);
       h.push('</section>');
     }
@@ -1512,7 +1287,7 @@
   function bleedNote(p, s) {
     if (p.vinyl) {
       const img = ART[cur].front;
-      if (!img) return 'PNG with a transparent background, JPG/PNG on white, or PDF. The background is removed and the design is cut in one vinyl color.';
+      if (!img) return 'PNG with a transparent background, JPG/PNG on white, or PDF. The background is removed and the decal is cut to the shape of the design.';
       const m = vinylMask(img);
       return `${img.naturalWidth}×${img.naturalHeight}px · ${m.alpha ? 'transparent background' : 'white background removed'}${m.empty ? ' — <span class="warn">no design found</span>' : ''}`;
     }
@@ -1798,7 +1573,7 @@
       sides: { front: 'frente', back: 'verso', sign: 'placa', rider: 'rider' }, and: ' e ',
       legTrim: 'Linha de corte', legSafe: 'Área segura para textos', legCut: 'Parte que será cortada', legSize: 'Tamanho do adesivo', empty: 'Envie a arte para conferir',
       where: { sides: 'nas laterais', tb: 'em cima e embaixo' },
-      t: { lowres: 'Impressão borrada / pixelada', lowres_warn: 'Impressão pode perder nitidez', ratio: 'Informações serão cortadas', bleed: 'Risco de borda branca no corte', bleedcut: 'Elementos nas bordas serão cortados', frame: 'Borda branca na arte', hole: 'Elemento na área do furo', small: 'Texto pequeno demais', edge: 'Texto pode ser cortado', text_ok: 'Tamanho dos textos ok', rgb: 'Cores podem mudar na impressão', lowcut: 'Corte irregular (arte em baixa resolução)', colors: 'Arte com várias cores', thin: 'Detalhes finos demais', bgfill: 'Arte com fundo' },
+      t: { lowres: 'Impressão borrada / pixelada', lowres_warn: 'Impressão pode perder nitidez', ratio: 'Informações serão cortadas', bleed: 'Risco de borda branca no corte', bleedcut: 'Elementos nas bordas serão cortados', frame: 'Borda branca na arte', hole: 'Elemento na área do furo', small: 'Texto pequeno demais', edge: 'Texto pode ser cortado', text_ok: 'Tamanho dos textos ok', rgb: 'Cores podem mudar na impressão', lowcut: 'Corte irregular (arte em baixa resolução)', thin: 'Detalhes finos demais', bgfill: 'Arte com fundo' },
       resOk: v => `Resolução ok (${v})`,
       colorOk: v => `Cores ok (${v})`,
       rgb: o => `Arquivo em ${o.mode} com cores muito vivas. A impressão é em CMYK e essas cores saem mais opacas. Converter para CMYK e conferir as cores.`,
@@ -1812,7 +1587,6 @@
       small_pt: o => `Texto marcado com ~${o.pt} pt (mínimo ${o.min} pt).`,
       small_in: o => `Letras marcadas com ~${o.h} de altura (mínimo ${o.min}).`,
       edge: o => `Texto marcado fora da área segura (manter ${o.safe} da borda).`,
-      colors: o => `O vinil de recorte é de uma cor só. A arte toda sai em ${o.cn.pt.toLowerCase()}, sem as outras cores.`,
       thin: o => `Linhas ou detalhes com menos de ${o.min} não cortam bem e podem soltar. Engrossar esses detalhes ou aumentar o tamanho.`,
       bgfill: () => 'A arte tem fundo sólido e o adesivo sairia como um retângulo. Enviar só o logo ou texto, sem fundo (PNG transparente, PDF ou vetor).',
       intro: 'Pontos a ajustar antes da impressão:', closing: 'Envie a arte ajustada para seguirmos com a impressão.', allOk: 'Arte aprovada para impressão.',
@@ -1826,7 +1600,7 @@
       sides: { front: 'front', back: 'back', sign: 'sign', rider: 'rider' }, and: ' and ',
       legTrim: 'Cut line', legSafe: 'Safe area for text', legCut: 'Part that will be cut off', legSize: 'Decal size', empty: 'Upload artwork to check it',
       where: { sides: 'on the sides', tb: 'at the top and bottom' },
-      t: { lowres: 'Blurry / pixelated print', lowres_warn: 'Print may lose sharpness', ratio: 'Content will be cut off', bleed: 'Risk of white edge after cutting', bleedcut: 'Details at the edges will be cut off', frame: 'White border in the artwork', hole: 'Artwork in the hole area', small: 'Text too small', edge: 'Text may be cut off', text_ok: 'Text size OK', rgb: 'Colors may shift in print', lowcut: 'Rough cut edges (low-resolution art)', colors: 'Artwork has several colors', thin: 'Details too thin', bgfill: 'Artwork has a background' },
+      t: { lowres: 'Blurry / pixelated print', lowres_warn: 'Print may lose sharpness', ratio: 'Content will be cut off', bleed: 'Risk of white edge after cutting', bleedcut: 'Details at the edges will be cut off', frame: 'White border in the artwork', hole: 'Artwork in the hole area', small: 'Text too small', edge: 'Text may be cut off', text_ok: 'Text size OK', rgb: 'Colors may shift in print', lowcut: 'Rough cut edges (low-resolution art)', thin: 'Details too thin', bgfill: 'Artwork has a background' },
       resOk: v => `Resolution OK (${v})`,
       colorOk: v => `Colors OK (${v})`,
       rgb: o => `${o.mode} file with very bright colors. Printing is CMYK, so these colors come out duller. Convert to CMYK and check the colors.`,
@@ -1840,7 +1614,6 @@
       small_pt: o => `Marked text is ~${o.pt} pt (minimum ${o.min} pt).`,
       small_in: o => `Marked letters are ~${o.h} tall (minimum ${o.min}).`,
       edge: o => `Marked text is outside the safe area (keep ${o.safe} from the edge).`,
-      colors: o => `Cut vinyl is one color only. The whole design comes out in ${o.cn.en.toLowerCase()}, without the other colors.`,
       thin: o => `Lines or details thinner than ${o.min} don’t cut well and can peel. Make them thicker or increase the size.`,
       bgfill: () => 'The artwork has a solid background, so the decal would come out as a rectangle. Send just the logo or text with no background (transparent PNG, PDF or vector).',
       intro: 'Items to fix before printing:', closing: 'Send the adjusted artwork so we can move forward with printing.', allOk: 'Artwork approved for printing.',
@@ -1854,7 +1627,7 @@
       sides: { front: 'frente', back: 'reverso', sign: 'letrero', rider: 'rider' }, and: ' y ',
       legTrim: 'Línea de corte', legSafe: 'Área segura para textos', legCut: 'Parte que se cortará', legSize: 'Tamaño del vinil', empty: 'Sube el arte para revisarlo',
       where: { sides: 'a los lados', tb: 'arriba y abajo' },
-      t: { lowres: 'Impresión borrosa / pixelada', lowres_warn: 'La impresión puede perder nitidez', ratio: 'Se cortará información', bleed: 'Riesgo de borde blanco al cortar', bleedcut: 'Se cortarán detalles en los bordes', frame: 'Borde blanco en el arte', hole: 'Elemento en el área del orificio', small: 'Texto demasiado pequeño', edge: 'El texto puede cortarse', text_ok: 'Tamaño de textos ok', rgb: 'Los colores pueden cambiar al imprimir', lowcut: 'Corte irregular (arte en baja resolución)', colors: 'Arte con varios colores', thin: 'Detalles demasiado finos', bgfill: 'Arte con fondo' },
+      t: { lowres: 'Impresión borrosa / pixelada', lowres_warn: 'La impresión puede perder nitidez', ratio: 'Se cortará información', bleed: 'Riesgo de borde blanco al cortar', bleedcut: 'Se cortarán detalles en los bordes', frame: 'Borde blanco en el arte', hole: 'Elemento en el área del orificio', small: 'Texto demasiado pequeño', edge: 'El texto puede cortarse', text_ok: 'Tamaño de textos ok', rgb: 'Los colores pueden cambiar al imprimir', lowcut: 'Corte irregular (arte en baja resolución)', thin: 'Detalles demasiado finos', bgfill: 'Arte con fondo' },
       resOk: v => `Resolución ok (${v})`,
       colorOk: v => `Colores ok (${v})`,
       rgb: o => `Archivo en ${o.mode} con colores muy vivos. La impresión es en CMYK y estos colores salen más apagados. Convertir a CMYK y revisar los colores.`,
@@ -1868,7 +1641,6 @@
       small_pt: o => `Texto marcado de ~${o.pt} pt (mínimo ${o.min} pt).`,
       small_in: o => `Letras marcadas de ~${o.h} de alto (mínimo ${o.min}).`,
       edge: o => `Texto marcado fuera del área segura (mantener ${o.safe} del borde).`,
-      colors: o => `El vinil de corte es de un solo color. Todo el diseño sale en ${o.cn.es.toLowerCase()}, sin los otros colores.`,
       thin: o => `Las líneas o detalles de menos de ${o.min} no se cortan bien y pueden despegarse. Engrosarlos o aumentar el tamaño.`,
       bgfill: () => 'El arte tiene fondo sólido y la calcomanía saldría como un rectángulo. Enviar solo el logo o texto, sin fondo (PNG transparente, PDF o vector).',
       intro: 'Puntos a ajustar antes de imprimir:', closing: 'Envía el arte ajustado para continuar con la impresión.', allOk: 'Arte aprobado para impresión.',
@@ -2076,7 +1848,6 @@
         issues.forEach(it => { if (it.k === 'lowres') it.o.cut = true; });
         if (m.coverage > 0.9) issues.push({ sev: 'bad', k: 'bgfill', o: {} });
         else {
-          if (m.colors > 1) issues.push({ sev: 'warn', k: 'colors', o: { n: m.colors, cn: vName(s.vcolor) } });
           const th = thinLoss(m, ad);
           if (th.frac > 0.03) issues.push({ sev: th.frac > 0.10 ? 'bad' : 'warn', k: 'thin', o: { pct: Math.max(1, Math.round(th.frac * 100)), min: fin(Math.max(0.0625, Math.round(th.min * 16) / 16)) } });
         }
@@ -2131,7 +1902,6 @@
       rgb: () => `${o.mode} file · ~${o.pct}% very bright colors that CMYK can't match`,
       color_ok: () => o.mode === 'RGB' ? 'RGB file, colors within print range' : `${o.mode} file`,
       text_ok: () => `${o.n} word${o.n === 1 ? '' : 's'} read, none too small`,
-      colors: () => `${o.n} colors in the art — cut vinyl is one color (${o.cn.en})`,
       thin: () => `~${o.pct}% of the design is thinner than ${o.min} at this size`,
       bgfill: () => 'solid background — would cut as a rectangle'
     }[it.k]();
