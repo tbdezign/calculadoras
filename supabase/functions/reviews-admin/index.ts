@@ -56,7 +56,7 @@ function location(deco: string, logo: string) {
 const isWW = (h: string) => h.startsWith("ww-") && h !== "ww-setup" && !h.startsWith("ww-print");
 function reviewable(li: any) {
   const h = li.product?.handle || "";
-  if (!h || h === "ww-setup" || h === "ww-print") return false;
+  if (!h || h === "ww-setup" || h === "ww-print" || /artwork-design/.test(h)) return false;
   return isWW(h) || li.requiresShipping !== false;
 }
 async function officialHandle(title: string) {
@@ -115,6 +115,9 @@ Deno.serve(async (req) => {
         ],
       };
     });
+    // design bought as its own line ("Artwork Design"): show it on the print items' reviews as "Full Artwork Design"
+    if (o.lineItems.nodes.some((li: any) => /artwork design/i.test(li.title || "") && (!li.product || /artwork-design/.test(li.product.handle || ""))))
+      for (const it of items) if (!isWW(it.product_handle) && !(it.options || []).some((x: any) => /artwork|design/i.test(x.k))) it.options.push({ k: "Artwork Design", v: "Full Artwork Design", n: 0 });
     if (!items.length) return json({ error: `O pedido #${num} não tem itens para avaliar (só serviços/taxas).` }, 400);
     for (const it of items) if (it.product_handle.startsWith("ww-print-")) { const h = await officialHandle(it.style); if (h) { it.print_handle = it.product_handle; it.product_handle = h; } }
 
