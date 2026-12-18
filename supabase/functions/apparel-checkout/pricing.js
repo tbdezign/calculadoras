@@ -76,6 +76,16 @@
     logoDesign: 150,    // Custom Logo Design added to a workwear order ("I don't have a logo" → "Create a logo for me"): one-time, no shipping
     siteDtf: "house",   // DTF production used by quoteOrder (website + agent): "house" = own heat press, "v1" = Vendor 1
     v2: { blindShip: 10, shipping: 16, shipThreshold: 59, tiers: [2, 4, 8, 16] },
+    // Blank: the garment only, no decoration. Blank retail (cost ÷ divisor, or the fixed retail price) + supplier shipping
+    // ÷ pieces + client shipping ÷ pieces. Client shipping by the order's total pieces: [from qty, amount].
+    blank: {
+      shipIn: 30,
+      clientShip: [[1, 15], [16, 20], [37, 25], [73, 30]],
+      minPieces: 4, tiers: [4, 8, 16, 32], days: [3, 7],
+    },
+    // Pants: logo spots and their size (small = up to 4×4 in, large = bigger). Silk Screen counts each one as a spot,
+    // DTF prices each by its size, Embroidery counts each as a spot.
+    pantsSpots: { thigh: "small", pocket: "small", leg: "large" },
   };
 
   // Dark shirt = needs a flash (white underbase) for silk screen. Anything but white and light tones.
@@ -108,6 +118,26 @@
     const perPiece = blankRetail + printAddon;
     const unitCost = a.blankCost + shipIn / shipQty + printCostVendor + S.shipOut / tq;
     return { perPiece, unitCost, divisor, shipQty, shipIn, blankRetail, printAddon, rate, flash, metallic, fixed };
+  }
+  // ── Blank (no decoration): blank retail + supplier shipping ÷ that supplier's pieces + client shipping ÷ pieces
+  function blankClientShip(tq, cfg) { const T = (cfg || CONFIG).blank.clientShip; let a = T[0][1]; T.forEach(r => { if (tq >= r[0]) a = r[1]; }); return a; }
+  function blank(a, cfg) {
+    const B = (cfg || CONFIG).blank;
+    const tq = a.tq, shipQty = a.shipQty || tq, shipIn = a.shipIn == null ? B.shipIn : a.shipIn;
+    const shipOut = a.clientShip == null ? blankClientShip(tq, cfg) : a.clientShip;
+    const divisor = a.blankCost < 3 ? 0.50 : 0.55;
+    const fixed = +a.retail > 0;
+    const perPiece = ceil10((fixed ? +a.retail : a.blankCost / divisor) + shipIn / shipQty + shipOut / tq);
+    const unitCost = a.blankCost + shipIn / shipQty + shipOut / tq;
+    return { perPiece, unitCost, divisor, shipQty, shipIn, shipOut, fixed };
+  }
+  // Pants spots chosen → list of spot sizes ("small" | "large"). pp = { thigh: ""|"l"|"r", pockets: 0|1|2, pocketSide, leg: ""|"l"|"r" }
+  function pantsSpotList(pp, cfg) {
+    const Z = (cfg || CONFIG).pantsSpots, o = pp || {}, out = [];
+    if (o.thigh) out.push(Z.thigh);
+    for (let i = 0; i < Math.max(0, Math.min(2, +o.pockets || 0)); i++) out.push(Z.pocket);
+    if (o.leg) out.push(Z.leg);
+    return out;
   }
   function silkSetup(colors, spots, cfg) { return colors * spots * (cfg || CONFIG).silk.screen; }
 
@@ -167,6 +197,7 @@
   // Silk Screen can't mix light and dark shirts in one order (mixedShades) → DTF.
   function chooseMethod(o, cfg) {
     const C = cfg || CONFIG;
+    if (o.deco === "none") return "blank";
     if (o.deco === "emb") return "emb";
     if (o.logoType === "solid" && (o.colors || 1) <= 3 && o.total >= C.silk.minPieces && !o.mixedShades) return "silk";
     return "dtf";
@@ -191,7 +222,7 @@
   // supplier shipping for one supplier's order: its own amount (CONFIG.supplierShip) or the method's default
   function supplierShip(key, def, cfg) { const t = (cfg || CONFIG).supplierShip || {}; return key && t[key] != null ? +t[key] : def; }
   const CAP_WORDS = /\b(cap|caps|bon[eé]s?|hat|hats|snapback|trucker|visor|beanie)\b/i;
-  const SIZE_FIELDS = { silk: { std: "costStd", x2: "cost2xl", x3: "cost3xl" }, emb: { std: "cStd", x2: "c2xl", x3: "c3xl" } };
+  const SIZE_FIELDS = { silk: { std: "costStd", x2: "cost2xl", x3: "cost3xl" }, emb: { std: "cStd", x2: "c2xl", x3: "c3xl" }, blank: { std: "costStd", x2: "cost2xl", x3: "cost3xl" } };
   // ── Sale: the blank is on sale at the supplier. p.sale = { std: sale XS–XL cost, until?: "YYYY-MM-DD" (last day of the sale) }.
   // The sale cost replaces the regular XS–XL cost (2XL/3XL keep their difference) while the date hasn't passed (Florida time).
   // The regular price is still worked out, so the website can show it crossed out next to the sale price.
@@ -228,7 +259,8 @@
     // DTF: in-house rates (own heat press) unless Vendor 1 is asked for (order.dtfSrc = "v1")
     const dtfSrc = method === "dtf" ? (order.dtfSrc || C0.siteDtf || "v1") : null;
     const C = dtfSrc === "house" ? houseCfg(C0) : C0;
-    const cat = (products || {})[method] || {};
+    // Blank uses the Silk Screen catalog (same blank costs, 2XL / 3XL included)
+    const cat = (products || {})[method] || (method === "blank" ? (products || {}).silk : null) || {};
     const missing = items.filter(it => !cat[String(it.code).toUpperCase()]).map(it => it.code);
     // Caps are priced differently in the calculator (side/back spots, no sleeves): not sold through this order flow yet.
     const caps = items.filter(it => { const p = cat[String(it.code).toUpperCase()]; return p && CAP_WORDS.test((p.name || "") + " " + (p.desc || "")); }).map(it => it.code);
@@ -239,6 +271,10 @@
     if (!total || out.errors.length) return out;
 
     const sleeves = Math.max(0, Math.min(2, +order.sleeves || 0));
+    // Pants (items with pants: true) use their own spots: thigh, cargo pocket(s), side of the leg. Shirts keep the placement above.
+    const pantsList = pantsSpotList(order.pantsPlace, C0);
+    if (items.some(it => it.pants) && method !== "blank" && !pantsList.length) out.errors.push("pants: pick at least one spot");
+    if (out.errors.length) return out;
     const other = order.placement === "other";
     const otherSpots = other ? (order.otherSpots && order.otherSpots.length ? order.otherSpots.slice(0, 4) : ["small"]) : [];
     const place = other ? null : (SITE_PLACE[order.placement] || SITE_PLACE.lc);
@@ -256,24 +292,28 @@
     const gShip = (g, def) => g.blanks >= C.freeShipMin ? 0 : supplierShip(g.keys.size === 1 ? [...g.keys][0] : "", def, C);
     if (split) out.suppliers = Object.keys(groups).length;
 
-    let spotsForSetup = 0;
+    let spotsForSetup = 0, shirtSpots = 0, pantSpots = 0;
     items.forEach(it => {
       const p = cat[String(it.code).toUpperCase()], g = groups[groupOf(it)];
       ["std", "x2", "x3"].forEach(size => {
         const q = it.qty[size]; if (!q) return;
         let r;
-        if (method === "silk") {
-          const spots = (other ? otherSpots.length : place.sides) + sleeves;
-          spotsForSetup = spots;
+        if (method === "blank") {
+          r = blank({ blankCost: blankCost("blank", p, size, R), tq: total, shipQty: g.qty, shipIn: gShip(g, C.blank.shipIn), retail: fixedRetail("blank", p, size) }, C);
+        } else if (method === "silk") {
+          const spots = it.pants ? pantsList.length : (other ? otherSpots.length : place.sides) + sleeves;
+          if (it.pants) pantSpots = spots; else shirtSpots = spots;
+          spotsForSetup = shirtSpots + pantSpots;
           r = silk({ blankCost: blankCost("silk", p, size, R), tq: total, shipQty: g.qty, shipIn: gShip(g, C.silk.shipIn), colors: Math.max(1, Math.min(3, +order.colors || 1)), spots, dark: it.dark == null ? true : !!it.dark, metallic: !!order.metallic, retail: fixedRetail("silk", p, size) }, C);
         } else if (method === "dtf") {
           let pl, extras;
-          if (other) { pl = C.dtf.extra[otherSpots[0] || "small"]; extras = otherSpots.slice(1); }
+          if (it.pants) { pl = C.dtf.extra[pantsList[0]]; extras = pantsList.slice(1); }
+          else if (other) { pl = C.dtf.extra[otherSpots[0] || "small"]; extras = otherSpots.slice(1); }
           else { pl = C.dtf.placements[place.dtf]; extras = []; }
-          for (let i = 0; i < sleeves; i++) extras.push("small");
+          if (!it.pants) for (let i = 0; i < sleeves; i++) extras.push("small");
           r = dtf({ cost: blankCost("dtf", p, "std", R), pl, tq: total, shipQty: g.qty, extras, shipIn: gShip(g, C.dtf.shipIn), retail: fixedRetail("dtf", p, "std") }, C);
         } else {
-          const extra = (other ? otherSpots.length - 1 : 0) + sleeves;
+          const extra = it.pants ? pantsList.length - 1 : (other ? otherSpots.length - 1 : 0) + sleeves;
           // Digitizing is per different logo: the same logo in more spots is digitized once (newLogos = extra spots with a different logo).
           spotsForSetup = 1 + (order.newLogos != null ? Math.max(0, Math.min(+order.newLogos || 0, extra)) : extra);
           r = emb({ blank: blankCost("emb", p, size, R), tq: total, extra, stitches: order.stitches, suppShip: gShip(g, C.emb.suppShip), retail: fixedRetail("emb", p, size) }, C);
@@ -301,7 +341,7 @@
     out.subtotal = Math.round(out.subtotal * 100) / 100;
     out.total$ = Math.round((out.subtotal + out.setup + (out.design || 0)) * 100) / 100;
     out.cost = Math.round(out.cost * 100) / 100;
-    if (other) out.note = "Other placement: confirm the price difference with the client.";
+    if (other && method !== "blank") out.note = "Other placement: confirm the price difference with the client.";
     // Styles on sale: the same order at the regular blank cost, so each line can show its regular price crossed out.
     if (!R && items.some(it => saleCost(method, cat[String(it.code).toUpperCase()]))) {
       const r = quoteOrder({ ...order, items: order.items, method, _regular: true }, products, cfg);
@@ -354,7 +394,7 @@
     return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
+  const api = { CONFIG, blank, blankClientShip, pantsSpotList, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

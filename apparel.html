@@ -639,10 +639,11 @@ function q(id) { return document.getElementById(id); }
 // ════════════════════════════════════════════
 // STATE (one set per quote tab)
 // ════════════════════════════════════════════
-const METHOD_KEYS = ["silk", "dtf", "v2", "emb"];
+const METHOD_KEYS = ["silk", "dtf", "v2", "emb"];   // catalogs saved in the database
+const TAB_KEYS = ["silk", "dtf", "v2", "emb", "blank"]; // Blank = the garment only, no decoration (uses the Silk Screen catalog)
 let method = "silk";
 let numColors = 1, numSides = 1, extraSpots = 0, isReorder = false, isMetallic = false; // Silk Screen print options
-let tierPref = { silk:true, dtf:false, v2:true, emb:true };  // tier breaks on/off per method
+let tierPref = { silk:true, dtf:false, v2:true, emb:true, blank:true };  // tier breaks on/off per method
 let shipMode = "auto", freeShipMin = TBDPricing.CONFIG.freeShipMin, suppShipAmt = null;   // suppShipAmt: supplier shipping for this quote (null = the method's default)
    // supplier shipping: auto (free at freeShipMin in blanks) / on (always charge) / off (free)
 let quoteMode = "options", quoteLang = "pt", splitSuppliers = false;
@@ -670,6 +671,7 @@ const CAT_FIELDS = {
 };
 const CAT_HINT = { silk:"Blank cost from the supplier · used by Silk Screen, DTF and Embroidery", dtf:"Blank cost from the supplier · also updates Silk and Embroidery (XS-XL)", v2:"Vendor price per tier", emb:"Blank cost from the supplier · also updates Silk and DTF" };
 let cats = {};
+Object.defineProperty(cats, "blank", { get() { return cats.silk || {}; }, enumerable: false });   // Blank sells the Silk Screen catalog
 function cat() { return cats[method]; }
 function allVendors() { const s = new Set(SUPPLIER_LIST); METHOD_KEYS.forEach(k => Object.values(cats[k] || {}).forEach(p => { if (p && p.vendor) s.add(p.vendor); })); return [...s].sort((a, b) => a.localeCompare(b)); }
 function loadCatalogs() {
@@ -737,7 +739,7 @@ TBDCloud.onLoad(async () => {
 });
 // ── Site catalog info (one per style code, shared by every method; no costs here, the site reads it) ──
 const SITE_LS = "tbd-site-products";
-const SITE_TYPES = ["T-shirt", "Polo", "Long sleeve", "Scrub top", "Hoodie", "Other"];
+const SITE_TYPES = ["T-shirt", "Polo", "Long sleeve", "Scrub top", "Scrub pants", "Pants", "Hoodie", "Other"];
 const SITE_FITS = ["Unisex", "Men's", "Women's", "Youth"];
 const SITE_MATERIALS = ["Performance", "100% cotton", "Cotton blend"];
 let siteProducts = {}; try { siteProducts = JSON.parse(localStorage.getItem(SITE_LS) || "{}"); } catch {}
@@ -981,7 +983,7 @@ function findElsewhere(code) {
   return null;
 }
 function blankCosts(k, p) {
-  if (k === "silk") return { std:p.costStd, x2:p.cost2xl, x3:p.cost3xl };
+  if (k === "silk" || k === "blank") return { std:p.costStd, x2:p.cost2xl, x3:p.cost3xl };
   if (k === "emb") return { std:p.cStd, x2:p.c2xl, x3:p.c3xl };
   return { std:p.cost, x2:p.cost, x3:p.cost };
 }
@@ -1182,7 +1184,9 @@ async function importCatalog() {
 // ════════════════════════════════════════════
 const I18N = {
   pt: { perPc:" por peça", pcs:n => n + (n === 1 ? " peça" : " peças"), plus:n => n + "+ peças", each:" cada", perPiece:"Preço por peça", code:"Cód.",
-        silk:"Silk Screen", dtf:"DTF Transfer · Colorido", emb:"Bordado", colors:n => n + (n === 1 ? " cor" : " cores"), metallic:"tinta metálica",
+        silk:"Silk Screen", dtf:"DTF Transfer · Colorido", emb:"Bordado", blank:"Sem personalização (lisa)",
+        shipBlank:(a,b) => "Frete grátis · Entrega: " + a + " a " + b + " dias úteis",
+        pants:{ thigh:s => "Coxa " + (s === "r" ? "direita" : "esquerda"), pocket:s => "Bolso cargo " + (s === "r" ? "direito" : "esquerdo"), pockets:"2 bolsos cargo", leg:s => "Lateral da perna " + (s === "r" ? "direita" : "esquerda") }, colors:n => n + (n === 1 ? " cor" : " cores"), metallic:"tinta metálica",
         front:"Frente", back:"Costas", side:"Lateral", sleeve:"Manga", sleeveL:"Manga esquerda", sleeveR:"Manga direita", upperBack:"Costas (nuca)", capBack:"Atrás", place:{ lc:"peito esquerdo", cc:"centro do peito", ff:"frente inteira", mf:"centro", cf:"centro", lf:"lado esquerdo", rf:"lado direito" },
         extra:n => n + " extra" + (n > 1 ? "s" : "") + " (manga)",
         screens:n => n + " telas", once:"Cobrado uma única vez para o pedido todo. ",
@@ -1195,7 +1199,9 @@ const I18N = {
         total:"Total", order:"Pedido", colorsL:"Cores", orderSum:"Resumo do pedido",
         disclaimer:"Mockup ilustrativo. A prova final é enviada para aprovação após a confirmação do pedido." },
   en: { perPc:" per piece", pcs:n => n + (n === 1 ? " pc" : " pcs"), plus:n => n + "+ pcs", each:" each", perPiece:"Price per piece", code:"Code",
-        silk:"Screen print", dtf:"DTF transfer · Full color", emb:"Embroidery", colors:n => n + (n === 1 ? " color" : " colors"), metallic:"metallic ink",
+        silk:"Screen print", dtf:"DTF transfer · Full color", emb:"Embroidery", blank:"Blank (no decoration)",
+        shipBlank:(a,b) => "Free shipping · Delivery: " + a + "–" + b + " business days",
+        pants:{ thigh:s => (s === "r" ? "Right" : "Left") + " thigh", pocket:s => (s === "r" ? "Right" : "Left") + " cargo pocket", pockets:"2 cargo pockets", leg:s => "Side of the " + (s === "r" ? "right" : "left") + " leg" }, colors:n => n + (n === 1 ? " color" : " colors"), metallic:"metallic ink",
         front:"Front", back:"Back", side:"Side", sleeve:"Sleeve", sleeveL:"Left sleeve", sleeveR:"Right sleeve", upperBack:"Upper back", capBack:"Back", place:{ lc:"left chest", cc:"center chest", ff:"full front", mf:"center", cf:"center", lf:"left side", rf:"right side" },
         extra:n => n + " extra (sleeve" + (n > 1 ? "s" : "") + ")",
         screens:n => n + " screens", once:"Charged only once for the whole order. ",
@@ -1208,7 +1214,9 @@ const I18N = {
         total:"Total", order:"Order", colorsL:"Colors", orderSum:"Order summary",
         disclaimer:"Illustrative mockup. The final proof is sent for approval after the order is confirmed." },
   es: { perPc:" por pieza", pcs:n => n + (n === 1 ? " pieza" : " piezas"), plus:n => n + "+ piezas", each:" c/u", perPiece:"Precio por pieza", code:"Cód.",
-        silk:"Serigrafía", dtf:"Transfer DTF · A todo color", emb:"Bordado", colors:n => n + (n === 1 ? " color" : " colores"), metallic:"tinta metálica",
+        silk:"Serigrafía", dtf:"Transfer DTF · A todo color", emb:"Bordado", blank:"Sin personalizar (lisa)",
+        shipBlank:(a,b) => "Envío gratis · Entrega: " + a + " a " + b + " días hábiles",
+        pants:{ thigh:s => "Muslo " + (s === "r" ? "derecho" : "izquierdo"), pocket:s => "Bolsillo cargo " + (s === "r" ? "derecho" : "izquierdo"), pockets:"2 bolsillos cargo", leg:s => "Costado de la pierna " + (s === "r" ? "derecha" : "izquierda") }, colors:n => n + (n === 1 ? " color" : " colores"), metallic:"tinta metálica",
         front:"Frente", back:"Espalda", side:"Lateral", sleeve:"Manga", sleeveL:"Manga izquierda", sleeveR:"Manga derecha", upperBack:"Espalda (nuca)", capBack:"Atrás", place:{ lc:"pecho izquierdo", cc:"centro del pecho", ff:"frente completo", mf:"centro", cf:"centro", lf:"lado izquierdo", rf:"lado derecho" },
         extra:n => n + " extra" + (n > 1 ? "s" : "") + " (manga)",
         screens:n => n + " pantallas", once:"Se cobra una sola vez por todo el pedido. ",
@@ -1273,6 +1281,62 @@ function spotWhereHTML(it, n) {
   return Array.from({ length: n }, (_, i) => '<div class="pl-row" style="align-items:center"><span class="muted small" style="min-width:56px">' + (n > 1 ? 'Spot ' + (i + 1) : 'Where?') + '</span>'
     + Object.keys(SPOT_WHERE).map(k => '<button class="pl-btn' + (w[i] === k ? ' active' : '') + '" onclick="setSpotWhere(\'' + it.id + '\',' + i + ',\'' + k + '\')">' + SPOT_WHERE[k].label + '</button>').join("")
     + (method === "emb" ? '<span class="pl-gap"></span>' + logoPickHTML(it, String(i)) : '') + '</div>').join("");
+}
+
+// ── Pants: their own spots (thigh, cargo pocket(s), side of the leg) instead of chest / back / sleeves ──
+const PANTS_WORDS = /\b(pants?|joggers?|shorts|trousers?|cal[çc]as?|bermudas?)\b/i;
+function isPants(it) {
+  if (!it || !it.code) return false;
+  const code = String(it.code).toUpperCase(), sp = siteProducts[code] || siteProducts[it.code] || {};
+  if (sp.type) return /pant|jogger|short/i.test(sp.type);
+  const p = cats.silk[code] || cats.dtf[code] || cats.emb[code];
+  return !!p && PANTS_WORDS.test(p.name || "");
+}
+function pantsUsed(it) { return isPants(it) && ["silk", "dtf", "emb"].includes(method); }
+function pantsOf(it) { const o = it.pt || {}; return { thigh: o.thigh == null ? "l" : o.thigh, pockets: +o.pockets || 0, pocketSide: o.pocketSide || "l", leg: o.leg || "" }; }
+// spots in order, each { k, side, z: "small" | "large" }
+function pantsSpots(it) {
+  const o = pantsOf(it), Z = PCFG.pantsSpots, out = [];
+  if (o.thigh) out.push({ k: "thigh", side: o.thigh, z: Z.thigh });
+  if (o.pockets === 1) out.push({ k: "pocket", side: o.pocketSide, z: Z.pocket });
+  if (o.pockets === 2) { out.push({ k: "pocket", side: "l", z: Z.pocket }); out.push({ k: "pocket", side: "r", z: Z.pocket }); }
+  if (o.leg) out.push({ k: "leg", side: o.leg, z: Z.leg });
+  return out;
+}
+function pantsN(it) { return pantsSpots(it).length; }
+function pantsText(it) {
+  const P = T().pants, o = pantsOf(it), parts = [];
+  if (o.thigh) parts.push(P.thigh(o.thigh));
+  if (o.pockets === 1) parts.push(P.pocket(o.pocketSide)); else if (o.pockets === 2) parts.push(P.pockets);
+  if (o.leg) parts.push(P.leg(o.leg));
+  return parts.join(" + ") || "—";
+}
+// Mockup: the front photo shows the thigh (or the pocket when there's no thigh logo); the side photo shows the leg.
+function pantsViews(it) {
+  const o = pantsOf(it), v = [];
+  if (o.thigh) v.push(["front", o.thigh === "r" ? "ptr" : "ptl"]);
+  else if (o.pockets) v.push(["front", o.pockets === 1 && o.pocketSide === "r" ? "pkr" : "pkl"]);
+  if (o.leg) v.push(["side", "plg"]);
+  if (!v.length) v.push(["front", "none"]);
+  return v;
+}
+function setPants(id, f, v) {
+  const it = itemById(id); if (!it) return;
+  it.pt = { ...pantsOf(it), [f]: v };
+  mk.sig = ""; if (mk.edit && String(mk.edit.id) === String(id)) mk.edit = null;
+  renderOrderItems(); renderMockRows(true);
+}
+function pantsControlsHTML(it) {
+  const o = pantsOf(it), id = it.id, n = pantsN(it);
+  const b = (f, v, label, on) => '<button class="pl-btn' + (on ? ' active' : '') + '" onclick="setPants(\'' + id + '\',\'' + f + '\',' + (typeof v === "number" ? v : '\'' + v + '\'') + ')">' + label + '</button>';
+  const row = (label, inner) => '<div class="pl-row" style="align-items:center"><span class="muted small" style="min-width:64px">' + label + '</span>' + inner + '</div>';
+  const sz = z => method === "dtf" ? ' <small class="pl-in">' + (dtfExtra()[z] && dtfExtra()[z].size || (z === "large" ? "large" : 'up to 4×4"')) + '</small>' : '';
+  return '<label class="lbl">Pants spots</label>'
+    + row("Thigh", b("thigh", "", "None", !o.thigh) + b("thigh", "l", "Left" + sz(PCFG.pantsSpots.thigh), o.thigh === "l") + b("thigh", "r", "Right" + sz(PCFG.pantsSpots.thigh), o.thigh === "r"))
+    + row("Pocket", b("pockets", 0, "None", !o.pockets) + b("pockets", 1, "1 pocket", o.pockets === 1) + b("pockets", 2, "2 pockets", o.pockets === 2)
+      + (o.pockets === 1 ? '<span class="pl-gap"></span>' + b("pocketSide", "l", "Left", o.pocketSide === "l") + b("pocketSide", "r", "Right", o.pocketSide === "r") : ''))
+    + row("Leg side", b("leg", "", "None", !o.leg) + b("leg", "l", "Left leg" + sz(PCFG.pantsSpots.leg), o.leg === "l") + b("leg", "r", "Right leg" + sz(PCFG.pantsSpots.leg), o.leg === "r"))
+    + (n ? '' : '<div class="ww-fine" style="color:#b45309;font-size:12px">Pick at least one spot.</div>');
 }
 
 // ════════════════════════════════════════════
@@ -1387,7 +1451,7 @@ let comboFrozen = null, stateHome = null, stateQ = null;
 function memberQ(i) { return i === activeQ ? (stateHome || snapshotQuote()) : quotes[i]; }
 function comboMembers() { const id = quotes[activeQ] && quotes[activeQ].combo; return id ? quotes.map((_, i) => i).filter(i => quotes[i].combo === id) : []; }
 function inCombo() { return method !== "v2" && comboMembers().length > 1; }
-const OUT_SHIP = { silk: () => PCFG.silk.shipOut, dtf: () => PCFG.dtf.shipOut };
+const OUT_SHIP = { silk: () => PCFG.silk.shipOut, dtf: () => PCFG.dtf.shipOut, blank: () => TBDPricing.blankClientShip(totalQty()) };
 function comboStats() {
   if (comboFrozen) return comboFrozen;
   const st = { total: 0, groups: {}, maxOut: 0, blanks: 0, plan: comboSupplierPlan() };
@@ -1513,7 +1577,7 @@ function supplierFieldHTML(it, M) {
 
 function validItems() { return orderItems.filter(it => cat()[(it.code||"").toUpperCase()]); }
 // Sizes: XS–XL in the Qty box; 2XL / 3XL boxes appear when "+ 2XL / 3XL" is turned on (Silk Screen and Embroidery).
-const SIZE_COST = { silk:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" }, emb:{ std:"cStd", x2:"c2xl", x3:"c3xl" } };
+const SIZE_COST = { silk:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" }, emb:{ std:"cStd", x2:"c2xl", x3:"c3xl" }, blank:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" } };
 const SIZE_LABEL = { std:"XS–XL", x2:"2XL", x3:"3XL" };
 function hasSizes(it) { return !!(SIZE_COST[method] && it.sizes); }
 function sizeQtys(it) { const o = { std: parseInt(it.qty) || 0 }; if (hasSizes(it)) { o.x2 = parseInt(it.q2) || 0; o.x3 = parseInt(it.q3) || 0; } return o; }
@@ -1593,8 +1657,16 @@ function itemDark(it) {
   const c = ((siteProducts[it.code] || {}).colors || []).find(x => x && x.name.trim().toLowerCase() === it.color.trim().toLowerCase());
   return TBDPricing.isDark(c && c.hex, it.color);
 }
-function silkCalc(blankCost, tq, shipQty, shipIn, dark, retail) {
-  return TBDPricing.silk({ blankCost, tq, shipQty, shipIn, colors: numColors, spots: numSides + extraSpots, dark: dark == null ? true : dark, metallic: isMetallic, retail }, comboCfg("silk", tq));
+function silkCalc(blankCost, tq, shipQty, shipIn, dark, retail, spots) {
+  return TBDPricing.silk({ blankCost, tq, shipQty, shipIn, colors: numColors, spots: spots != null ? spots : numSides + extraSpots, dark: dark == null ? true : dark, metallic: isMetallic, retail }, comboCfg("silk", tq));
+}
+// spots of one style: pants have their own; shirts follow Print Options
+function silkSpots(it) { return it && pantsUsed(it) ? pantsN(it) : undefined; }
+// screens: the shirt spots (when the order has shirts) + the most pants spots (when it has pants)
+function silkScreenSpots() {
+  const its = validItems(); if (!its.length) return numSides + extraSpots;
+  const shirts = its.some(it => !isPants(it)) ? numSides + extraSpots : 0, pants = its.filter(isPants).reduce((m, it) => Math.max(m, pantsN(it)), 0);
+  return shirts + pants;
 }
 function silkViews() {
   if (numSides === 2) return [["front", mk.frontPlace], ["back", "fb"]];
@@ -1636,8 +1708,9 @@ function dtfUplift(t) {
   const n = t || tq; let prof = 0;
   its.forEach(it => {
     const c = itemCost(it, "std"), share = itemQty(it) / tq;
-    const r = t ? dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, itemShip(it)), fixedOf(it))
-                : dtfCalc(c, dtfPl(it), tq, shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, itemShip(it)), fixedOf(it));
+    const A = dtfArgs(it);
+    const r = t ? dtfCalc(c, A.pl, t, tierShipQty(t), A.es, A.esz, tierSuppShip(c, t, itemShip(it)), fixedOf(it))
+                : dtfCalc(c, A.pl, tq, shipQtyFor(it), A.es, A.esz, suppShipFor(it, itemShip(it)), fixedOf(it));
     prof += (r.perPiece - r.unitCost) * share * n;
   });
   const min = dtfRates().minProfit || 0;
@@ -1645,7 +1718,12 @@ function dtfUplift(t) {
 }
 function dtfCalc(cost, pl, tq, shipQty, es, esz, shipIn, retail) {
   let cfg = comboCfg("dtf", tq) || PCFG; if (dtfSrc === "house") cfg = TBDPricing.houseCfg(cfg);
-  return TBDPricing.dtf({ cost, pl, tq, shipQty, shipIn, extras: Array(es || 0).fill(esz || "small"), retail }, cfg);
+  return TBDPricing.dtf({ cost, pl, tq, shipQty, shipIn, extras: Array.isArray(es) ? es : Array(es || 0).fill(esz || "small"), retail }, cfg);
+}
+// DTF spots of one style: pants = first spot as the placement + the rest as extras (by size); shirts = placement + extra spots
+function dtfArgs(it) {
+  if (pantsUsed(it)) { const L = pantsSpots(it).map(x => x.z), X = dtfExtra(); return { pl: X[L[0] || "small"], es: L.slice(1), esz: null }; }
+  return { pl: dtfPl(it), es: it.extraSpots || 0, esz: dtfExtraSize(it) };
 }
 // ── DTF / Embroidery Vendor 2 ──
 const BLIND_SHIP = PCFG.v2.blindShip, V2_SHIPPING = PCFG.v2.shipping, V2_SHIP_THRESHOLD = PCFG.v2.shipThreshold, V2_TIERS = PCFG.v2.tiers;
@@ -1678,6 +1756,7 @@ function isCap(it) { if (!it) return false; if (it.garment) return it.garment ==
 function capItem(it) { return method === "emb" && isCap(it); }
 // Print views: only the spots that get embroidery (used for the quote text).
 function embPrintViews(it) {
+  if (pantsUsed(it)) return pantsViews(it);
   if (!isCap(it)) return embPl(it).views;
   const pl = CAP_PL.some(c => c.id === it.capPlace) ? it.capPlace : "cf", v = [["front", pl]];
   if (it.capSide) v.push(["side", "sd"]); if (it.capBack) v.push(["back", "cb"]);
@@ -1685,6 +1764,7 @@ function embPrintViews(it) {
 }
 // Mockup views: caps also show the side and back as plain photos ("none" = no logo), unless turned off.
 function embViews(it) {
+  if (pantsUsed(it)) return pantsViews(it);
   if (!isCap(it)) return embPl(it).views;
   const v = embPrintViews(it);
   if (!it.capSide && it.showSide !== false) v.splice(1, 0, ["side", "none"]);
@@ -1696,13 +1776,14 @@ function photoOnly(it, side) { return placeOf(it, side) === "none"; }
 function optView(it, side) { return photoOnly(it, side) || (side === "side" && !capItem(it)) || side === "rside"; }
 // Shirt sleeves get the logo for each extra spot (sleeve print), left sleeve first; the rest are plain photos.
 function sleeveSpots(it) {
+  if (pantsUsed(it)) return 0;
   if (method === "silk") return extraSpots;
   if (method === "dtf") return it.extraSpots || 0;
   if (method === "emb") return isCap(it) ? 0 : (it.extraSpots || 0);
   return 0;
 }
 function sleevePrinted(it) { return sleeveSpots(it) > 0; }
-function embSpots(it) { if (!it) return 0; if (isCap(it)) return (it.capSide ? 1 : 0) + (it.capBack ? 1 : 0); return Math.min(2, it.extraSpots || 0); }
+function embSpots(it) { if (!it) return 0; if (pantsUsed(it)) return Math.max(0, pantsN(it) - 1); if (isCap(it)) return (it.capSide ? 1 : 0) + (it.capBack ? 1 : 0); return Math.min(2, it.extraSpots || 0); }
 // Digitizing: one per embroidery location (main spot + extra spots), using the style with the most spots.
 // Digitizing: once per different logo. The main logo is always one; an extra spot adds one only when it has a new logo
 // (the same logo in more spots is digitized once). Uses the style with the most new logos.
@@ -1738,24 +1819,25 @@ function embCalc(blank, tq, extra, suppShip, shipQty, stitches, retail) {
 const METHODS = {
   silk: {
     label:"Silk Screen", min:PCFG.silk.minPieces, tiers:PCFG.silk.tiers, split:true,
-    views: it => silkViews(),
-    print: it => T().silk + " · " + T().colors(numColors) + (isMetallic ? " · " + T().metallic : "") + " · " + placeText(silkViews(), extraSpots, it),
-    price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, itemShip(it)), itemDark(it), fx); return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + outShipTxt(25) }; },
-    tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, itemShip(it)), itemDark(it), fixedOf(it, size)).perPiece; },
-    setup() { const n = numColors * (numSides + extraSpots), multi = validItems().length > 1, L = T();
+    views: it => pantsUsed(it) ? pantsViews(it) : silkViews(),
+    print: it => T().silk + " · " + T().colors(numColors) + (isMetallic ? " · " + T().metallic : "") + " · " + (pantsUsed(it) ? pantsText(it) : placeText(silkViews(), extraSpots, it)),
+    price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), r = silkCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, itemShip(it)), itemDark(it), fx, silkSpots(it)); return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + print" + (r.flash ? " (dark: +flash)" : " (light)") + (r.metallic ? " + metallic" : "") + outShipTxt(25) }; },
+    tierPrice(it, t, size) { return silkCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, itemShip(it)), itemDark(it), fixedOf(it, size), silkSpots(it)).perPiece; },
+    setup() { const n = numColors * silkScreenSpots(), multi = validItems().length > 1, L = T();
       if (isReorder) return { total: 0, cost: 0, lines: ["Screen setup: waived (reorder)"] };
       return { total: n * SCREEN, cost: 0, lines: ["Screen setup: " + fmt(n * SCREEN) + (n > 1 ? " (" + L.screens(n) + ")" : ""), (multi ? L.once : L.oneTime(n)) + L.kept(n)] }; },
     ship: () => T().ship(PCFG.silk.days[0], PCFG.silk.days[1], true), tierNote: () => T().tierNote,
   },
   dtf: {
     get label() { return dtfLabel(); }, min:0, tiers:PCFG.dtf.tiers, split:true,
-    views: it => dtfPl(it).views,
-    print: it => T().dtf + " · " + placeText(dtfPl(it).views, it.extraSpots || 0, it),
-    price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, pl = dtfPl(it), fx = fixedOf(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), it.extraSpots || 0, dtfExtraSize(it), suppShipFor(it, itemShip(it)), fx);
+    views: it => pantsUsed(it) ? pantsViews(it) : dtfPl(it).views,
+    print: it => T().dtf + " · " + (pantsUsed(it) ? pantsText(it) : placeText(dtfPl(it).views, it.extraSpots || 0, it)),
+    price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, A = dtfArgs(it), pl = A.pl, fx = fixedOf(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), A.es, A.esz, suppShipFor(it, itemShip(it)), fx);
       const up = dtfUplift(), r = up ? { ...r0, perPiece: Math.round((r0.perPiece + up) * 100) / 100 } : r0;
-      const ex = dtfExtra()[dtfExtraSize(it)], R = dtfRates();
-      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(p.cost) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "") + outShipTxt(20) + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
-    tierPrice(it, t) { const c = it._saleCost != null ? it._saleCost : itemCost(it, "std"); return Math.round((dtfCalc(c, dtfPl(it), t, tierShipQty(t), it.extraSpots || 0, dtfExtraSize(it), tierSuppShip(c, t, itemShip(it)), fixedOf(it)).perPiece + dtfUplift(t)) * 100) / 100; },
+      const ex = dtfExtra()[dtfExtraSize(it)], R = dtfRates(), X = dtfExtra();
+      const exTxt = Array.isArray(A.es) ? A.es.map(z => " + " + fmt(X[z].retail)).join("") : ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "");
+      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(p.cost) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + exTxt + outShipTxt(20) + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
+    tierPrice(it, t) { const c = it._saleCost != null ? it._saleCost : itemCost(it, "std"), A = dtfArgs(it); return Math.round((dtfCalc(c, A.pl, t, tierShipQty(t), A.es, A.esz, tierSuppShip(c, t, itemShip(it)), fixedOf(it)).perPiece + dtfUplift(t)) * 100) / 100; },
     setup: () => null, ship: () => T().ship(PCFG.dtf.days[0], PCFG.dtf.days[1], true), tierNote: () => T().tierNoteMix,
   },
   v2: {
@@ -1774,7 +1856,7 @@ const METHODS = {
   emb: {
     label:"Embroidery", min:PCFG.emb.minPieces, tiers:PCFG.emb.tiers, split:false,
     views: it => embViews(it),
-    print: it => T().emb + " · " + placeText(embPrintViews(it), isCap(it) ? 0 : embSpots(it), isCap(it) ? null : it),
+    print: it => T().emb + " · " + (pantsUsed(it) ? pantsText(it) : placeText(embPrintViews(it), isCap(it) ? 0 : embSpots(it), isCap(it) ? null : it)),
     price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), es = embSpots(it), sp = suppShipFor(it, itemShip(it)), r = embCalc(c, totalQty(), es, sp, shipQtyFor(it), it.stitches, fx), d = TBDPricing.embDeco(totalQty(), it.stitches);
       return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "×2") + " + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(embSet.clientShip) : " + $" + (sp + embSet.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
     tierPrice(it, t, size) { return embCalc(sizeCost(it, size), t, embSpots(it), tierSuppShip(sizeCost(it, "std"), t, itemShip(it)), tierShipQty(t), it.stitches, fixedOf(it, size)).perPiece; },
@@ -1783,7 +1865,20 @@ const METHODS = {
       return { total: n * DIG_RETAIL, cost: n * DIG_COST, lines: [L.digit + ": " + (n > 1 ? n + " × " + fmt(DIG_RETAIL) + " = " : "") + fmt(n * DIG_RETAIL), L.digitNote] }; },
     ship: () => T().ship(PCFG.emb.days[0], PCFG.emb.days[1], true), tierNote: () => T().tierNoteMix,
   },
+  blank: {
+    label:"Blank", min:PCFG.blank.minPieces, tiers:PCFG.blank.tiers, split:true,
+    views: it => [["front", "none"]],
+    print: it => T().blank,
+    price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), r = blankCalc(c, totalQty(), shipQtyFor(it), suppShipFor(it, itemShip(it)), fx);
+      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + outShipTxt(Math.round(r.shipOut * 100) / 100) }; },
+    tierPrice(it, t, size) { return blankCalc(sizeCost(it, size), t, tierShipQty(t), tierSuppShip(sizeCost(it, "std"), t, itemShip(it)), fixedOf(it, size)).perPiece; },
+    setup: () => null, ship: () => T().shipBlank(PCFG.blank.days[0], PCFG.blank.days[1]), tierNote: () => T().tierNoteMix,
+  },
 };
+// Blank: client shipping by the order's pieces (in a combined order: one delivery split over every piece)
+function blankCalc(blankCost, tq, shipQty, shipIn, retail) {
+  return TBDPricing.blank({ blankCost, tq, shipQty, shipIn, retail, clientShip: inCombo() ? comboOut(tq) : undefined });
+}
 function viewsOf(it) {
   const base = METHODS[method].views(it).slice(), hide = it.hideViews || {};
   // Front/back pictures can be left out of the mockup (the price doesn't change); at least one stays.
@@ -1851,7 +1946,7 @@ function toggleView(id, side) {
 }
 function toggleSleeve(id, f) { const it = itemById(id); if (!it) return; f = f || "showSleeve"; it[f] = !it[f]; if (mk.edit && String(mk.edit.id) === String(id)) mk.edit = null; mk.sig = ""; renderMockRows(true); }
 function itemPrint(it) { return METHODS[method].print(it); }
-function methodLabel() { return method === "silk" ? T().silk : method === "emb" ? T().emb : T().dtf; }
+function methodLabel() { return method === "silk" ? T().silk : method === "emb" ? T().emb : method === "blank" ? T().blank : T().dtf; }
 function showTiers() { return !!tierPref[method]; }
 
 // ════════════════════════════════════════════
@@ -1860,17 +1955,17 @@ function showTiers() { return !!tierPref[method]; }
 function setMethod(m) {
   if (m === method) return;
   method = m;
-  const valid = { silk:null, dtf:DTF_PL, v2:V2_PL, emb:EMB_PL }[m];
+  const valid = { silk:null, dtf:DTF_PL, v2:V2_PL, emb:EMB_PL, blank:null }[m];
   orderItems.forEach(it => { if (valid && !valid.some(p => p.id === it.placementId)) it.placementId = defaultPlacement(m); });
   showCatalog = false; editProduct = null; mk.sig = ""; mk.edit = null;
   renderAll();
 }
 function renderMethodTabs() {
-  q("methodTabs").innerHTML = METHOD_KEYS.map(k => '<button class="mtab' + (k === method ? ' active' : '') + '" onclick="setMethod(\'' + k + '\')">' + METHODS[k].label + '</button>').join("");
+  q("methodTabs").innerHTML = TAB_KEYS.map(k => '<button class="mtab' + (k === method ? ' active' : '') + '" onclick="setMethod(\'' + k + '\')">' + METHODS[k].label + '</button>').join("");
 }
 function renderSettings() {
   renderSettingsBody();
-  if (["silk", "dtf", "emb"].includes(method)) { const el = q("settingsCard"), y = q("ymqBox"), h = shipCtlHTML(); if (y) y.insertAdjacentHTML("beforebegin", h); else el.insertAdjacentHTML("beforeend", h); }
+  if (["silk", "dtf", "emb", "blank"].includes(method)) { const el = q("settingsCard"), y = q("ymqBox"), h = shipCtlHTML(); if (y) y.insertAdjacentHTML("beforebegin", h); else el.insertAdjacentHTML("beforeend", h); }
 }
 function renderSettingsBody() {
   const el = q("settingsCard");
@@ -1893,6 +1988,11 @@ function renderSettingsBody() {
     el.innerHTML = '<div class="card-label">' + dtfLabel() + '</div>'
       + '<label class="lbl">Production</label><div class="btn-group">' + ["v1", "house"].map((k, i) => '<button class="btn' + (dtfSrc === k ? ' active' : '') + '" onclick="setDtfSrc(\'' + k + '\')">' + ["Vendor 1", "In-house (heat press)"][i] + '</button>').join("") + '</div>'
       + '<div class="panel-note">Each style picks its own placement and extra spots below. Supplier shipping ($' + shownShip() + ') and client shipping ($20)' + (R.sheetShip ? ' and the DTF sheet shipping ($' + R.sheetShip + ', split over at least ' + R.sheetMinQty + ' pcs)' : '') + ' are split across the order.' + (dtfSrc === 'house' ? ' Sizes: small up to 4×4", medium up to 10×10", full up to 15×15".' : '') + (R.minProfit ? ' Every order makes at least $' + R.minProfit + ' profit: small orders get the difference added per piece.' : '') + '</div>';
+  } else if (method === "blank") {
+    const B = PCFG.blank;
+    el.innerHTML = '<div class="card-label">Blank · no decoration</div>'
+      + '<div class="panel-note">Only the garment. Price = blank retail (cost ÷ 0.55, or the fixed retail price) + supplier shipping ($' + shownShip() + ') ÷ pcs + client shipping ÷ pcs. Minimum ' + B.minPieces + ' pcs.</div>'
+      + '<div class="info-row"><span>Client shipping</span><span class="mono">' + B.clientShip.map((r, i) => r[0] + (B.clientShip[i + 1] ? '–' + (B.clientShip[i + 1][0] - 1) : '+') + ' pcs $' + r[1]).join(' · ') + ' (now: $' + TBDPricing.blankClientShip(totalQty() || 1) + ')</span></div>';
   } else if (method === "v2") {
     const o = v2Order();
     el.innerHTML = '<div class="card-label">Internal costs <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">(not shown in the quote)</span></div>'
@@ -2102,6 +2202,8 @@ function codeSuggestKey(e, id) {
 }
 
 function itemControlsHTML(it) {
+  if (method === "blank") return sizesHTML(it);
+  if (pantsUsed(it)) return pantsControlsHTML(it) + (method === "emb" ? stitchHTML(it) : "") + (method === "dtf" ? "" : sizesHTML(it));
   const id = it.id, pb = (field, val, cur, label, extra) => '<button class="pl-btn' + (val === cur ? ' active' : '') + '" onclick="setItemField(\'' + id + '\',\'' + field + '\',' + (typeof val === "number" ? val : '\'' + val + '\'') + ')">' + label + (extra ? '<span class="pl-price">' + extra + '</span>' : '') + '</button>';
   if (method === "dtf") {
     const es = it.extraSpots || 0, esz = dtfExtraSize(it), X = dtfExtra(), inch = o => o.size ? ' <small class="pl-in">' + o.size + '</small>' : '';
@@ -2530,7 +2632,7 @@ async function copyBlock(i) {
 let quotes = [], activeQ = 0;
 const newQid = () => "aq" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function blankQuote(m) {
-  return { qid:newQid(), name:"", method:m || method, numColors:1, isMetallic:false, numSides:1, extraSpots:0, tierPref:{ silk:true, dtf:false, v2:true, emb:true },
+  return { qid:newQid(), name:"", method:m || method, numColors:1, isMetallic:false, numSides:1, extraSpots:0, tierPref:{ silk:true, dtf:false, v2:true, emb:true, blank:true },
            quoteMode:"options", quoteLang:"pt", splitSuppliers:false, v2Protection:"", embSet:{ rate:TBDPricing.CONFIG.emb.rate, dig:true, suppShip:TBDPricing.CONFIG.emb.suppShip, clientShip:TBDPricing.CONFIG.emb.clientShip },
            orderItems:null, frontPlace:"lc", oneSide:"front", logos:{ front:null, back:null, side:null, rside:null }, boxes:{}, shipMode:"auto", freeShipMin:TBDPricing.CONFIG.freeShipMin, suppShipAmt:null };
 }
@@ -2568,7 +2670,7 @@ function closeQuote(btn) {
   activeQ = sib >= 0 ? sib : Math.max(0, activeQ - 1); applyQuote(quotes[activeQ]);
 }
 function onQuoteName(v) { if (!quotes[activeQ]) quotes[activeQ] = snapshotQuote(); quotes[activeQ].name = v; renderQuoteTabs(); }
-const METHOD_SHORT = { silk:"Silk", dtf:"DTF V1", v2:"V2", emb:"Emb" };
+const METHOD_SHORT = { silk:"Silk", dtf:"DTF V1", v2:"V2", emb:"Emb", blank:"Blank" };
 const methodShort = (m, src) => m === "dtf" && src === "house" ? "DTF In-house" : METHOD_SHORT[m];
 function comboIdOf(i) { const sq = quotes[i]; if (!sq || !sq.combo) return null; return quotes.filter(x => x.combo === sq.combo).length > 1 ? sq.combo : null; }
 // a name for the whole combined order: what the parts' names have in common ("Workstarz - Embroidery (Team 365)" + "(Port…)" → "Workstarz - Embroidery")
@@ -2607,6 +2709,7 @@ const FOOTERS = {
   silk:"Blank retail = cost ÷ divisor (0.50 under $3, 0.55 for $3+) + $30 supplier shipping ÷ qty<br>Print add-on = vendor rate × spots × 2 + $25 client shipping ÷ qty · rounded up to $0.10",
   dtf:"Unit price = cost ÷ divisor (0.50 under $3, 0.55 for $3+) + $30 ÷ qty + placement + extra spots + $20 ÷ qty (in-house: + $17 sheet shipping ÷ qty, min 10) · rounded to $0.10",
   v2:"Unit price = vendor tier price × 2 (÷ 0.55 when $20+) + (vendor shipping + $10 blind ship + protection) ÷ total qty · rounded to $0.10",
+  blank:"Unit price = cost ÷ divisor (0.50 under $3, 0.55 for $3+; or the fixed retail price) + supplier shipping ÷ qty + client shipping ÷ qty ($15 up to 15 pcs, $20 up to 36, $25 up to 72, $30 for 73+) · rounded up to $0.10 · min 4 pcs",
   emb:"Unit price = blank × 2 + embroidery rate × 2 per spot + (supplier shipping + client shipping) ÷ total pcs · rounded up to $0.10. Shipping is pass-through: no markup, and it's counted in your cost too.",
 };
 
@@ -2626,6 +2729,12 @@ const PRESETS = {
   sd: { label:"Cap side",         side:"side",  cx:.50, cy:.46, maxW:.24, maxH:.14 },
   cb: { label:"Cap back",         side:"back",  cx:.50, cy:.40, maxW:.22, maxH:.10 },
   bn: { label:"Upper back",       side:"back",  cx:.50, cy:.20, maxW:.16, maxH:.08 },
+  // pants (photo of the whole pants): wearer's left = right side of the photo
+  ptl: { label:"Left thigh",        side:"front", cx:.64, cy:.30, maxW:.16, maxH:.10 },
+  ptr: { label:"Right thigh",       side:"front", cx:.36, cy:.30, maxW:.16, maxH:.10 },
+  pkl: { label:"Left cargo pocket", side:"front", cx:.74, cy:.47, maxW:.11, maxH:.09 },
+  pkr: { label:"Right cargo pocket",side:"front", cx:.26, cy:.47, maxW:.11, maxH:.09 },
+  plg: { label:"Side of the leg",   side:"side",  cx:.50, cy:.55, maxW:.10, maxH:.36 },
 };
 const SIDE_PT = { front:"Frente", back:"Costas", side:"Lateral", rside:"Manga-direita" };
 const SIDE_EN = { front:"Front", back:"Back", side:"Side", rside:"Right sleeve" };
@@ -3175,7 +3284,7 @@ function getBox(it, side, img, rec) {
   if (mk.boxes[k]) return mk.boxes[k];
   if (!img || !lg) return null;
   const place = placeOf(it, side);
-  let auto = null; if (!(rec && rec.place && rec.place[place]) && !/^(cf|lf|rf|sd|cb)$/.test(place)) { try { auto = TBDAutoPlace.spot(img, place); } catch (e) {} }
+  let auto = null; if (!(rec && rec.place && rec.place[place]) && !/^(cf|lf|rf|sd|cb|ptl|ptr|pkl|pkr|plg)$/.test(place)) { try { auto = TBDAutoPlace.spot(img, place); } catch (e) {} }
   const pr = (rec && rec.place && rec.place[place]) || auto || PRESETS[place];
   const IW = img.naturalWidth, IH = img.naturalHeight, a = lg.canvas.height / lg.canvas.width;
   const wpx = Math.min(pr.maxW*IW, pr.maxH*IH / a);
@@ -3207,7 +3316,7 @@ function renderMockRows(force) {
       + '<div class="field"><label for="mkc-' + it.id + '">' + (Object.keys(colors).length ? 'Or type a new color' : 'Garment color') + '</label><input id="mkc-' + it.id + '" list="mkcl-' + it.id + '" value="' + esc(it.color||"") + '" placeholder="White" oninput="onRowColor(\'' + it.id + '\',this.value)"></div>'
       + '<datalist id="mkcl-' + it.id + '">' + Object.values(colors).map(c => '<option value="' + esc(c) + '">').join("") + '</datalist>'
       + (capItem(it) ? '' : sleeveChecksHTML(it))
-      + itemLogoHTML(it)
+      + (method === "blank" ? "" : itemLogoHTML(it))
       + '<div class="mk-views">' + sidesOf(it).map(s => '<div class="mk-view" id="mkv-' + it.id + '-' + s + '"></div>').join("") + '</div>'
       + sidePhotosHTML(it)
       + '<div class="mk-actions"><button class="mk-primary" id="mksave-' + it.id + '" onclick="saveMockup(\'' + it.id + '\')">Save PNG' + (groupOfItem(it).length > 1 ? ' (' + groupOfItem(it).length + ' colors)' : '') + '</button><button class="mk-secondary" id="mkcopy-' + it.id + '" onclick="copyMockup(\'' + it.id + '\')">Copy image</button></div>'
@@ -3268,7 +3377,7 @@ function refreshRow(it) {
 // Returns true when this side has a photo.
 function renderView(it, side) {
   const el = document.getElementById("mkv-" + it.id + "-" + side); if (!el) return false;
-  const label = (side === "side" && !capItem(it)) ? "Left sleeve" : SIDE_EN[side], only = photoOnly(it, side), opt = optView(it, side), mir = side === "rside" && (photoFor(it, side).rec || {})._mirror, capTxt = label + (mir ? " (flipped left)" : "") + (only ? " · photo only" : mk.logos.front ? " · tap to adjust" : "");
+  const label = (side === "side" && !capItem(it) && !isPants(it)) ? "Left sleeve" : SIDE_EN[side], only = photoOnly(it, side), opt = optView(it, side), mir = side === "rside" && (photoFor(it, side).rec || {})._mirror, capTxt = label + (mir ? " (flipped left)" : "") + (only ? " · photo only" : mk.logos.front ? " · tap to adjust" : "");
   const dropAttrs = ' tabindex="0" onfocus="mk.pasteTarget={kind:\'garment\',id:\'' + it.id + '\',side:\'' + side + '\'}" ondragover="event.preventDefault()" ondrop="dropGarment(event,\'' + it.id + '\',\'' + side + '\')"';
   if (!it.color || !slugPart(it.color)) {
     el.innerHTML = '<div class="mk-slot">' + label + '<br><span>Type the garment color first</span></div>';
@@ -3787,7 +3896,7 @@ async function exportBlob(id) {
     cx.drawImage(t, Math.round(x0 + (cellW - w) / 2), Math.round(gap + (cellH - h) / 2));
     if (multi) {
       cx.fillStyle = "#1A1A1A"; cx.font = "600 " + Math.round(H*0.026) + "px " + sys; cx.textAlign = "center"; cx.textBaseline = "middle";
-      cx.fillText(sideLabel(v.side, capItem(it)).toUpperCase(), x0 + cellW/2, Math.round(gap + (cellH + h) / 2) + labelH/2);
+      cx.fillText(sideLabel(v.side, capItem(it) || isPants(it)).toUpperCase(), x0 + cellW/2, Math.round(gap + (cellH + h) / 2) + labelH/2);
     }
   });
   // Footer: TBDezign logo left, style details right, disclaimer below.
@@ -3875,7 +3984,7 @@ async function exportGridBlob(list, o) {
   for (const x of list) {
     const e = x && "sq" in x && x.it ? x : { it: x, sq: null }, it = e.it;
     if (!it.color || !slugPart(it.color)) throw new Error("nocolor-" + it.code);
-    const info = runEntry(e, () => ({ sides: sidesOf(it).map(side => ({ side, rec: photoFor(it, side).rec, opt: optView(it, side), label: sideLabel(side, capItem(it)) })), multi: sidesOf(it).length > 1, q: itemQty(it), print: itemPrint(it) }));
+    const info = runEntry(e, () => ({ sides: sidesOf(it).map(side => ({ side, rec: photoFor(it, side).rec, opt: optView(it, side), label: sideLabel(side, capItem(it) || isPants(it)) })), multi: sidesOf(it).length > 1, q: itemQty(it), print: itemPrint(it) }));
     for (const sd of info.sides) {
       const img = sd.rec && await getPhotoImg(sd.rec);
       if (!img) { if (sd.opt) continue; throw new Error("missing-" + sd.side + "-" + it.code); }
