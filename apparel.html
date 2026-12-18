@@ -1187,7 +1187,7 @@ const I18N = {
         silk:"Silk Screen", dtf:"DTF Transfer · Colorido", emb:"Bordado", blank:"Sem personalização (lisa)",
         shipBlank:(a,b) => "Frete grátis · Entrega: " + a + " a " + b + " dias úteis",
         pants:{ thigh:s => "Coxa " + (s === "r" ? "direita" : "esquerda"), pocket:s => "Bolso cargo " + (s === "r" ? "direito" : "esquerdo"), pockets:"2 bolsos cargo", leg:s => "Lateral da perna " + (s === "r" ? "direita" : "esquerda") }, colors:n => n + (n === 1 ? " cor" : " cores"), metallic:"tinta metálica",
-        front:"Frente", back:"Costas", side:"Lateral", sleeve:"Manga", sleeveL:"Manga esquerda", sleeveR:"Manga direita", upperBack:"Costas (nuca)", capBack:"Atrás", place:{ lc:"peito esquerdo", cc:"centro do peito", ff:"frente inteira", mf:"centro", cf:"centro", lf:"lado esquerdo", rf:"lado direito" },
+        front:"Frente", back:"Costas", side:"Lateral", sideL:"Lateral esquerda", sideR:"Lateral direita", sleeve:"Manga", sleeveL:"Manga esquerda", sleeveR:"Manga direita", upperBack:"Costas (nuca)", capBack:"Atrás", place:{ lc:"peito esquerdo", cc:"centro do peito", ff:"frente inteira", mf:"centro", cf:"centro", lf:"lado esquerdo", rf:"lado direito" },
         extra:n => n + " extra" + (n > 1 ? "s" : "") + " (manga)",
         screens:n => n + " telas", once:"Cobrado uma única vez para o pedido todo. ",
         oneTime:n => "Taxa única para criar " + (n > 1 ? "as telas" : "a tela") + " de impressão da sua arte. ",
@@ -1202,7 +1202,7 @@ const I18N = {
         silk:"Screen print", dtf:"DTF transfer · Full color", emb:"Embroidery", blank:"Blank (no decoration)",
         shipBlank:(a,b) => "Free shipping · Delivery: " + a + "–" + b + " business days",
         pants:{ thigh:s => (s === "r" ? "Right" : "Left") + " thigh", pocket:s => (s === "r" ? "Right" : "Left") + " cargo pocket", pockets:"2 cargo pockets", leg:s => "Side of the " + (s === "r" ? "right" : "left") + " leg" }, colors:n => n + (n === 1 ? " color" : " colors"), metallic:"metallic ink",
-        front:"Front", back:"Back", side:"Side", sleeve:"Sleeve", sleeveL:"Left sleeve", sleeveR:"Right sleeve", upperBack:"Upper back", capBack:"Back", place:{ lc:"left chest", cc:"center chest", ff:"full front", mf:"center", cf:"center", lf:"left side", rf:"right side" },
+        front:"Front", back:"Back", side:"Side", sideL:"Left side", sideR:"Right side", sleeve:"Sleeve", sleeveL:"Left sleeve", sleeveR:"Right sleeve", upperBack:"Upper back", capBack:"Back", place:{ lc:"left chest", cc:"center chest", ff:"full front", mf:"center", cf:"center", lf:"left side", rf:"right side" },
         extra:n => n + " extra (sleeve" + (n > 1 ? "s" : "") + ")",
         screens:n => n + " screens", once:"Charged only once for the whole order. ",
         oneTime:n => "One-time fee to create the print screen" + (n > 1 ? "s" : "") + " for your artwork. ",
@@ -1217,7 +1217,7 @@ const I18N = {
         silk:"Serigrafía", dtf:"Transfer DTF · A todo color", emb:"Bordado", blank:"Sin personalizar (lisa)",
         shipBlank:(a,b) => "Envío gratis · Entrega: " + a + " a " + b + " días hábiles",
         pants:{ thigh:s => "Muslo " + (s === "r" ? "derecho" : "izquierdo"), pocket:s => "Bolsillo cargo " + (s === "r" ? "derecho" : "izquierdo"), pockets:"2 bolsillos cargo", leg:s => "Costado de la pierna " + (s === "r" ? "derecha" : "izquierda") }, colors:n => n + (n === 1 ? " color" : " colores"), metallic:"tinta metálica",
-        front:"Frente", back:"Espalda", side:"Lateral", sleeve:"Manga", sleeveL:"Manga izquierda", sleeveR:"Manga derecha", upperBack:"Espalda (nuca)", capBack:"Atrás", place:{ lc:"pecho izquierdo", cc:"centro del pecho", ff:"frente completo", mf:"centro", cf:"centro", lf:"lado izquierdo", rf:"lado derecho" },
+        front:"Frente", back:"Espalda", side:"Lateral", sideL:"Lateral izquierdo", sideR:"Lateral derecho", sleeve:"Manga", sleeveL:"Manga izquierda", sleeveR:"Manga derecha", upperBack:"Espalda (nuca)", capBack:"Atrás", place:{ lc:"pecho izquierdo", cc:"centro del pecho", ff:"frente completo", mf:"centro", cf:"centro", lf:"lado izquierdo", rf:"lado derecho" },
         extra:n => n + " extra" + (n > 1 ? "s" : "") + " (manga)",
         screens:n => n + " pantallas", once:"Se cobra una sola vez por todo el pedido. ",
         oneTime:n => "Cargo único para crear " + (n > 1 ? "las pantallas" : "la pantalla") + " de impresión de su arte. ",
@@ -1230,7 +1230,7 @@ const I18N = {
         disclaimer:"Mockup ilustrativo. La prueba final se envía para aprobación después de confirmar el pedido." },
 };
 function T() { return I18N[quoteLang] || I18N.pt; }
-function sideLabel(side, cap) { const L = T(); return side === "back" ? (cap ? L.capBack : L.back) : side === "side" ? (cap ? L.side : L.sleeveL) : side === "rside" ? L.sleeveR : L.front; }
+function sideLabel(side, cap, pants) { const L = T(); return side === "back" ? (cap ? L.capBack : L.back) : side === "side" ? (pants ? L.sideL : cap ? L.side : L.sleeveL) : side === "rside" ? (pants ? L.sideR : L.sleeveR) : L.front; }
 function setQuoteLang(l) { quoteLang = l; renderQuote(); renderMockRows(true); }
 // Product descriptions: your EN/ES text wins; otherwise common phrases are translated.
 const DESC_PHRASES = [
@@ -1311,12 +1311,13 @@ function pantsText(it) {
   if (o.leg) parts.push(P.leg(o.leg));
   return parts.join(" + ") || "—";
 }
-// Mockup: the front photo shows the thigh (or the pocket when there's no thigh logo); the side photo shows the leg.
+// Mockup: the front photo shows the thigh; the side photos show the cargo pocket (left side / right side photo)
+// and the side of the leg. A pocket and the leg on the same side share that photo (the pocket's spot is shown).
 function pantsViews(it) {
-  const o = pantsOf(it), v = [];
+  const o = pantsOf(it), v = [], pk = sd => o.pockets === 2 || (o.pockets === 1 && o.pocketSide === sd);
   if (o.thigh) v.push(["front", o.thigh === "r" ? "ptr" : "ptl"]);
-  else if (o.pockets) v.push(["front", o.pockets === 1 && o.pocketSide === "r" ? "pkr" : "pkl"]);
-  if (o.leg) v.push(["side", "plg"]);
+  if (pk("l") || o.leg === "l") v.push(["side", pk("l") ? "pks" : "plg"]);
+  if (pk("r") || o.leg === "r") v.push(["rside", pk("r") ? "pks" : "plg"]);
   if (!v.length) v.push(["front", "none"]);
   return v;
 }
@@ -2741,8 +2742,7 @@ const PRESETS = {
   // pants (photo of the whole pants): wearer's left = right side of the photo
   ptl: { label:"Left thigh",        side:"front", cx:.64, cy:.30, maxW:.16, maxH:.10 },
   ptr: { label:"Right thigh",       side:"front", cx:.36, cy:.30, maxW:.16, maxH:.10 },
-  pkl: { label:"Left cargo pocket", side:"front", cx:.74, cy:.47, maxW:.11, maxH:.09 },
-  pkr: { label:"Right cargo pocket",side:"front", cx:.26, cy:.47, maxW:.11, maxH:.09 },
+  pks: { label:"Cargo pocket",      side:"side",  cx:.50, cy:.46, maxW:.16, maxH:.10 },
   plg: { label:"Side of the leg",   side:"side",  cx:.50, cy:.55, maxW:.10, maxH:.36 },
 };
 const SIDE_PT = { front:"Frente", back:"Costas", side:"Lateral", rside:"Manga-direita" };
@@ -3293,7 +3293,7 @@ function getBox(it, side, img, rec) {
   if (mk.boxes[k]) return mk.boxes[k];
   if (!img || !lg) return null;
   const place = placeOf(it, side);
-  let auto = null; if (!(rec && rec.place && rec.place[place]) && !/^(cf|lf|rf|sd|cb|ptl|ptr|pkl|pkr|plg)$/.test(place)) { try { auto = TBDAutoPlace.spot(img, place); } catch (e) {} }
+  let auto = null; if (!(rec && rec.place && rec.place[place]) && !/^(cf|lf|rf|sd|cb|ptl|ptr|pks|plg)$/.test(place)) { try { auto = TBDAutoPlace.spot(img, place); } catch (e) {} }
   const pr = (rec && rec.place && rec.place[place]) || auto || PRESETS[place];
   const IW = img.naturalWidth, IH = img.naturalHeight, a = lg.canvas.height / lg.canvas.width;
   const wpx = Math.min(pr.maxW*IW, pr.maxH*IH / a);
@@ -3340,11 +3340,12 @@ function renderMockRows(force) {
 // Photos saved for this style + color (front, back, side). Add the others now so they're ready for future orders.
 function sidePhotosHTML(it) {
   if (!it.color || !slugPart(it.color)) return '';
-  return '<div class="mk-sides"><span>Photos for ' + esc(colorName(it)) + ':</span>' + ["front", "back", "side"].map(sd => {
+  const pants = isPants(it), nm = sd => pants && sd === "side" ? "Left side" : pants && sd === "rside" ? "Right side" : SIDE_EN[sd];
+  return '<div class="mk-sides"><span>Photos for ' + esc(colorName(it)) + ':</span>' + (pants ? ["front", "back", "side", "rside"] : ["front", "back", "side"]).map(sd => {
     const rec = photoFor(it, sd).rec;
-    return rec ? '<span class="sd" title="Saved"><img src="' + esc(photoSrc(rec)) + '" alt="">' + SIDE_EN[sd] + ' ✓'
+    return rec ? '<span class="sd" title="Saved"><img src="' + esc(photoSrc(rec)) + '" alt="">' + nm(sd) + ' ✓'
         + (photoLib[photoKey(it.code, it.color, sd)] ? '<button type="button" class="pic-x" title="Remove this photo" onclick="removePhoto(\'' + photoKey(it.code, it.color, sd) + '\', this)">×</button>' : '') + '</span>'
-      : '<button class="sd" onclick="pickGarment(\'' + it.id + '\',\'' + sd + '\')">+ ' + SIDE_EN[sd] + ' photo</button>';
+      : '<button class="sd" onclick="pickGarment(\'' + it.id + '\',\'' + sd + '\')">+ ' + nm(sd) + ' photo</button>';
   }).join("") + '</div>';
 }
 // Saved colors for this style, as buttons with a small photo, so nobody has to remember the names.
@@ -3386,7 +3387,7 @@ function refreshRow(it) {
 // Returns true when this side has a photo.
 function renderView(it, side) {
   const el = document.getElementById("mkv-" + it.id + "-" + side); if (!el) return false;
-  const label = (side === "side" && !capItem(it) && !isPants(it)) ? "Left sleeve" : SIDE_EN[side], only = photoOnly(it, side), opt = optView(it, side), mir = side === "rside" && (photoFor(it, side).rec || {})._mirror, capTxt = label + (mir ? " (flipped left)" : "") + (only ? " · photo only" : mk.logos.front ? " · tap to adjust" : "");
+  const label = isPants(it) && side === "side" ? "Left side" : isPants(it) && side === "rside" ? "Right side" : (side === "side" && !capItem(it)) ? "Left sleeve" : SIDE_EN[side], only = photoOnly(it, side), opt = optView(it, side), mir = side === "rside" && (photoFor(it, side).rec || {})._mirror, capTxt = label + (mir ? " (flipped left)" : "") + (only ? " · photo only" : mk.logos.front ? " · tap to adjust" : "");
   const dropAttrs = ' tabindex="0" onfocus="mk.pasteTarget={kind:\'garment\',id:\'' + it.id + '\',side:\'' + side + '\'}" ondragover="event.preventDefault()" ondrop="dropGarment(event,\'' + it.id + '\',\'' + side + '\')"';
   if (!it.color || !slugPart(it.color)) {
     el.innerHTML = '<div class="mk-slot">' + label + '<br><span>Type the garment color first</span></div>';
@@ -3905,7 +3906,7 @@ async function exportBlob(id) {
     cx.drawImage(t, Math.round(x0 + (cellW - w) / 2), Math.round(gap + (cellH - h) / 2));
     if (multi) {
       cx.fillStyle = "#1A1A1A"; cx.font = "600 " + Math.round(H*0.026) + "px " + sys; cx.textAlign = "center"; cx.textBaseline = "middle";
-      cx.fillText(sideLabel(v.side, capItem(it) || isPants(it)).toUpperCase(), x0 + cellW/2, Math.round(gap + (cellH + h) / 2) + labelH/2);
+      cx.fillText(sideLabel(v.side, capItem(it), isPants(it)).toUpperCase(), x0 + cellW/2, Math.round(gap + (cellH + h) / 2) + labelH/2);
     }
   });
   // Footer: TBDezign logo left, style details right, disclaimer below.
@@ -3993,7 +3994,7 @@ async function exportGridBlob(list, o) {
   for (const x of list) {
     const e = x && "sq" in x && x.it ? x : { it: x, sq: null }, it = e.it;
     if (!it.color || !slugPart(it.color)) throw new Error("nocolor-" + it.code);
-    const info = runEntry(e, () => ({ sides: sidesOf(it).map(side => ({ side, rec: photoFor(it, side).rec, opt: optView(it, side), label: sideLabel(side, capItem(it) || isPants(it)) })), multi: sidesOf(it).length > 1, q: itemQty(it), print: itemPrint(it) }));
+    const info = runEntry(e, () => ({ sides: sidesOf(it).map(side => ({ side, rec: photoFor(it, side).rec, opt: optView(it, side), label: sideLabel(side, capItem(it), isPants(it)) })), multi: sidesOf(it).length > 1, q: itemQty(it), print: itemPrint(it) }));
     for (const sd of info.sides) {
       const img = sd.rec && await getPhotoImg(sd.rec);
       if (!img) { if (sd.opt) continue; throw new Error("missing-" + sd.side + "-" + it.code); }
