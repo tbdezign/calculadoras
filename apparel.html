@@ -3377,12 +3377,14 @@ function onRowColor(id, v) {
   clearTimeout(colorTimer); colorTimer = setTimeout(() => { refreshRow(it); renderEditor(); }, 250);
 }
 function clearBoxesFor(id) { Object.keys(mk.boxes).forEach(k => { if (k.startsWith(id + "|")) delete mk.boxes[k]; }); }
+// Blank (no decoration) mockups are just the garment photos: no client logo needed
+function needLogo() { return method !== "blank" && !mk.logos.front; }
 function refreshViews() { if (!document.getElementById("mkRows")) return; mockItems().forEach(refreshRow); }
 function refreshRow(it) {
   let ready = true;
   sidesOf(it).forEach(side => { if (!renderView(it, side) && !optView(it, side)) ready = false; });
   const s = document.getElementById("mksave-" + it.id), c = document.getElementById("mkcopy-" + it.id);
-  if (s) s.disabled = !ready || !mk.logos.front; if (c) c.disabled = !ready || !mk.logos.front;
+  if (s) s.disabled = !ready || needLogo(); if (c) c.disabled = !ready || needLogo();
 }
 // Returns true when this side has a photo.
 function renderView(it, side) {
@@ -3683,7 +3685,7 @@ async function handleGarmentFile(file, id, side) {
 // ── editor (large view for adjusting one style + side) ──
 function openEditor(id, side) {
   const oi = itemById(id); if (oi && photoOnly(oi, side)) return;
-  if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
+  if (needLogo()) { mkMsg("Add the client logo first.", true); return; }
   mk.edit = { id, side }; refreshViews(); renderEditor();
   document.getElementById("mkEditor").scrollIntoView({ behavior:"smooth", block:"nearest" });
 }
@@ -3942,7 +3944,7 @@ function exportError(e) {
   return null;
 }
 async function saveMockup(id) {
-  if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
+  if (needLogo()) { mkMsg("Add the client logo first.", true); return; }
   let blob;
   try { blob = await exportBlob(id); } catch (e) { mkMsg(exportError(e) || "Couldn't build the image.", true); return; }
   if (!mkDownloads) {
@@ -4048,7 +4050,7 @@ function orderImageError(e) {
   return null;
 }
 async function saveOrderImage(key) {
-  if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
+  if (needLogo()) { mkMsg("Add the client logo first.", true); return; }
   let blob; try { blob = await exportOrderBlob(key); } catch (e) { mkMsg(orderImageError(e) || "Couldn't build the image.", true); return; }
   const name = "pedido-" + (slugPart((quotes[activeQ] && quotes[activeQ].name) || "") || "mockup") + (inCombo() && key ? "-" + key : "") + ".png";
   try {
@@ -4058,7 +4060,7 @@ async function saveOrderImage(key) {
   } catch (e) { if (e && e.code === "declined") { mkMsg(""); return; } mkMsg("Couldn't save the file. Try Copy order image instead.", true); }
 }
 async function copyOrderImage(key) {
-  if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
+  if (needLogo()) { mkMsg("Add the client logo first.", true); return; }
   const groups = orderImageGroups(), grp = groups.find(g => g.key === key) || groups[0], ents = grp ? grp.entries : [];
   const noColor = ents.find(e => !e.it.color || !slugPart(e.it.color));
   const bad = !ents.length ? "noqty" : noColor ? "nocolor-" + noColor.it.code : null;
@@ -4071,7 +4073,7 @@ async function copyOrderImage(key) {
 
 // Saves every style's mockup one after another (skips styles still missing a color or photo).
 async function saveAllMockups() {
-  if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
+  if (needLogo()) { mkMsg("Add the client logo first.", true); return; }
   const list = styleGroups(mockItems()).map(g => g.find(c => c.color && slugPart(c.color)) || g[0]), ready = list.filter(it => it.color && slugPart(it.color) && !missingSide(it.id));
   if (!ready.length) { mkMsg("Each style needs its garment color and photo before it can be saved.", true); return; }
   let saved = 0;
@@ -4087,7 +4089,7 @@ async function saveAllMockups() {
   mkMsg(saved + (saved === 1 ? " mockup saved." : " mockups saved.") + (skipped ? " " + skipped + " style" + (skipped > 1 ? "s" : "") + " still need a color or photo." : ""), !!skipped && !saved);
 }
 async function copyMockup(id) {
-  if (!mk.logos.front) { mkMsg("Add the client logo first.", true); return; }
+  if (needLogo()) { mkMsg("Add the client logo first.", true); return; }
   const miss = missingSide(id); if (miss) { mkMsg("Add the " + SIDE_EN[miss].toLowerCase() + " photo for this style first.", true); return; }
   try {
     await navigator.clipboard.write([new ClipboardItem({ "image/png": exportBlob(id) })]);
