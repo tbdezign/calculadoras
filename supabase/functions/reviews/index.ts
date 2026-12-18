@@ -26,6 +26,8 @@ const list = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => c
 const isUuid = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const TAGS = ["Print quality", "Color match", "Fit & comfort", "Arrived on time", "Easy to order"];
+// "What stood out?" chips: "Fit & comfort" only makes sense for apparel
+const tagsFor = (flow: string) => flow === "workwear" ? TAGS : TAGS.filter((t) => t !== "Fit & comfort");
 
 async function db(path: string, init: RequestInit = {}) {
   const r = await fetch(`${SB_URL}/rest/v1/${path}`, { ...init, headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers || {}) } });
@@ -107,14 +109,14 @@ function summarize(rows: any[]) {
 }
 
 // order tags on the product page, from the options the client chose (max 3):
-// 1 artwork / decoration (highlighted), 2 material / paper / finish, 3 size or color, 4 quantity.
+// 1 artwork / decoration (highlighted), 3 size, 4 quantity.
 // Only options with more than one choice: variant options with 1 value are dropped, and so is an option every order of that product chose the same way.
 // File uploads, notes and other free text never get here (the cron leaves them out) and unknown option names are skipped.
+// order tags under a review: what kind of design, the size and the quantity (material, finish, sides etc. stay out)
 function optGroup(k: string) {
   if (/artwork|design|decoration|imprint|embroider/i.test(k)) return 1;
-  if (/material|paper|stock|finish|coating|lamination|thickness|fabric/i.test(k)) return 2;
-  if (/size|colou?r|shape|sides|printing/i.test(k)) return 3;
-  if (/quantity|qty|bundle|pack/i.test(k)) return 4;
+  if (/size|shape|dimension/i.test(k)) return 3;
+  if (/quantity|qty|bundle|pack|^items?$/i.test(k)) return 4;
   return 0;
 }
 function cleanVal(g: number, v: string) {
@@ -128,7 +130,7 @@ function orderTags(opts: any[], same: Set<string>) {
   for (const o of Array.isArray(opts) ? opts : []) {
     const g = optGroup(String(o.k || "")), v = cleanVal(g, o.v);
     if (!g || !v || o.n === 1 || same.has(o.k)) continue;
-    if (g === 3 && out.some((x) => x.g === 3)) continue;   // size OR color, not both
+    if (out.some((x) => x.g === g)) continue;   // one of each: design, size, quantity
     out.push({ t: v, g });
   }
   return out.sort((a, b) => a.g - b.g).slice(0, 3).map((x) => ({ t: x.t, hi: x.g === 1 }));
@@ -155,7 +157,7 @@ Deno.serve(async (req) => {
       const done = await db(`reviews?request_token=eq.${token}&select=line_item_id`);
       const doneIds = new Set(done.map((d: any) => d.line_item_id));
       const items = (rq.items || []).filter((i: any) => !doneIds.has(i.line_item_id));
-      return json({ order_name: rq.order_name, first_name: rq.first_name, display_as: maskName(rq.first_name), flow: rq.flow, items, reviewed: doneIds.size, tags: TAGS });
+      return json({ order_name: rq.order_name, first_name: rq.first_name, display_as: maskName(rq.first_name), flow: rq.flow, items, reviewed: doneIds.size, tags: tagsFor(rq.flow) });
     }
 
     // one-click Publish / Reject from the studio email
