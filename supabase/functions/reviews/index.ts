@@ -125,14 +125,17 @@ function cleanVal(g: number, v: string) {
   if (g === 4 && /^[\d,]+$/.test(s)) s = Number(s.replace(/,/g, "")).toLocaleString("en-US") + " pcs";
   return s;
 }
-function orderTags(opts: any[], same: Set<string>) {
+function orderTags(opts: any[], same: Set<string>, qty = 1) {
   const out: { t: string; g: number }[] = [];
   for (const o of Array.isArray(opts) ? opts : []) {
     const g = optGroup(String(o.k || "")), v = cleanVal(g, o.v);
     if (!g || !v || o.n === 1 || same.has(o.k)) continue;
     if (out.some((x) => x.g === g)) continue;   // one of each: design, size, quantity
+    // the quantity option is per line item: "2 pcs" bought twice = 4 pcs
+    if (g === 4) { const n = Number((v.match(/^[\d,]+/) || [""])[0].replace(/,/g, "")); if (n) { out.push({ t: (n * Math.max(1, qty)).toLocaleString("en-US") + " pcs", g }); continue; } }
     out.push({ t: v, g });
   }
+  if (qty > 1 && !out.some((x) => x.g === 4)) out.push({ t: qty.toLocaleString("en-US") + " pcs", g: 4 });
   return out.sort((a, b) => a.g - b.g).slice(0, 3).map((x) => ({ t: x.t, hi: x.g === 1 }));
 }
 // options every order of this product chose the same way (needs at least 2 orders)
@@ -194,7 +197,7 @@ Deno.serve(async (req) => {
         return json({ styles: out, all: (({ avg, count }) => ({ avg, count }))(summarize(rows)) }, 200, "public, max-age=300");
       }
       const same = handle && flow === "products" ? await sameEverywhere(handle) : new Set<string>();
-      return json({ summary: summarize(rows), reviews: rows.slice(0, 300).map(({ options, ...r }: any) => ({ ...r, display_name: maskName(r.display_name), order_tags: orderTags(options, same) })) }, 200, "public, max-age=120");
+      return json({ summary: summarize(rows), reviews: rows.slice(0, 300).map(({ options, ...r }: any) => ({ ...r, display_name: maskName(r.display_name), order_tags: orderTags(options, same, Number(r.qty) || 1) })) }, 200, "public, max-age=120");
     }
 
     if (req.method === "POST") {
