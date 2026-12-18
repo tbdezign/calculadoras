@@ -80,7 +80,7 @@ const isWW = (h: string) => h.startsWith("ww-") && h !== "ww-setup" && !h.starts
 // every shipped product, calculator print products included. Not: setup fee, digital / design services.
 function reviewable(li: any, all: boolean) {
   const h = li.product?.handle || "";
-  if (!h || h === "ww-setup" || h === "ww-print") return false;
+  if (!h || h === "ww-setup" || h === "ww-print" || /artwork-design/.test(h)) return false;
   if (isWW(h)) return true;
   return all && li.requiresShipping !== false;
 }
@@ -132,6 +132,9 @@ async function sync(all = false, allSince = 0) {
           ],
         };
       });
+      // design bought as its own line ("Artwork Design"): show it on the print items' reviews as "Full Artwork Design"
+      if (o.lineItems.nodes.some((li: any) => /artwork design/i.test(li.title || "") && (!li.product || /artwork-design/.test(li.product.handle || ""))))
+        for (const it of items) if (!isWW(it.product_handle) && !(it.options || []).some((x: any) => /artwork|design/i.test(x.k))) it.options.push({ k: "Artwork Design", v: "Full Artwork Design", n: 0 });
       const kept = items.filter((it: any) => isWW(it.product_handle) || !lineDelivered[it.line_item_id] || lineDelivered[it.line_item_id] >= allSince);
       items.length = 0; items.push(...kept);
       if (!items.length) continue;
