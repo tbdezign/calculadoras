@@ -3971,7 +3971,11 @@ function orderImageGroups() {
     run(() => { const m = method, grp = g[m] || (g[m] = { key: m, label: methodLabel(), ui: METHODS[m].label, entries: [] });
       orderImageItems().forEach(it => grp.entries.push({ it, sq })); });
   });
-  return METHOD_KEY_ORDER.map(k => g[k]).filter(x => x && x.entries.length);
+  const out = METHOD_KEY_ORDER.map(k => g[k]).filter(x => x && x.entries.length);
+  // Blank pieces (no decoration) ride along in the first decoration's picture, each with its own caption line;
+  // a combined order that is only blank gets its own picture.
+  if (g.blank && g.blank.entries.length) { if (out.length) out[0].entries.push(...g.blank.entries); else out.push(g.blank); }
+  return out;
 }
 function finalImageHTML() {
   const groups = orderImageGroups(), multi = groups.length > 1, combo = inCombo();
