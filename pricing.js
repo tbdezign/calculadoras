@@ -10,7 +10,10 @@
 
   // Rates and fixed amounts. (Later these can be edited from the database without touching code.)
   const CONFIG = {
-    freeShipMin: 200,   // blanks from one supplier at this amount or more ship free
+    freeShipMin: 200,
+    // Client shipping (one delivery to the client), by the order's total pieces: [from qty, amount]. Split over the pieces.
+    // Used by every method (Silk, DTF, Embroidery, Blank) unless a fixed amount is passed (combined orders, typed amount).
+    clientShip: [[1, 15], [16, 20], [37, 25], [73, 30]],   // blanks from one supplier at this amount or more ship free
     // Supplier shipping by supplier (key = supplierKey of the product's Vendor). Suppliers not listed use the method's default ($30).
     supplierShip: { shirtspace: 15, shirtsbargain: 20 },
     silk: {
@@ -26,7 +29,7 @@
         [5000, {1: 0.30, 2: 0.40, 3: 0.60, 4: 0.80, 5: 1.00, 6: 1.20}],
       ],
       mins:  { 1: 24, 2: 24, 3: 36, 4: 48, 5: 60, 6: 72 },  // vendor minimum per color count
-      screen: 15, shipIn: 30, shipOut: 25,
+      screen: 15, shipIn: 30, shipOut: null,   // shipOut null = client shipping table (CONFIG.clientShip)
       flash: 0.20,     // vendor: one flash per spot on dark shirts (underbase), per piece
       metallic: 0.15,  // vendor: metallic ink, per piece (not per spot)
       minPieces: 10, tiers: [10, 15, 20, 25], days: [7, 12],
@@ -40,7 +43,7 @@
         lc_fb:      { vendorCost: 10.5, retail: 20 },
       },
       extra: { small: { vendorCost: 3.5, retail: 8 }, large: { vendorCost: 7, retail: 15 } },  // small = up to 4x4 in
-      shipIn: 30, shipOut: 20,
+      shipIn: 30, shipOut: null,   // null = client shipping table
       minPieces: 4, tiers: [4, 8, 16, 32], days: [7, 12],
     },
     emb: {
@@ -49,7 +52,7 @@
       table: [[1, 7.90, 1.70, 3.95, 0.85], [25, 7.40, 1.50, 3.70, 0.75], [73, 6.90, 1.40, 3.45, 0.70], [145, 6.40, 1.30, 3.20, 0.65],
               [251, 5.90, 1.20, 2.95, 0.60], [500, 5.40, 1.10, 2.70, 0.55], [1000, 3.70, 0.60, 1.85, 0.30]],
       stitchesIncluded: 9000, vendorStitchesIncluded: 7000,
-      digCost: 5, digRetail: 20, suppShip: 30, clientShip: 25,
+      digCost: 5, digRetail: 20, suppShip: 30, clientShip: null,   // null = client shipping table
       minPieces: 6, tiers: [6, 12, 24, 48], days: [7, 10],
     },
     // DTF made in-house (own heat press, since Nov 2026). Same formula as DTF Vendor 1, own rates.
@@ -80,7 +83,6 @@
     // ÷ pieces + client shipping ÷ pieces. Client shipping by the order's total pieces: [from qty, amount].
     blank: {
       shipIn: 30,
-      clientShip: [[1, 15], [16, 20], [37, 25], [73, 30]],
       minPieces: 4, tiers: [4, 8, 16, 32], days: [3, 7],
     },
     // Pants: logo spots and their size (small = up to 4×4 in, large = bigger). Silk Screen counts each one as a spot,
@@ -114,13 +116,15 @@
     const fixed = +a.retail > 0;   // fixed retail price for the blank (expensive styles), instead of cost ÷ divisor
     const blankRetail = ceil10((fixed ? +a.retail : a.blankCost / divisor) + shipIn / shipQty);
     const printCostVendor = tq < minQ ? (vendorPiece * minQ) / tq : vendorPiece;
-    const printAddon = ceil10(printCostVendor * 2 + S.shipOut / tq);
+    const shipOut = S.shipOut != null ? S.shipOut : clientShipFor(tq, cfg);
+    const printAddon = ceil10(printCostVendor * 2 + shipOut / tq);
     const perPiece = blankRetail + printAddon;
-    const unitCost = a.blankCost + shipIn / shipQty + printCostVendor + S.shipOut / tq;
-    return { perPiece, unitCost, divisor, shipQty, shipIn, blankRetail, printAddon, rate, flash, metallic, fixed };
+    const unitCost = a.blankCost + shipIn / shipQty + printCostVendor + shipOut / tq;
+    return { perPiece, unitCost, divisor, shipQty, shipIn, shipOut, blankRetail, printAddon, rate, flash, metallic, fixed };
   }
   // ── Blank (no decoration): blank retail + supplier shipping ÷ that supplier's pieces + client shipping ÷ pieces
-  function blankClientShip(tq, cfg) { const T = (cfg || CONFIG).blank.clientShip; let a = T[0][1]; T.forEach(r => { if (tq >= r[0]) a = r[1]; }); return a; }
+  function clientShipFor(tq, cfg) { const T = (cfg || CONFIG).clientShip || CONFIG.clientShip; let a = T[0][1]; T.forEach(r => { if (tq >= r[0]) a = r[1]; }); return a; }
+  const blankClientShip = clientShipFor;
   function blank(a, cfg) {
     const B = (cfg || CONFIG).blank;
     const tq = a.tq, shipQty = a.shipQty || tq, shipIn = a.shipIn == null ? B.shipIn : a.shipIn;
@@ -154,10 +158,11 @@
     const fixed = +a.retail > 0;
     const blankRetail = (fixed ? +a.retail : a.cost / divisor) + shipIn / shipQty;
     const sheet = (D.sheetShip || 0) / Math.max(tq, D.sheetMinQty || 1);
-    const printAddon = a.pl.retail + exRetail + D.shipOut / tq + sheet;
+    const shipOut = D.shipOut != null ? D.shipOut : clientShipFor(tq, cfg);
+    const printAddon = a.pl.retail + exRetail + shipOut / tq + sheet;
     const totalRetail = round10(blankRetail + printAddon);
-    const totalCost = a.cost + a.pl.vendorCost + exCost + shipIn / shipQty + D.shipOut / tq + sheet;
-    return { perPiece: totalRetail, unitCost: totalCost, divisor, shipQty, shipIn, fixed };
+    const totalCost = a.cost + a.pl.vendorCost + exCost + shipIn / shipQty + shipOut / tq + sheet;
+    return { perPiece: totalRetail, unitCost: totalCost, divisor, shipQty, shipIn, shipOut, fixed };
   }
 
   // ── Embroidery: blank × 2 + rate × 2 per spot + (supplier + client shipping) ÷ pieces; shipping is pass-through
@@ -175,12 +180,12 @@
     const E = (cfg || CONFIG).emb;
     const spots = 1 + (a.extra || 0), d = embDeco(a.tq, a.stitches, cfg);
     const deco = d.main + d.base * (spots - 1), decoCost = d.costMain + d.costBase * (spots - 1);
-    const suppShip = a.suppShip == null ? E.suppShip : a.suppShip, clientShip = a.clientShip == null ? E.clientShip : a.clientShip;
+    const suppShip = a.suppShip == null ? E.suppShip : a.suppShip, clientShip = a.clientShip != null ? a.clientShip : E.clientShip != null ? E.clientShip : clientShipFor(a.tq, cfg);
     const ship = (suppShip + clientShip) / a.tq;
     const fixed = +a.retail > 0;
     const rp = ceil10((fixed ? +a.retail : a.blank * 2) + deco + ship);
     const cp = a.blank + decoCost + ship;
-    return { perPiece: rp, unitCost: cp, deco, fixed };
+    return { perPiece: rp, unitCost: cp, deco, fixed, clientShip };
   }
 
   // config for DTF made in-house: the DTF block with the in-house rates on top
@@ -394,7 +399,7 @@
     return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, blank, blankClientShip, pantsSpotList, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
+  const api = { CONFIG, blank, blankClientShip, clientShipFor, pantsSpotList, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
