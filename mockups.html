@@ -379,6 +379,17 @@
       build: buildHFrame,
       check: { dpi: [150, 100], safe: 0.5, minIn: 0.75 }, names: { pt: 'Placa com moldura H', es: 'Letrero con marco H' }
     },
+    acrylic: {
+      name: 'Acrylic Sign', sub: '36″ × 24″ · standoffs',
+      sizes: [{ id: '36x24', w: 36, h: 24, label: '36″ × 24″' }],
+      sides: ['front'], bleed: 0, dimsDef: true,
+      styles: [['flat', 'Flat'], ['angled', 'Angled'], ['3d', '3D']],
+      opts: [],
+      scene: 'wall', note: 'Clear acrylic · transparent areas of the artwork stay clear',
+      radius: () => 0,
+      build: buildAcrylic,
+      check: { dpi: [150, 100], safe: 2, minIn: 0.75 }, names: { pt: 'Placa de acrílico', es: 'Letrero de acrílico' }
+    },
     banner: {
       name: 'Vinyl Banner', sub: '2×4 ft to 4×10 ft',
       sizes: [
@@ -413,7 +424,7 @@
       check: { dpi: [120, 60], safe: 0, minIn: 0.5 }, names: { pt: 'Letras e adesivos de vinil', es: 'Letras y calcomanías de vinil' }
     }
   };
-  const ORDER = ['card', 'flyer', 'letterhead', 'doorhanger', 'magnet', 'yard', 'hframe', 'banner', 'decal'];
+  const ORDER = ['card', 'flyer', 'letterhead', 'doorhanger', 'magnet', 'yard', 'hframe', 'acrylic', 'banner', 'decal'];
 
   // ---------- State (one per material, kept while switching) ----------
   const ST = {}, ART = {}, VER = {};
@@ -632,6 +643,38 @@
     pts.forEach(([gx, gy]) => grommet(px, gx, gy, 0.55, 0.28, ppi));
     x.drawImage(pn, 0, 0);
     return { c, art: { x: 0, y: 0, w: pn.width, h: pn.height } };
+  }
+
+  // Acrylic sign: the artwork printed under a clear acrylic panel (photo of the glass, edges and standoffs on top)
+  const ACR = { img: null, srcIn: 36, corner: 200 };   // photo = the 36″ glass edge to edge; corner slice in photo px
+  (() => { const i = new Image(); i.onload = () => { ACR.img = i; itemCache.clear(); render(); }; i.src = 'assets/acrylic-36x24.png'; })();
+  function drawGlass(x, W, H, ppi) {
+    const im = ACR.img;
+    if (!im) {                                           // photo still loading: simple glass edge
+      x.save(); x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(0, 0, W, H);
+      x.strokeStyle = 'rgba(90,150,145,0.55)'; x.lineWidth = Math.max(2, ppi * 0.12); x.strokeRect(0, 0, W, H); x.restore();
+      return;
+    }
+    const sw = im.naturalWidth, sh = im.naturalHeight, k = W / sw;           // corners keep the photo's scale
+    const cs = Math.min(ACR.corner, sw / 2 - 1, sh / 2 - 1), cd = cs * k;
+    const sx = [0, cs, sw - cs, sw], sy = [0, cs, sh - cs, sh];
+    const dx = [0, cd, W - cd, W], dy = [0, cd, H - cd, H];
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const w = dx[c + 1] - dx[c], h = dy[r + 1] - dy[r];
+      if (w > 0 && h > 0) x.drawImage(im, sx[c], sy[r], sx[c + 1] - sx[c], sy[r + 1] - sy[r], dx[c], dy[r], w, h);
+    }
+  }
+  function buildAcrylic(p, s, side, ppi) {
+    const d = dims(p, s), W = Math.max(2, Math.round(d.w * ppi)), H = Math.max(2, Math.round(d.h * ppi));
+    const c = mk(W, H), x = c.getContext('2d'), img = ART[cur][side];
+    // printed artwork (no white stock: transparent parts of the art stay clear)
+    const a = mk(W, H), ax = a.getContext('2d');
+    if (img) { drawArt(p, s, ax, img, W, H, d); if (s.cmyk) applyCMYK(ax, W, H); }
+    else { drawPlaceholder(ax, W, H, 'Acrylic'); ax.globalCompositeOperation = 'destination-in'; ax.fillStyle = 'rgba(0,0,0,0.85)'; ax.fillRect(0, 0, W, H); }
+    x.drawImage(a, 0, 0);
+    drawGlass(x, W, H, ppi);
+    return { c, art: { x: 0, y: 0, w: W, h: H } };
   }
 
   // H-frame: metal frame with sign slot, rider slot, posts and feet
