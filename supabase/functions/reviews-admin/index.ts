@@ -68,6 +68,38 @@ async function officialHandle(title: string) {
   return p ? p.handle : "";
 }
 
+// one review per style: lines of the same product (e.g. one polo in 3 colors, or 2 posters) become one item.
+// Workwear: colors / methods / locations joined, quantities added. Print: options kept only where every line agrees, total pieces as "Quantity".
+const QTY_K = /quantity|qty|bundle|pack|^items?$/i;
+function pieces(it: any) {
+  const o = (it.options || []).find((x: any) => QTY_K.test(String(x.k)));
+  const n = o ? Number((String(o.v).match(/[\d,]+/) || [""])[0].replace(/,/g, "")) : 0;
+  return (n || 1) * (Number(it.qty) || 1);
+}
+function mergeSame(items: any[]) {
+  const out: any[] = [], by: Record<string, any> = {};
+  for (const it of items) {
+    const m = by[it.product_handle];
+    if (!m) { by[it.product_handle] = { ...it, _all: [it] }; out.push(by[it.product_handle]); } else m._all.push(it);
+  }
+  for (const m of out) {
+    const all = m._all; delete m._all;
+    if (all.length < 2) continue;
+    m.line_item_ids = all.map((i: any) => i.line_item_id);
+    const uniq = (f: (i: any) => string) => [...new Set(all.map(f).filter(Boolean))];
+    if (isWW(m.product_handle)) {
+      m.color = uniq((i) => i.color).join(", "); m.method = uniq((i) => i.method).join(" / "); m.location = uniq((i) => i.location).join(" / ");
+      m.qty = all.reduce((s: number, i: any) => s + (Number(i.qty) || 0), 0);
+    } else {
+      const total = all.reduce((s: number, i: any) => s + pieces(i), 0);
+      m.options = (m.options || []).filter((o: any) => !QTY_K.test(String(o.k)) && all.every((i: any) => (i.options || []).some((x: any) => x.k === o.k && x.v === o.v)));
+      m.options.push({ k: "Quantity", v: total + " pcs", n: 0 });
+      m.qty = 1;
+    }
+  }
+  return out;
+}
+
 const ORDER = `query($q:String!){ orders(first:1, query:$q){ nodes{ id name email shippingAddress{ firstName } billingAddress{ firstName }
   fulfillments(first:10){ displayStatus deliveredAt }
   lineItems(first:50){ nodes{ id title variantTitle quantity requiresShipping image{ url(transform:{maxWidth:200}) } variant{ selectedOptions{ name value } } product{ handle options{ name optionValues{ name } } } customAttributes{ key value } } } } } }`;
@@ -121,14 +153,15 @@ Deno.serve(async (req) => {
     if (!items.length) return json({ error: `O pedido #${num} não tem itens para avaliar (só serviços/taxas).` }, 400);
     for (const it of items) if (it.product_handle.startsWith("ww-print-")) { const h = await officialHandle(it.style); if (h) { it.print_handle = it.product_handle; it.product_handle = h; } }
 
-    const flow = items.every((it) => isWW(it.product_handle)) ? "workwear" : "products";
+    const merged = mergeSame(items);
+    const flow = merged.every((it) => isWW(it.product_handle)) ? "workwear" : "products";
     const existing = await db(`review_requests?shopify_order_id=eq.${encodeURIComponent(o.id)}&flow=eq.${flow}&select=token,order_name,first_name,flow`);
     if (existing.length) return json({ ...existing[0], existed: true });
 
     const delivered = (o.fulfillments || []).filter((f: any) => f.displayStatus === "DELIVERED" && f.deliveredAt).map((f: any) => +new Date(f.deliveredAt));
     const row = {
       shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.shippingAddress?.firstName || o.billingAddress?.firstName || null,
-      flow, items, delivered_at: delivered.length ? new Date(Math.max(...delivered)).toISOString() : null, send_at: null, source: "manual",
+      flow, items: merged, delivered_at: delivered.length ? new Date(Math.max(...delivered)).toISOString() : null, send_at: null, source: "manual",
     };
     const [saved] = await db("review_requests", { method: "POST", body: JSON.stringify(row) });
     return json({ token: saved.token, order_name: saved.order_name, first_name: saved.first_name, flow: saved.flow, existed: false });
