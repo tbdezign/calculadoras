@@ -101,6 +101,38 @@ async function officialHandle(title: string) {
   return (official[t] = hit);
 }
 
+// one review per style: lines of the same product (e.g. one polo in 3 colors, or 2 posters) become one item.
+// Workwear: colors / methods / locations joined, quantities added. Print: options kept only where every line agrees, total pieces as "Quantity".
+const QTY_K = /quantity|qty|bundle|pack|^items?$/i;
+function pieces(it: any) {
+  const o = (it.options || []).find((x: any) => QTY_K.test(String(x.k)));
+  const n = o ? Number((String(o.v).match(/[\d,]+/) || [""])[0].replace(/,/g, "")) : 0;
+  return (n || 1) * (Number(it.qty) || 1);
+}
+function mergeSame(items: any[]) {
+  const out: any[] = [], by: Record<string, any> = {};
+  for (const it of items) {
+    const m = by[it.product_handle];
+    if (!m) { by[it.product_handle] = { ...it, _all: [it] }; out.push(by[it.product_handle]); } else m._all.push(it);
+  }
+  for (const m of out) {
+    const all = m._all; delete m._all;
+    if (all.length < 2) continue;
+    m.line_item_ids = all.map((i: any) => i.line_item_id);
+    const uniq = (f: (i: any) => string) => [...new Set(all.map(f).filter(Boolean))];
+    if (isWW(m.product_handle)) {
+      m.color = uniq((i) => i.color).join(", "); m.method = uniq((i) => i.method).join(" / "); m.location = uniq((i) => i.location).join(" / ");
+      m.qty = all.reduce((s: number, i: any) => s + (Number(i.qty) || 0), 0);
+    } else {
+      const total = all.reduce((s: number, i: any) => s + pieces(i), 0);
+      m.options = (m.options || []).filter((o: any) => !QTY_K.test(String(o.k)) && all.every((i: any) => (i.options || []).some((x: any) => x.k === o.k && x.v === o.v)));
+      m.options.push({ k: "Quantity", v: total + " pcs", n: 0 });
+      m.qty = 1;
+    }
+  }
+  return out;
+}
+
 // allSince: products other than workwear only count when delivered after Doran was switched off (its customers already got Doran's email)
 async function sync(all = false, allSince = 0) {
   const since = new Date(Date.now() - 30 * DAY).toISOString().slice(0, 10);
@@ -143,9 +175,10 @@ async function sync(all = false, allSince = 0) {
       if (items.some((it: any) => !lineDelivered[it.line_item_id])) continue;
       const deliveredAt = Math.max(...items.map((it: any) => lineDelivered[it.line_item_id]));
       if (Date.now() - deliveredAt > MAX_AGE_DAYS * DAY) continue;
+      const merged = mergeSame(items);
       const row = {
         shopify_order_id: o.id, order_name: o.name, email: o.email || null, first_name: o.shippingAddress?.firstName || o.billingAddress?.firstName || null,
-        flow: items.every((it: any) => isWW(it.product_handle)) ? "workwear" : "products", items, delivered_at: new Date(deliveredAt).toISOString(),
+        flow: merged.every((it: any) => isWW(it.product_handle)) ? "workwear" : "products", items: merged, delivered_at: new Date(deliveredAt).toISOString(),
         send_at: new Date(deliveredAt + SEND_AFTER_DAYS * DAY).toISOString(),
       };
       const res = await db("review_requests?on_conflict=shopify_order_id,flow", {
