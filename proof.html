@@ -373,7 +373,10 @@ function scaleOf(code, img) {
   const IW = img.naturalWidth, me = measure(img), chest = tableVal(code, 'chest'), len = tableVal(code, 'length'), C = String(code).toUpperCase();
   let ppi = 0, how = '';
   const byLen = me && len ? (me.bottom - me.top) / (len + 0.75) : 0;
-  if (me && me.chestPx && chest && (!byLen || Math.abs(me.chestPx / chest / byLen - 1) < 0.12)) { ppi = me.chestPx / chest; how = 'peito ' + fmt(chest) + '"'; }
+  const byChest = me && me.chestPx && chest ? me.chestPx / chest : 0;
+  if (byChest && (!byLen || Math.abs(byChest / byLen - 1) < 0.12)) { ppi = byChest; how = 'peito ' + fmt(chest) + '"'; }
+  // supplier photos are often not in true proportion (narrower or shorter than the real shirt): split the difference
+  else if (byChest && byLen) { ppi = Math.sqrt(byChest * byLen); how = 'peito + comprimento (foto fora de proporção ' + Math.round(Math.abs(byChest / byLen - 1) * 100) + '%)'; }
   else if (byLen) { ppi = byLen; how = 'comprimento ' + fmt(len) + '"'; }
   if (ppi) { ppiByCode[C] = ppi / IW; return { ppi, how, sure: true }; }
   if (ppiByCode[C]) return { ppi: ppiByCode[C] * IW, how: 'outra cor do modelo', sure: true };
