@@ -239,11 +239,11 @@ const loadImage = src => new Promise((res, rej) => { const i = new Image(); i.on
 const PLACES = {
   lc: { side: 'front', w: 3.5, cx: .63, cy: .34 }, cc: { side: 'front', w: 4, cx: .50, cy: .33 },
   mf: { side: 'front', w: 8, cx: .50, cy: .44 }, ff: { side: 'front', w: 10, cx: .50, cy: .47 },
-  fb: { side: 'back', w: 11, cx: .50, cy: .42 }, bn: { side: 'back', w: 3, cx: .50, cy: .20 },
+  fb: { side: 'back', w: 11, cx: .50, cy: .36 }, cb: { side: 'back', w: 10, cx: .50, cy: .48 }, bn: { side: 'back', w: 3, cx: .50, cy: .20 },
 };
 const L10N = {
-  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura', white: 'logo todo branco', ver: n => 'logo versão ' + n,
-        place: { lc: 'peito esquerdo', cc: 'centro do peito', mf: 'centro da frente', ff: 'frente inteira', fb: 'costas', bn: 'nuca' },
+  pt: { front: 'Frente', back: 'Costas', code: 'Cód.', pcs: n => n + (n === 1 ? ' peça' : ' peças'), proof: 'Prova final', order: 'Pedido', detail: 'Detalhe', w: 'de largura', h: 'de altura', white: 'logo todo branco', mid: 'centro', ver: n => 'logo versão ' + n,
+        place: { lc: 'peito esquerdo', cc: 'centro do peito', mf: 'centro da frente', ff: 'frente inteira', fb: 'costas em cima', cb: 'costas centro', bn: 'nuca' },
         method: { emb: 'Bordado', silk: 'Silk Screen', dtf: 'DTF' },
         foot: 'Medidas reais de impressão, em polegadas. Confira tamanho, posição e ortografia antes de aprovar.',
         hi: c => 'Olá' + (c ? ', ' + c : '') + '! Segue a prova final do seu pedido para aprovação.',
@@ -251,8 +251,8 @@ const L10N = {
         colors: { emb: 'As cores da linha seguem a cartela disponível. Detalhes muito finos podem ser simplificados no bordado.', silk: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa do silk screen e do tecido.', dtf: 'As cores na imagem são digitais. O tom impresso pode variar um pouco por causa da impressão e do tecido.' },
         check: 'Confira tamanho, posição e ortografia. Depois da aprovação o pedido vai para produção e não dá mais para alterar.',
         approve: 'Está tudo certo? É só responder "Aprovado" que já mandamos para produção.' },
-  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall', white: 'all-white logo', ver: n => 'logo version ' + n,
-        place: { lc: 'left chest', cc: 'center chest', mf: 'center front', ff: 'full front', fb: 'back', bn: 'back neck' },
+  en: { front: 'Front', back: 'Back', code: 'Code', pcs: n => n + (n === 1 ? ' pc' : ' pcs'), proof: 'Final proof', order: 'Order', detail: 'Detail', w: 'wide', h: 'tall', white: 'all-white logo', mid: 'center', ver: n => 'logo version ' + n,
+        place: { lc: 'left chest', cc: 'center chest', mf: 'center front', ff: 'full front', fb: 'upper back', cb: 'center back', bn: 'back neck' },
         method: { emb: 'Embroidery', silk: 'Screen print', dtf: 'DTF print' },
         foot: 'Real print sizes, in inches. Please check size, placement and spelling before approving.',
         hi: c => 'Hi' + (c ? ' ' + c : '') + '! Here is the final proof of your order for approval.',
@@ -260,8 +260,8 @@ const L10N = {
         colors: { emb: 'Thread colors follow the available thread chart. Very fine details may be simplified in embroidery.', silk: 'Colors on screen are digital. The printed shade may vary slightly due to screen printing and the fabric.', dtf: 'Colors on screen are digital. The printed shade may vary slightly due to printing and the fabric.' },
         check: 'Please check size, placement and spelling. Once approved, the order goes to production and can no longer be changed.',
         approve: 'All good? Just reply "Approved" and we will send it to production.' },
-  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto', white: 'logo todo blanco', ver: n => 'logo versión ' + n,
-        place: { lc: 'pecho izquierdo', cc: 'centro del pecho', mf: 'centro del frente', ff: 'frente completo', fb: 'espalda', bn: 'nuca' },
+  es: { front: 'Frente', back: 'Espalda', code: 'Cód.', pcs: n => n + (n === 1 ? ' pieza' : ' piezas'), proof: 'Prueba final', order: 'Pedido', detail: 'Detalle', w: 'de ancho', h: 'de alto', white: 'logo todo blanco', mid: 'centro', ver: n => 'logo versión ' + n,
+        place: { lc: 'pecho izquierdo', cc: 'centro del pecho', mf: 'centro del frente', ff: 'frente completo', fb: 'espalda arriba', cb: 'centro de la espalda', bn: 'nuca' },
         method: { emb: 'Bordado', silk: 'Serigrafía', dtf: 'DTF' },
         foot: 'Medidas reales de impresión, en pulgadas. Revise tamaño, posición y ortografía antes de aprobar.',
         hi: c => '¡Hola' + (c ? ', ' + c : '') + '! Le enviamos la prueba final de su pedido para aprobación.',
@@ -359,7 +359,7 @@ function measure(img) {
             chestPx = a.length ? a.sort((p, q) => p - q)[a.length >> 1] * k : 0;
             if (chestPx / (Ln * k) < .5 || chestPx / (Ln * k) > 1.05) chestPx = 0;
           }
-          out = { top: sy0 * k, bottom: sy1 * k, chestPx, armY: arm > 0 ? arm * k : 0 };
+          out = { top: sy0 * k, bottom: sy1 * k, chestPx, armY: arm > 0 ? arm * k : 0, cx: cx * k };
         }
       }
     }
@@ -452,8 +452,30 @@ function logoFor(l, sp) {
   if (v && v.logo && v.logo.canvas) return v.logo.canvas;
   return c;
 }
-function spotBox(sp, img, meta, sc, lgc) {
+// shirt outline in this photo (natural px); a white shirt or a model photo borrows the outline of another color of the same style
+const geoByCode = {};
+function geoFor(code, side, img) {
+  const IW = img.naturalWidth, IH = img.naturalHeight, me = measure(img), K = String(code).toUpperCase() + '|' + side;
+  if (me && me.cx) { geoByCode[K] = { top: me.top / IH, bottom: me.bottom / IH, cx: me.cx / IW }; return me; }
+  const g = geoByCode[K]; return g ? { top: g.top * IH, bottom: g.bottom * IH, cx: g.cx * IW } : null;
+}
+// where each placement goes on a real shirt, in inches from the high point of the shoulder (HPS) and the center line
+function ruleCenter(place, g, ppi, h) {
+  const hps = g.top + 0.75 * ppi, mid = (hps + g.bottom) / 2;
+  switch (place) {
+    case 'lc': return { cx: g.cx + 4 * ppi, cy: hps + 6.5 * ppi + h / 2 };          // logo top 6.5" below HPS, center 4" from the center line
+    case 'cc': case 'mf': case 'ff': return { cx: g.cx, cy: hps + 3.5 * ppi + h / 2 }; // top 3.5" below HPS
+    case 'fb': return { cx: g.cx, cy: hps + 3.5 * ppi + h / 2 };                     // upper back: top 3.5" below the collar
+    case 'cb': return { cx: g.cx, cy: Math.max(mid - 1 * ppi, hps + 3 * ppi + h / 2) }; // centered in the back, a little above the middle
+    case 'bn': return { cx: g.cx, cy: hps + 1 * ppi + h / 2 };                       // back neck: top 1" below the collar
+  }
+  return null;
+}
+function spotBox(sp, img, meta, sc, lgc, code) {
   const IW = img.naturalWidth, IH = img.naturalHeight, pl = PLACES[sp.place];
+  const lg0 = lgc || (sp.logo && sp.logo.canvas); if (!lg0) return null;
+  const g = code ? geoFor(code, pl.side, img) : null;
+  if (g) { const w = sp.wIn * sc.ppi, h = w * lg0.height / lg0.width, c = ruleCenter(sp.place, g, sc.ppi, h); if (c) return { cx: c.cx + sp.dx * sc.ppi, cy: c.cy + sp.dy * sc.ppi, w, h }; }
   let base = meta && meta.place && meta.place[sp.place];
   if (!base) { try { base = window.TBDAutoPlace && TBDAutoPlace.spot(img, sp.place); } catch (e) { base = null; } }
   base = base || pl;
@@ -488,11 +510,11 @@ async function buildProof() {
     cx.fillStyle = '#1A1A1A'; cx.font = '600 46px ' + SYS; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
     cx.fillText(L.detail + ' · ' + L[sd] + ' · ' + L.code + ' ' + dl.code.toUpperCase() + ' · ' + titleCase(dl.color), px, py + 48, DW);
     if (!img) { cx.fillStyle = '#f4f6f9'; cx.fillRect(px, sy, side, side); cx.fillStyle = '#8a93a2'; cx.font = '400 40px ' + SYS; cx.textAlign = 'center'; cx.fillText('Sem foto (' + L[sd] + ')', px + side / 2, sy + side / 2); continue; }
-    const sc = scaleOf(dl.code, img), sps = spotsOn(sd), boxes = sps.map(sp => { const lg = logoFor(dl, sp); return { sp, lg, b: spotBox(sp, img, photoMeta[key], sc, lg) }; }).filter(o => o.b);
+    const sc = scaleOf(dl.code, img), sps = spotsOn(sd), boxes = sps.map(sp => { const lg = logoFor(dl, sp); return { sp, lg, b: spotBox(sp, img, photoMeta[key], sc, lg, dl.code) }; }).filter(o => o.b);
     // crop around the logos: at least 9" wide, with room around them
     let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     boxes.forEach(({ b }) => { bx0 = Math.min(bx0, b.cx - b.w / 2); bx1 = Math.max(bx1, b.cx + b.w / 2); by0 = Math.min(by0, b.cy - b.h / 2); by1 = Math.max(by1, b.cy + b.h / 2); });
-    const ccx = (bx0 + bx1) / 2, ccy = (by0 + by1) / 2, span = Math.max(12 * sc.ppi, (bx1 - bx0) * 1.9, (by1 - by0) * 1.9);
+    const ccx = (bx0 + bx1) / 2, ccy = (by0 + by1) / 2, span = Math.max(12 * sc.ppi, (bx1 - bx0) * 1.5 + 4 * sc.ppi, (by1 - by0) * 1.25 + 2 * sc.ppi);
     const k = side / span, sx0 = ccx - span / 2, sy0 = ccy - span / 2;
     const t = document.createElement('canvas'); t.width = Math.round(side); t.height = Math.round(side);
     const tc = t.getContext('2d', { willReadFrequently: true }); tc.fillStyle = '#fff'; tc.fillRect(0, 0, t.width, t.height); tc.imageSmoothingQuality = 'high';
@@ -521,7 +543,7 @@ async function buildProof() {
       const t = document.createElement('canvas'); t.width = w; t.height = h; const tc = t.getContext('2d', { willReadFrequently: true });
       tc.imageSmoothingQuality = 'high'; tc.drawImage(v.img, 0, 0, w, h);
       const sc = scaleOf(v.l.code, v.img);
-      spotsOn(v.sd).forEach(sp => { const lg = logoFor(v.l, sp), b = spotBox(sp, v.img, photoMeta[v.key], sc, lg); if (b) shadeLogo(tc, lg, (b.cx - b.w / 2) * sc0, (b.cy - b.h / 2) * sc0, b.w * sc0, b.h * sc0, .7); });
+      spotsOn(v.sd).forEach(sp => { const lg = logoFor(v.l, sp), b = spotBox(sp, v.img, photoMeta[v.key], sc, lg, v.l.code); if (b) shadeLogo(tc, lg, (b.cx - b.w / 2) * sc0, (b.cy - b.h / 2) * sc0, b.w * sc0, b.h * sc0, .7); });
       cx.drawImage(t, Math.round(x0 + (cellW - w) / 2), Math.round(y0 + (cellH - h) / 2));
     } else { cx.fillStyle = '#f4f6f9'; cx.fillRect(x0, y0, cellW, cellH); cx.fillStyle = '#8a93a2'; cx.font = '400 36px ' + SYS; cx.textAlign = 'center'; cx.fillText('Sem foto', x0 + cellW / 2, y0 + cellH / 2); }
     cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
@@ -544,7 +566,7 @@ async function buildProof() {
   cx.fillText(L.foot, pad, rowBot, PW * .42);
   return c;
 }
-function spotName(sp) { const L = T(), pl = PLACES[sp.place]; return pl.side === 'back' ? L.back + (sp.place === 'bn' ? ' (' + L.place.bn + ')' : '') : L.front + ' (' + L.place[sp.place] + ')'; }
+function spotName(sp) { const L = T(), pl = PLACES[sp.place]; return pl.side === 'back' ? L.back + (sp.place === 'bn' ? ' (' + L.place.bn + ')' : sp.place === 'cb' ? ' (' + L.mid + ')' : '') : L.front + ' (' + L.place[sp.place] + ')'; }
 function spotSize(sp) { const lg = sp.logo && sp.logo.canvas; return fmt(sp.wIn) + '" × ' + fmt(lg ? sp.wIn * lg.height / lg.width : sp.hIn || 0) + '"'; }
 function spotSummary() { return S.spots.filter(sp => sp.logo).map(sp => spotName(sp) + ' ' + spotSize(sp)).join('  ·  '); }
 function pill(cx, x, y, txt, anchor) {
@@ -556,7 +578,7 @@ function pill(cx, x, y, txt, anchor) {
 function dims(cx, r, sp, P, aspect) {
   const hIn = sp.wIn * aspect, o = 46, tk = 16;
   // width line above the logo (below if there is no room), height line to its right (left if no room)
-  const yA = r.y - o > P.y + 40 ? r.y - o : r.y + r.h + o, right = r.x + r.w + o + 170 < P.x + P.s, xA = right ? r.x + r.w + o : r.x - o;
+  const yA = r.y - o > P.y + 40 ? r.y - o : r.y + r.h + o, right = r.x + r.w + o + 170 < P.x + P.s || (P.x + P.s - r.x - r.w) >= (r.x - P.x), xA = right ? r.x + r.w + o : r.x - o;
   cx.strokeStyle = '#41a9cc'; cx.lineWidth = 5; cx.beginPath();
   cx.moveTo(r.x, yA); cx.lineTo(r.x + r.w, yA); cx.moveTo(r.x, yA - tk); cx.lineTo(r.x, yA + tk); cx.moveTo(r.x + r.w, yA - tk); cx.lineTo(r.x + r.w, yA + tk);
   cx.moveTo(xA, r.y); cx.lineTo(xA, r.y + r.h); cx.moveTo(xA - tk, r.y); cx.lineTo(xA + tk, r.y); cx.moveTo(xA - tk, r.y + r.h); cx.lineTo(xA + tk, r.y + r.h);
@@ -600,7 +622,7 @@ function placesOf(txt) {
   const t = String(txt || '').toLowerCase(), out = [];
   if (/left chest|peito esq/.test(t)) out.push('lc'); else if (/center chest|centro do peito/.test(t)) out.push('cc');
   else if (/full front|frente inteira/.test(t) || /front \+ back/.test(t)) out.push('ff');
-  if (/back neck|nuca|upper back/.test(t)) out.push('bn'); else if (/back|costas/.test(t)) out.push('fb');
+  if (/back neck|nuca/.test(t)) out.push('bn'); else if (/center back|costas centro|centro das costas/.test(t)) out.push('cb'); else if (/back|costas/.test(t)) out.push('fb');
   return out.length ? out : ['lc'];
 }
 $('oLoad').onclick = async () => {
@@ -777,7 +799,7 @@ $('logoFile').onchange = async e => {
   } catch (err) { alert('Não consegui abrir essa imagem.'); }
   pickFor = null; pickAlt = false; renderSpots(); redraw();
 };
-$('addSpot').onclick = () => { const used = S.spots.map(s => s.place); S.spots.push(newSpot(['lc', 'fb', 'bn', 'ff', 'cc', 'mf'].find(p => !used.includes(p)) || 'lc')); renderSpots(); renderLines(); redraw(); };
+$('addSpot').onclick = () => { const used = S.spots.map(s => s.place); S.spots.push(newSpot(['lc', 'fb', 'cb', 'bn', 'ff', 'cc', 'mf'].find(p => !used.includes(p)) || 'lc')); renderSpots(); renderLines(); redraw(); };
 
 // ════ save / copy the image ════
 function fileName() { return 'prova-' + (slugPart(S.client) || slugPart(S.orderName) || 'camisas') + (S.orderName ? '-' + slugPart(S.orderName) : '') + '.png'; }
