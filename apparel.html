@@ -2417,14 +2417,17 @@ function openCreateOrder(toCart) {
 function closeCreateOrder() { const o = q("coOv"); if (o) o.remove(); }
 // Size breakdown for each line (the quote only has XS–XL / 2XL / 3XL totals); kept on the style so it's there next time.
 const CO_SIZES = { std: ["XS", "S", "M", "L", "XL"], x2: ["2XL"], x3: ["3XL", "4XL", "5XL"] };
+// DTF has one price for every size, so its grid goes up to 3XL. The other methods price 2XL / 3XL on their own lines.
+function coSizeNames(m, size) { return size === "std" && !SIZE_COST[m] ? [...CO_SIZES.std, "2XL", "3XL"] : CO_SIZES[size] || CO_SIZES.std; }
 function itemAnyQuote(id) { if (orderItems.some(it => it.id === id)) return orderItems.find(it => it.id === id); for (const s of quotes) { const f = (s.orderItems || []).find(it => it.id === id); if (f) return f; } return null; }
 function sizeGridHTML(parts) {
   let h = '', n = 0;
   parts.forEach(p => p.lines.forEach(l => {
-    const it = itemAnyQuote(l.id), saved = (it && it.sizeSplit && it.sizeSplit[l.size]) || {}, names = CO_SIZES[l.size] || CO_SIZES.std;
+    const it = itemAnyQuote(l.id), saved = (it && it.sizeSplit && it.sizeSplit[l.size]) || {}, names = coSizeNames(p.method, l.size);
     if (l.size === "x2") { h += '<input type="hidden" data-co-line="' + n + '" data-co-fixed="2XL">'; n++; return; }
     h += '<div class="co-sz" data-co-line="' + n + '" data-qty="' + l.qty + '"><div class="co-sz-h"><span>' + esc(l.code + (l.color ? " · " + l.color : "") + (l.size === "x3" ? " · 3XL+" : "")) + '</span><small id="coszc-' + n + '"></small></div><div class="co-sz-g">'
-      + names.map(z => '<label>' + z + '<input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + (saved[z] || '') + '" oninput="coSizeCount(' + n + ')"></label>').join('') + '</div></div>';
+      + names.map(z => '<label>' + z + '<input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + (saved[z] || '') + '" oninput="coSizeCount(' + n + ')"></label>').join('') + '</div>'
+      + (SIZE_COST[p.method] && l.size === "std" && it && !it.sizes && !isCap(it) ? '<div class="muted small" style="margin-top:6px">2XL / 3XL have their own price: add them with "+ 2XL / 3XL" on the style.</div>' : '') + '</div>';
     n++;
   }));
   setTimeout(() => { for (let i = 0; i < n; i++) coSizeCount(i); }, 0);
