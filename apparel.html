@@ -2407,7 +2407,9 @@ async function logoFilesForOrder() {
   return files;
 }
 function coTotal(parts) { return parts.reduce((a, p) => a + p.lines.reduce((s, l) => s + l.unit * l.qty, 0) + (p.setup ? p.setup.total : 0), 0); }
+let coShown = 0;   // total on the screen of the open order window
 function coLinesHTML(parts) {
+  coShown = coTotal(parts);
   return parts.map(p => p.lines.map(l => esc(l.qty + " × " + l.code + (l.color ? " " + l.color : "") + (l.size !== "std" ? " (" + SIZE_LABEL[l.size] + ")" : "") + " · " + fmt(l.unit))).concat(p.setup ? [esc(p.setup.label + " (one-time) · " + fmt(p.setup.total))] : []).join("<br>")).join("<br>") + '<br><b>Total ' + fmt(coTotal(parts)) + '</b>';
 }
 function openCreateOrder(toCart) {
@@ -2427,7 +2429,7 @@ function openCreateOrder(toCart) {
     + '<label>Phone (optional)</label><input id="coPhone" type="tel">'
     + '<label>Note for the order (optional)</label><textarea id="coNote"></textarea>'
     + '<div id="coMsg"></div><div class="co-row"><button onclick="closeCreateOrder()">Cancel</button><button class="go" id="coGo" onclick="createOrder()">Create order</button></div></div>';
-  ov.onclick = closeCreateOrder; document.body.appendChild(ov);
+  ov.onclick = closeCreateOrder; document.body.appendChild(ov); coPreview();
   if (!toCart) setTimeout(() => q("coName").focus(), 0);
 }
 function closeCreateOrder() { const o = q("coOv"); if (o) o.remove(); }
@@ -2447,7 +2449,7 @@ function sizeGridHTML(parts) {
     const it = itemAnyQuote(l.id), saved = (it && it.sizeSplit && it.sizeSplit[l.size]) || {}, names = coSizeNames(p, l, it);
     if (l.size === "x2") { h += '<input type="hidden" data-co-line="' + n + '" data-co-fixed="2XL">'; n++; return; }
     h += '<div class="co-sz" data-co-line="' + n + '" data-qty="' + l.qty + '"><div class="co-sz-h"><span>' + esc(l.code + (l.color ? " · " + l.color : "") + (l.size === "x3" ? " · 3XL+" : "")) + '</span><small id="coszc-' + n + '"></small></div><div class="co-sz-g">'
-      + names.map(z => '<label>' + z + '<input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + (saved[z] || '') + '" oninput="coSizeCount(' + n + ')"></label>').join('') + '</div></div>';
+      + names.map(z => '<label>' + z + '<input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + (saved[z] || '') + '" oninput="coSizeCount(' + n + ');coPreview()"></label>').join('') + '</div></div>';
     n++;
   }));
   setTimeout(() => { for (let i = 0; i < n; i++) coSizeCount(i); }, 0);
@@ -2479,18 +2481,25 @@ function moveBigSizes(parts) {
   let moved = false;
   parts.forEach(p => { if (!SIZE_COST[p.method]) return; p.lines.forEach(l => {
     const it = itemAnyQuote(l.id), sp = l.size === "std" && it && it.sizeSplit && it.sizeSplit.std; if (!sp || !(sp["2XL"] || sp["3XL"])) return;
-    const n2 = sp["2XL"] || 0, n3 = sp["3XL"] || 0;
+    const n2 = sp["2XL"] || 0, n3 = sp["3XL"] || 0; if (n2 + n3 > l.qty) return;
     if (!it.sizes) { it.sizes = true; it.q2 = ""; it.q3 = ""; }
     it.qty = String(l.qty - n2 - n3); if (n2) it.q2 = String(n2); if (n3) { it.q3 = String(n3); it.sizeSplit.x3 = { "3XL": n3 }; }
     delete sp["2XL"]; delete sp["3XL"]; moved = true;
   }); });
   return moved;
 }
-// The order's lines with their sizes. Stops (error text) when the sizes don't add up, or when 2XL / 3XL changed the total.
+// While the sizes are typed: the lines and the total with the 2XL / 3XL prices (the quote itself only changes when it's sent).
+function coPreview() {
+  const parts = orderPartsForShopify(), keep = new Map();
+  parts.forEach(p => p.lines.forEach(l => { const it = itemAnyQuote(l.id); if (it && !keep.has(it)) keep.set(it, JSON.stringify([it.qty, it.q2, it.q3, it.sizes, it.sizeSplit])); }));
+  try { applySizes(parts); moveBigSizes(parts); q("coLines").innerHTML = coLinesHTML(orderPartsForShopify()); q("coMsg").innerHTML = ""; }
+  finally { keep.forEach((v, it) => { const [a, b, c, d, e] = JSON.parse(v, (k, x) => x === null ? undefined : x); Object.assign(it, { qty: a, q2: b, q3: c, sizes: d, sizeSplit: e }); }); }
+}
+// The order's lines with their sizes. Stops (error text) when the sizes don't add up, or when the total isn't the one on the screen.
 function sizedParts() {
   let parts = orderPartsForShopify(); const err = applySizes(parts); if (err) return { err };
   if (!moveBigSizes(parts)) return { parts };
-  const before = coTotal(parts); renderOrderItems();
+  const before = coShown; renderOrderItems();
   parts = orderPartsForShopify(); q("coLines").innerHTML = coLinesHTML(parts); q("coSizes").innerHTML = sizeGridHTML(parts);
   const err2 = applySizes(parts); if (err2) return { err: err2 };
   const now = coTotal(parts);
