@@ -1374,8 +1374,15 @@ function productSources(p, k) {
 // cost of one piece of a size, bought from supplier `name` (2XL/3XL keep the product's own difference from XS–XL)
 // White garments: suppliers often sell white for less (x.w = white XS–XL price at that supplier).
 function isWhite(it) { return /^\s*(white|branc[ao]|blanc[ao])\s*$/i.test((it && it.color) || ""); }
+// DTF products carry one cost: 2XL / 3XL add the difference saved in the same style's Silk Screen / Embroidery costs.
+function sizeCosts(p, k) {
+  const b = blankCosts(k, p); if (k !== "dtf") return b;
+  const code = (p.code || "").toUpperCase(), m = ["silk", "emb"].find(x => (cats[x] || {})[code]); if (!m) return b;
+  const o = blankCosts(m, cats[m][code]), up = v => +v > 0 && +o.std > 0 ? Math.max(0, +v - +o.std) : 0, add = v => Math.round((+b.std + up(v)) * 100) / 100;
+  return { std: b.std, x2: add(o.x2), x3: add(o.x3) };
+}
 function srcCost(p, k, name, size, white) {
-  const b = blankCosts(k, p), x = name && productSources(p, k).find(s => TBDPricing.supplierKey(s.n) === TBDPricing.supplierKey(name));
+  const b = sizeCosts(p, k), x = name && productSources(p, k).find(s => TBDPricing.supplierKey(s.n) === TBDPricing.supplierKey(name));
   const std = +b.std || 0, z = +(b[size || "std"]) || std;
   return x ? Math.round(((white && x.w > 0 ? x.w : x.c) + (z - std)) * 100) / 100 : z;
 }
@@ -1581,8 +1588,8 @@ function supplierFieldHTML(it, M) {
 }
 
 function validItems() { return orderItems.filter(it => cat()[(it.code||"").toUpperCase()]); }
-// Sizes: XS–XL in the Qty box; 2XL / 3XL boxes appear when "+ 2XL / 3XL" is turned on (Silk Screen and Embroidery).
-const SIZE_COST = { silk:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" }, emb:{ std:"cStd", x2:"c2xl", x3:"c3xl" }, blank:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" } };
+// Sizes: XS–XL in the Qty box; 2XL / 3XL boxes appear when "+ 2XL / 3XL" is turned on (every method but Vendor 2).
+const SIZE_COST = { silk:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" }, emb:{ std:"cStd", x2:"c2xl", x3:"c3xl" }, blank:{ std:"costStd", x2:"cost2xl", x3:"cost3xl" }, dtf:{ std:"cost" } };
 const SIZE_LABEL = { std:"XS–XL", x2:"2XL", x3:"3XL" };
 function hasSizes(it) { return !!(SIZE_COST[method] && it.sizes); }
 function sizeQtys(it) { const o = { std: parseInt(it.qty) || 0 }; if (hasSizes(it)) { o.x2 = parseInt(it.q2) || 0; o.x3 = parseInt(it.q3) || 0; } return o; }
@@ -1624,7 +1631,12 @@ function priceTxt(r) { return r && r.regular ? "~" + fmt(r.regular) + "~ *" + fm
 function totalQty() { return validItems().reduce((s, it) => s + itemQty(it), 0); }
 function prod(it) { return cat()[(it.code||"").toUpperCase()]; }
 // Fixed retail price of the blank (product "Fixed retail price"), 0 = use the markup formula
-function fixedOf(it, size) { return method === "v2" ? 0 : TBDPricing.fixedRetail(method, prod(it), size); }
+function fixedOf(it, size) {
+  if (method === "v2") return 0;
+  const p = prod(it);
+  if (method === "dtf" && size && size !== "std" && p) { const c = sizeCosts(p, "dtf"); return TBDPricing.fixedRetail("silk", { retail: p.retail, costStd: c.std, cost2xl: c.x2, cost3xl: c.x3 }, size); }
+  return TBDPricing.fixedRetail(method, p, size);
+}
 // ── Free supplier shipping: blanks from one supplier at $200+ ship free (Silk, DTF Vendor 1, Embroidery) ──
 function blankSubtotal(it) {
   const p = prod(it); if (!p) return 0;
@@ -1712,11 +1724,13 @@ function dtfUplift(t) {
   const its = validItems(), tq = totalQty(); if (!tq) return 0;
   const n = t || tq; let prof = 0;
   its.forEach(it => {
-    const c = itemCost(it, "std"), share = itemQty(it) / tq;
-    const A = dtfArgs(it);
-    const r = t ? dtfCalc(c, A.pl, t, tierShipQty(t), A.es, A.esz, tierSuppShip(c, t, itemShip(it)), fixedOf(it))
-                : dtfCalc(c, A.pl, tq, shipQtyFor(it), A.es, A.esz, suppShipFor(it, itemShip(it)), fixedOf(it));
-    prof += (r.perPiece - r.unitCost) * share * n;
+    const A = dtfArgs(it), c0 = itemCost(it, "std");
+    Object.entries(sizeQtys(it)).forEach(([size, k]) => { if (!k) return;
+      const c = itemCost(it, size), share = k / tq;
+      const r = t ? dtfCalc(c, A.pl, t, tierShipQty(t), A.es, A.esz, tierSuppShip(c0, t, itemShip(it)), fixedOf(it, size))
+                  : dtfCalc(c, A.pl, tq, shipQtyFor(it), A.es, A.esz, suppShipFor(it, itemShip(it)), fixedOf(it, size));
+      prof += (r.perPiece - r.unitCost) * share * n;
+    });
   });
   const min = dtfRates().minProfit || 0;
   return prof >= min ? 0 : Math.ceil((min - prof) / n * 10 - 1e-9) / 10;
@@ -1837,12 +1851,12 @@ const METHODS = {
     get label() { return dtfLabel(); }, min:0, tiers:PCFG.dtf.tiers, split:true,
     views: it => pantsUsed(it) ? pantsViews(it) : dtfPl(it).views,
     print: it => T().dtf + " · " + (pantsUsed(it) ? pantsText(it) : placeText(dtfPl(it).views, it.extraSpots || 0, it)),
-    price(it) { const p = { cost: it._saleCost != null ? it._saleCost : itemCost(it, "std") }, A = dtfArgs(it), pl = A.pl, fx = fixedOf(it), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), A.es, A.esz, suppShipFor(it, itemShip(it)), fx);
+    price(it, size) { const p = { cost: sizeCost(it, size) }, A = dtfArgs(it), pl = A.pl, fx = fixedOf(it, size), r0 = dtfCalc(p.cost, pl, totalQty(), shipQtyFor(it), A.es, A.esz, suppShipFor(it, itemShip(it)), fx);
       const up = dtfUplift(), r = up ? { ...r0, perPiece: Math.round((r0.perPiece + up) * 100) / 100 } : r0;
       const ex = dtfExtra()[dtfExtraSize(it)], R = dtfRates(), X = dtfExtra();
       const exTxt = Array.isArray(A.es) ? A.es.map(z => " + " + fmt(X[z].retail)).join("") : ((it.extraSpots||0) > 0 ? " + " + it.extraSpots + "×" + fmt(ex.retail) : "");
       return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(p.cost) + "÷" + r.divisor) + (r.shipIn ? " + $" + r.shipIn + "/" + r.shipQty : " + free supplier ship") + " + " + fmt(pl.retail) + exTxt + outShipTxt(r0.shipOut) + (R.sheetShip ? " + $" + R.sheetShip + " sheet/" + Math.max(totalQty(), R.sheetMinQty || 1) : "") + (up ? " + " + fmt(up) + " (min $" + R.minProfit + " profit)" : "") }; },
-    tierPrice(it, t) { const c = it._saleCost != null ? it._saleCost : itemCost(it, "std"), A = dtfArgs(it); return Math.round((dtfCalc(c, A.pl, t, tierShipQty(t), A.es, A.esz, tierSuppShip(c, t, itemShip(it)), fixedOf(it)).perPiece + dtfUplift(t)) * 100) / 100; },
+    tierPrice(it, t, size) { const c = sizeCost(it, size), A = dtfArgs(it); return Math.round((dtfCalc(c, A.pl, t, tierShipQty(t), A.es, A.esz, tierSuppShip(sizeCost(it, "std"), t, itemShip(it)), fixedOf(it, size)).perPiece + dtfUplift(t)) * 100) / 100; },
     setup: () => null, ship: () => T().ship(PCFG.dtf.days[0], PCFG.dtf.days[1], true), tierNote: () => T().tierNoteMix,
   },
   v2: {
@@ -2213,14 +2227,14 @@ function codeSuggestKey(e, id) {
 
 function itemControlsHTML(it) {
   if (method === "blank") return sizesHTML(it);
-  if (pantsUsed(it)) return pantsControlsHTML(it) + (method === "emb" ? stitchHTML(it) : "") + (method === "dtf" ? "" : sizesHTML(it));
+  if (pantsUsed(it)) return pantsControlsHTML(it) + (method === "emb" ? stitchHTML(it) : "") + sizesHTML(it);
   const id = it.id, pb = (field, val, cur, label, extra) => '<button class="pl-btn' + (val === cur ? ' active' : '') + '" onclick="setItemField(\'' + id + '\',\'' + field + '\',' + (typeof val === "number" ? val : '\'' + val + '\'') + ')">' + label + (extra ? '<span class="pl-price">' + extra + '</span>' : '') + '</button>';
   if (method === "dtf") {
     const es = it.extraSpots || 0, esz = dtfExtraSize(it), X = dtfExtra(), inch = o => o.size ? ' <small class="pl-in">' + o.size + '</small>' : '';
     return '<div class="pl-row">' + dtfPlList().map(p => pb("placementId", p.id, dtfPl(it).id, p.label + inch(p), fmt(p.retail))).join("") + '</div>'
       + '<label class="lbl">Extra spots (sleeves, etc.)</label><div class="pl-row">' + pb("extraSpots", 0, es, "None") + pb("extraSpots", 1, es, "+1 Spot") + pb("extraSpots", 2, es, "+2 Spots")
       + (es > 0 ? '<span class="pl-gap"></span>' + ["small", "medium", "large"].filter(z => X[z]).map(z => pb("extraSize", z, esz, z[0].toUpperCase() + z.slice(1) + inch(X[z]), fmt(X[z].retail))).join("") : '') + '</div>'
-      + spotWhereHTML(it, es);
+      + spotWhereHTML(it, es) + sizesHTML(it);
   }
   if (method === "v2") {
     return '<input class="oi-name" value="' + esc(it.name || "") + '" placeholder="Item name in the quote (optional)" oninput="onItemName(\'' + id + '\',this.value)">'
@@ -2392,20 +2406,22 @@ async function logoFilesForOrder() {
   for (const { lg, role } of out.slice(0, 6)) { const d = await data(lg); if (d && d.length < 14e6) files.push({ role, name: (lg.name || role.replace(/\s+/g, "-")) + (/^data:image\/png/.test(d) ? ".png" : /^data:image\/jpe?g/.test(d) ? ".jpg" : ""), data: d }); }
   return files;
 }
+function coTotal(parts) { return parts.reduce((a, p) => a + p.lines.reduce((s, l) => s + l.unit * l.qty, 0) + (p.setup ? p.setup.total : 0), 0); }
+function coLinesHTML(parts) {
+  return parts.map(p => p.lines.map(l => esc(l.qty + " × " + l.code + (l.color ? " " + l.color : "") + (l.size !== "std" ? " (" + SIZE_LABEL[l.size] + ")" : "") + " · " + fmt(l.unit))).concat(p.setup ? [esc(p.setup.label + " (one-time) · " + fmt(p.setup.total))] : []).join("<br>")).join("<br>") + '<br><b>Total ' + fmt(coTotal(parts)) + '</b>';
+}
 function openCreateOrder(toCart) {
   const parts = orderPartsForShopify();
   if (!parts.length) { alert("Enter the quantities first."); return; }
-  const total = parts.reduce((a, p) => a + p.lines.reduce((s, l) => s + l.unit * l.qty, 0) + (p.setup ? p.setup.total : 0), 0);
-  const lines = parts.map(p => p.lines.map(l => esc(l.qty + " × " + l.code + (l.color ? " " + l.color : "") + (l.size !== "std" ? " (" + SIZE_LABEL[l.size] + ")" : "") + " · " + fmt(l.unit))).concat(p.setup ? [esc(p.setup.label + " (one-time) · " + fmt(p.setup.total))] : []).join("<br>")).join("<br>");
   const ov = document.createElement("div"); ov.className = "co-ov"; ov.id = "coOv";
   if (toCart) ov.innerHTML = '<div class="co-box" onclick="event.stopPropagation()"><h3>Send to my cart</h3><div class="co-sub">Adds these lines to your cart on tbdezign.com (what is already there stays). Add the other products on the site and check out with <b>cart?draft=true</b>.</div>'
-    + '<div class="co-lines">' + lines + '<br><b>Total ' + fmt(total) + '</b></div>'
-    + '<label>Sizes <span style="color:#999">(per color — leave empty for caps, bags or one-size items)</span></label>' + sizeGridHTML(parts)
+    + '<div class="co-lines" id="coLines">' + coLinesHTML(parts) + '</div>'
+    + '<label>Sizes <span style="color:#999">(per color — leave empty for caps, bags or one-size items)</span></label><div id="coSizes">' + sizeGridHTML(parts) + '</div>'
     + '<div id="coMsg"></div><div class="co-row"><button onclick="closeCreateOrder()">Cancel</button><button class="go" id="coCart" onclick="sendQuoteToCart()">Send to my cart</button></div></div>';
   else
   ov.innerHTML = '<div class="co-box" onclick="event.stopPropagation()"><h3>Create order in Shopify</h3><div class="co-sub">A draft order with these prices. Nothing is charged or emailed: you get the payment link to send.</div>'
-    + '<div class="co-lines">' + lines + '<br><b>Total ' + fmt(total) + '</b> · free shipping</div>'
-    + '<label>Sizes <span style="color:#999">(per color — leave empty for caps, bags or one-size items)</span></label>' + sizeGridHTML(parts)
+    + '<div class="co-lines" id="coLines">' + coLinesHTML(parts) + '</div><div class="co-sub">Free shipping</div>'
+    + '<label>Sizes <span style="color:#999">(per color — leave empty for caps, bags or one-size items)</span></label><div id="coSizes">' + sizeGridHTML(parts) + '</div>'
     + '<label>Customer name</label><input id="coName" value="' + esc((quotes[activeQ] && quotes[activeQ].name) || q("qName").value || "") + '">'
     + '<label>Email (optional)</label><input id="coEmail" type="email" placeholder="name@company.com">'
     + '<label>Phone (optional)</label><input id="coPhone" type="tel">'
@@ -2417,17 +2433,21 @@ function openCreateOrder(toCart) {
 function closeCreateOrder() { const o = q("coOv"); if (o) o.remove(); }
 // Size breakdown for each line (the quote only has XS–XL / 2XL / 3XL totals); kept on the style so it's there next time.
 const CO_SIZES = { std: ["XS", "S", "M", "L", "XL"], x2: ["2XL"], x3: ["3XL", "4XL", "5XL"] };
-// DTF has one price for every size, so its grid goes up to 3XL. The other methods price 2XL / 3XL on their own lines.
-function coSizeNames(m, size) { return size === "std" && !SIZE_COST[m] ? [...CO_SIZES.std, "2XL", "3XL"] : CO_SIZES[size] || CO_SIZES.std; }
+// The XS–XL grid also has 2XL / 3XL while the quote has no line for them (see moveBigSizes).
+function coSizeNames(part, l, it) {
+  if (l.size !== "std") return CO_SIZES[l.size];
+  if (it && part.method === "emb" && isCap(it)) return CO_SIZES.std;
+  const has = z => part.lines.some(x => x.id === l.id && x.size === z);
+  return [...CO_SIZES.std, ...(has("x2") ? [] : ["2XL"]), ...(has("x3") ? [] : ["3XL"])];
+}
 function itemAnyQuote(id) { if (orderItems.some(it => it.id === id)) return orderItems.find(it => it.id === id); for (const s of quotes) { const f = (s.orderItems || []).find(it => it.id === id); if (f) return f; } return null; }
 function sizeGridHTML(parts) {
   let h = '', n = 0;
   parts.forEach(p => p.lines.forEach(l => {
-    const it = itemAnyQuote(l.id), saved = (it && it.sizeSplit && it.sizeSplit[l.size]) || {}, names = coSizeNames(p.method, l.size);
+    const it = itemAnyQuote(l.id), saved = (it && it.sizeSplit && it.sizeSplit[l.size]) || {}, names = coSizeNames(p, l, it);
     if (l.size === "x2") { h += '<input type="hidden" data-co-line="' + n + '" data-co-fixed="2XL">'; n++; return; }
     h += '<div class="co-sz" data-co-line="' + n + '" data-qty="' + l.qty + '"><div class="co-sz-h"><span>' + esc(l.code + (l.color ? " · " + l.color : "") + (l.size === "x3" ? " · 3XL+" : "")) + '</span><small id="coszc-' + n + '"></small></div><div class="co-sz-g">'
-      + names.map(z => '<label>' + z + '<input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + (saved[z] || '') + '" oninput="coSizeCount(' + n + ')"></label>').join('') + '</div>'
-      + (SIZE_COST[p.method] && l.size === "std" && it && !it.sizes && !isCap(it) ? '<div class="muted small" style="margin-top:6px">2XL / 3XL have their own price: add them with "+ 2XL / 3XL" on the style.</div>' : '') + '</div>';
+      + names.map(z => '<label>' + z + '<input type="number" min="0" inputmode="numeric" data-sz="' + z + '" value="' + (saved[z] || '') + '" oninput="coSizeCount(' + n + ')"></label>').join('') + '</div></div>';
     n++;
   }));
   setTimeout(() => { for (let i = 0; i < n; i++) coSizeCount(i); }, 0);
@@ -2454,10 +2474,32 @@ function applySizes(parts) {
   }));
   return err;
 }
+// 2XL / 3XL typed in the XS–XL grid go to their own lines in the quote, which have their own price.
+function moveBigSizes(parts) {
+  let moved = false;
+  parts.forEach(p => { if (!SIZE_COST[p.method]) return; p.lines.forEach(l => {
+    const it = itemAnyQuote(l.id), sp = l.size === "std" && it && it.sizeSplit && it.sizeSplit.std; if (!sp || !(sp["2XL"] || sp["3XL"])) return;
+    const n2 = sp["2XL"] || 0, n3 = sp["3XL"] || 0;
+    if (!it.sizes) { it.sizes = true; it.q2 = ""; it.q3 = ""; }
+    it.qty = String(l.qty - n2 - n3); if (n2) it.q2 = String(n2); if (n3) { it.q3 = String(n3); it.sizeSplit.x3 = { "3XL": n3 }; }
+    delete sp["2XL"]; delete sp["3XL"]; moved = true;
+  }); });
+  return moved;
+}
+// The order's lines with their sizes. Stops (error text) when the sizes don't add up, or when 2XL / 3XL changed the total.
+function sizedParts() {
+  let parts = orderPartsForShopify(); const err = applySizes(parts); if (err) return { err };
+  if (!moveBigSizes(parts)) return { parts };
+  const before = coTotal(parts); renderOrderItems();
+  parts = orderPartsForShopify(); q("coLines").innerHTML = coLinesHTML(parts); q("coSizes").innerHTML = sizeGridHTML(parts);
+  const err2 = applySizes(parts); if (err2) return { err: err2 };
+  const now = coTotal(parts);
+  return Math.abs(now - before) < 0.005 ? { parts } : { err: "2XL / 3XL have their own price: the total is now " + fmt(now) + " (was " + fmt(before) + "). Click again to continue." };
+}
 async function createOrder() {
   const go = q("coGo"), msg = q("coMsg"); go.disabled = true; go.textContent = "Creating…"; msg.innerHTML = "";
   try {
-    const parts = orderPartsForShopify(), szErr = applySizes(parts);
+    const { parts, err: szErr } = sizedParts();
     if (szErr) throw new Error(szErr);
     const body = { mode: "quote", parts, files: await logoFilesForOrder(), quoteName: q("qName").value || "",
       customer: { name: q("coName").value, email: q("coEmail").value, phone: q("coPhone").value }, note: q("coNote").value };
@@ -2474,7 +2516,7 @@ async function createOrder() {
 // Send to my cart: the lines go to a hidden-product cart on tbdezign.com (added to what is already in the cart)
 async function sendQuoteToCart() {
   const btn = q("coCart"), msg = q("coMsg"); msg.innerHTML = "";
-  const parts = orderPartsForShopify(), szErr = applySizes(parts);
+  const { parts, err: szErr } = sizedParts();
   if (szErr) { msg.innerHTML = '<div class="co-err">' + esc(szErr) + '</div>'; return; }
   const win = window.open("about:blank", "_blank");   // opened now, so the popup blocker allows it
   btn.disabled = true; btn.textContent = "Sending…";
