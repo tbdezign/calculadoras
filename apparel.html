@@ -540,7 +540,7 @@
 </style>
 <div id="tbdCloud"><img class="tc-logo" src="https://cdn.shopify.com/s/files/1/0730/9158/0092/files/logo-png.png?v=1773444846" alt="TBDezign"><span class="tc-dot"></span><span class="tc-msg">Conectando…</span></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
-<script src="pricing.js"></script>
+<script src="pricing.js?v=20261231"></script>
 <script>
 window.TBDCloud = (function () {
   const SB_URL = "https://fipimpagtmdhuznclqdn.supabase.co";
@@ -1877,7 +1877,7 @@ const METHODS = {
     views: it => embViews(it),
     print: it => T().emb + " · " + (pantsUsed(it) ? pantsText(it) : placeText(embPrintViews(it), isCap(it) ? 0 : embSpots(it), isCap(it) ? null : it)),
     price(it, size) { const c = sizeCost(it, size), fx = fixedOf(it, size), es = embSpots(it), sp = suppShipFor(it, itemShip(it)), r = embCalc(c, totalQty(), es, sp, shipQtyFor(it), it.stitches, fx), d = TBDPricing.embDeco(totalQty(), it.stitches);
-      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + "×2") + " + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(r.clientShip) : " + $" + (sp + r.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
+      return { ...r, detail: (fx ? "fixed " + fmt(fx) : fmt(c) + (c >= 10 ? "÷0.55" : "×2")) + " + " + fmt(d.base) + (d.extraK ? " + " + d.extraK + "k×" + fmt(d.per1k) : "") + (es > 0 ? " + " + es + "×" + fmt(d.base) + " spots" : "") + (inCombo() ? (sp ? " + $" + sp + " supplier ship/" + shipQtyFor(it) : " + free supplier ship") + outShipTxt(r.clientShip) : " + $" + (sp + r.clientShip) + " ship/" + totalQty() + (sp ? "" : " (supplier ship free)")) }; },
     tierPrice(it, t, size) { return embCalc(sizeCost(it, size), t, embSpots(it), tierSuppShip(sizeCost(it, "std"), t, itemShip(it)), tierShipQty(t), it.stitches, fixedOf(it, size)).perPiece; },
     setup() { if (!embSet.dig) return null; const L = T(), n = embDigCount();
       if (!n) return { total: 0, cost: 0, lines: [L.digit + ": " + L.digitDone] };
@@ -2774,7 +2774,7 @@ const FOOTERS = {
   dtf:"Unit price = cost ÷ divisor (0.50 under $3, 0.55 for $3+) + $30 ÷ qty + placement + extra spots + client shipping ÷ qty ($15 up to 15 pcs, $20 up to 36, $25 up to 72, $30 for 73+) (in-house: + $17 sheet shipping ÷ qty, min 10) · rounded to $0.10",
   v2:"Unit price = vendor tier price × 2 (÷ 0.55 when $20+) + (vendor shipping + $10 blind ship + protection) ÷ total qty · rounded to $0.10",
   blank:"Unit price = cost ÷ divisor (0.50 under $3, 0.55 for $3+; or the fixed retail price) + supplier shipping ÷ qty + client shipping ÷ qty ($15 up to 15 pcs, $20 up to 36, $25 up to 72, $30 for 73+) · rounded up to $0.10 · min 4 pcs",
-  emb:"Unit price = blank × 2 + embroidery rate × 2 per spot + (supplier shipping + client shipping) ÷ total pcs · rounded up to $0.10. Shipping is pass-through: no markup, and it's counted in your cost too.",
+  emb:"Unit price = blank × 2 (÷ 0.55 when the blank costs $10+) + embroidery rate × 2 per spot + (supplier shipping + client shipping) ÷ total pcs · rounded up to $0.10. Shipping is pass-through: no markup, and it's counted in your cost too.",
 };
 
 // ──── MOCKUP ────

@@ -165,9 +165,9 @@
     return { perPiece: totalRetail, unitCost: totalCost, divisor, shipQty, shipIn, shipOut, fixed };
   }
 
-  // ── Embroidery: blank × 2 + rate × 2 per spot + (supplier + client shipping) ÷ pieces; shipping is pass-through
-  // ── Embroidery: blank × 2 + table price per spot (by order qty) + stitches over 9,000 on the main logo + shipping
+  // ── Embroidery: blank × 2 (÷ 0.55 when the blank costs $10+) + table price per spot (by order qty) + stitches over 9,000 on the main logo + shipping
   // Extra stitches are rounded UP to the next 1,000 (11,200 stitches = 3 × 1,000 extra). Unknown stitch count = up to 9,000.
+  function embBlank(cost) { return cost >= 10 ? cost / 0.55 : cost * 2; }
   function embDeco(tq, stitches, cfg) {
     const E = (cfg || CONFIG).emb; let row = E.table[0];
     E.table.forEach(r => { if (tq >= r[0]) row = r; });
@@ -183,7 +183,7 @@
     const suppShip = a.suppShip == null ? E.suppShip : a.suppShip, clientShip = a.clientShip != null ? a.clientShip : E.clientShip != null ? E.clientShip : clientShipFor(a.tq, cfg);
     const ship = (suppShip + clientShip) / a.tq;
     const fixed = +a.retail > 0;
-    const rp = ceil10((fixed ? +a.retail : a.blank * 2) + deco + ship);
+    const rp = ceil10((fixed ? +a.retail : embBlank(a.blank)) + deco + ship);
     const cp = a.blank + decoCost + ship;
     return { perPiece: rp, unitCost: cp, deco, fixed, clientShip };
   }
@@ -252,7 +252,7 @@
     const z = size || "std"; if (z === "std" || method === "dtf") return +r.std;
     if (+r[z] > 0) return +r[z];
     const diff = blankCost(method, p, z, true) - blankCost(method, p, "std", true); if (!(diff > 0)) return +r.std;
-    const mk = method === "emb" ? 2 : 1 / (blankCost(method, p, "std", true) < 3 ? 0.5 : 0.55);
+    const mk = method === "emb" ? (blankCost(method, p, z, true) >= 10 ? 1 / 0.55 : 2) : 1 / (blankCost(method, p, "std", true) < 3 ? 0.5 : 0.55);
     return Math.round((+r.std + diff * mk) * 100) / 100;
   }
   function quoteOrder(order, products, cfg) {
@@ -399,7 +399,7 @@
     return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, blank, blankClientShip, clientShipFor, pantsSpotList, isDark, hexLum, stylePrices, embDeco, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
+  const api = { CONFIG, blank, blankClientShip, clientShipFor, pantsSpotList, isDark, hexLum, stylePrices, embDeco, embBlank, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
