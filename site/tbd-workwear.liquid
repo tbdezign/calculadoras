@@ -170,6 +170,9 @@
   .ww-pill.on { background: #051024; border-color: #051024; color: #fff; }
   .ww-upload { width: 100%; padding: 22px; border-radius: 12px; border: 1.5px dashed #c9d1da; background: #fafbfc; color: #051024; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; }
   .ww-upload.on { border-color: #1a7698; }
+  .ww-blank { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px 16px; flex-wrap: wrap; margin-top: 12px; }
+  @media (max-width: 560px) { .ww-spot.ww-pants > b { flex: 1 0 100%; } }
+  .ww-ch.ww-blank .ww-blankt { flex: 1 1 260px; color: #051024; }
   .ww-ch, .ww-upload, .ww-link, .ww-pill, .ww-tlsw, .ww label[for] { cursor: pointer; }
   .ww-ch { transition: border-color .15s, box-shadow .15s; }
   .ww-ch:not(.on):hover { border-color: #9fb3c2; box-shadow: 0 2px 10px rgba(5,16,36,.06); }
@@ -349,6 +352,50 @@
   .ww-rev .t { font-weight: 600; color: #051024; }
   .ww-rev-pics { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
   .ww-rev-pics img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #eee; }
+  /* own reviews (Supabase "reviews"): purchase details, method filter, reviews wall at the end of the catalog */
+  .ww-rev-buy { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .ww-rev-buy span { font-size: 11.5px; padding: 3px 9px; border-radius: 20px; background: #f3f5f7; color: #2d3644; }
+  .ww-rev-buy span.m { background: #e6f0d6; color: #3f5a14; font-weight: 600; }
+  .ww-revf { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0 2px; }
+  .ww-revf button { font: inherit; font-size: 12.5px; min-height: 34px; padding: 6px 13px; border-radius: 20px; border: 1px solid #d5dbe2; background: #fff; color: #2d3644; cursor: pointer; }
+  .ww-revf button.on { background: #051024; border-color: #051024; color: #fff; font-weight: 600; }
+  .ww-wall { margin: 44px 0 8px; padding-top: 36px; border-top: 1px solid #eef0f3; }
+  .ww-wall-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+  .ww-wall-h .eb { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #5f8a1f; }
+  .ww-wall-h h2 { font-family: 'Montserrat', sans-serif; font-weight: 800; font-size: clamp(22px, 3vw, 28px); color: #051024; margin: 6px 0 4px; }
+  .ww-wall-h h2 em { font-weight: 500; color: #1a7698; }
+  .ww-wall-h p { margin: 0; font-size: 14px; color: #4b5563; }
+  .ww-wall-sum { display: flex; align-items: center; gap: 12px; background: #f4f6f8; border-radius: 14px; padding: 12px 18px; }
+  .ww-wall-sum .big { font-family: 'Montserrat', sans-serif; font-size: 32px; font-weight: 800; color: #051024; }
+  .ww-wall-sum .ww-stars { font-size: 16px; }
+  .ww-wall-sum small { display: block; font-size: 12px; color: #4b5563; margin-top: 3px; }
+  .ww-wall-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 14px; align-items: stretch; }
+  .ww-wcard { display: flex; flex-direction: column; gap: 10px; border: 1px solid #e8ebef; border-radius: 14px; padding: 18px; background: #fff; min-width: 0; }
+  .ww-wcard .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .ww-wcard .ava-row { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .ww-wcard .ava { width: 38px; height: 38px; border-radius: 50%; background: #ecebfb; color: #5b4fc4; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; flex-shrink: 0; }
+  .ww-wcard .nm { font-weight: 600; color: #051024; font-size: 14px; }
+  .ww-wcard .sd { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; color: #4b5563; flex-shrink: 0; }
+  .ww-wcard .sd .ww-stars { font-size: 15px; }
+  .ww-wcard .t { font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 15px; color: #051024; }
+  .ww-wcard p { margin: 0; font-size: 14px; line-height: 1.6; color: #1f2937; }
+  .ww-wcard .ww-rev-pics { margin-top: 0; }
+  .ww-rpic { border: 0; padding: 0; background: none; cursor: zoom-in; border-radius: 8px; line-height: 0; }
+  .ww-wcard .buy { margin-top: auto; display: flex; gap: 12px; align-items: center; padding-top: 12px; border-top: 1px solid #eef0f3; }
+  .ww-wcard .th { width: 72px; height: 72px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: #f4f6f8; display: flex; align-items: center; justify-content: center; }
+  .ww-wcard .th img, .ww-wcard .th svg { width: 100%; height: 100%; object-fit: contain; }
+  .ww-wcard .bi { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ww-wcard .style { font-size: 12.5px; color: #4b5563; }
+  .ww-wcard .style a { color: #051024; font-weight: 600; text-decoration: none; }
+  .ww-wcard .style a:hover { text-decoration: underline; }
+  .ww-wcard .ww-rev-buy { margin-top: 4px; }
+  .ww-wcard .go { font-size: 13px; font-weight: 600; color: #1a7698; text-decoration: none; margin-top: 6px; }
+  .ww-wcard .go:hover { text-decoration: underline; }
+  .ww-wall-more { display: flex; justify-content: center; margin-top: 18px; }
+  .ww-wall-cta { text-align: left; margin: 18px 0 0; font-size: 14px; color: #4b5563; } .ww-wall--one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; } .ww-wall--one .ww-wall-grid { grid-template-columns: 1fr; margin-top: 0; } .ww-wall--two .ww-wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 760px) { .ww-wall--one { display: block; } .ww-wall--one .ww-wall-grid { margin-top: 16px; } .ww-wall--two .ww-wall-grid { grid-template-columns: 1fr; } }
+  .ww-wall-cta a { color: #1a7698; font-weight: 600; }
+  @media (max-width: 1000px) { .ww-wall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .ww-wall-grid { grid-template-columns: 1fr; } .ww-wcard { padding: 16px; } }
   .ww-tbl { overflow-x: auto; }
   .ww-tbl table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
   .ww-tbl th, .ww-tbl td { padding: 9px 12px; text-align: center; border-bottom: 1px solid #eceef1; white-space: nowrap; }
@@ -403,6 +450,13 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/gh/tbdezign/calculadoras@402e2f3/site/brief.js" defer></script>
+{%- comment -%} Matching style + Style family (product metafields on the ww-* products, collection "workwear-styles-data") for the "Add another style" order {%- endcomment -%}
+<script>window.WW_META = {
+{%- for p in collections['workwear-styles-data'].products limit: 100 -%}
+{%- assign mp = p.metafields.custom.matching_style.value -%}
+{{ p.handle | remove_first: 'ww-' | upcase | json }}: { "family": {{ p.metafields.custom.style_family.value | default: '' | json }}, "match": {{ mp.handle | default: '' | remove_first: 'ww-' | upcase | json }} }{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+};</script>
 {% raw %}
 <script>
 (function () {
@@ -417,6 +471,9 @@
     'Polo': 'M36 12 L22 16 L8 30 L18 40 L26 34 L26 90 L74 90 L74 34 L82 40 L92 30 L78 16 L64 12 L56 22 L50 34 L44 22 Z'
   };
   SHAPE['Scrub top'] = 'M34 12 L22 16 L8 30 L18 40 L26 34 L26 90 L74 90 L74 34 L82 40 L92 30 L78 16 L66 12 L50 38 Z';
+  // pants: front, and the side view (one leg)
+  SHAPE['Scrub pants'] = SHAPE['Pants'] = 'M27 7 L73 7 L77 30 L79 94 L55 94 L50 38 L45 94 L21 94 L23 30 Z';
+  var PANTS_SIDE = 'M37 8 L61 8 L65 34 L62 93 L40 93 L35 34 Z';
   // Side view (sleeve facing us) for a color with no side photo: the sleeve logo sits at DEF.sl (center, upper third).
   var SIDE_SLEEVE = {
     'short': 'M37 13 Q50 6 63 13 Q68 28 71 45 Q50 52 29 45 Q32 28 37 13 Z',
@@ -424,6 +481,7 @@
   };
   function sideSvg(type, hex) {
     var f = hex || '#fff', ln = ' stroke="#c9d1da" stroke-width="1.2" stroke-linejoin="round"';
+    if (/pant/i.test(type || '')) return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + PANTS_SIDE + '" fill="' + f + '"' + ln + '/></svg>';
     var body = 'M35 12 Q50 7 65 12 Q71 22 70 34 L71 90 L29 90 L30 34 Q29 22 35 12 Z', sl = SIDE_SLEEVE[type === 'Long sleeve' ? 'long' : 'short'];
     var collar = type === 'Polo' ? '<path d="M39 12 L50 5 L61 12 L58 17 L42 17 Z" fill="' + f + '"' + ln + '/>' : '';
     return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + body + '" fill="' + f + '"' + ln + '/><path d="M29.5 85 L70.5 85" stroke="#000" stroke-opacity=".08" stroke-width="1"/>' + collar
@@ -513,9 +571,9 @@
 
   var DATA = null, STYLES = [], byCode = {};
   var F = { type: [], fit: [], mat: [], fam: [], open: null, sort: '' };
-  var O = { reorder: false, reorderNo: '', step: 1, lines: [], deco: null, logo: null, logoType: null, inks: 1, logoMode: 'have', noLogo: null, tl: null, textOpen: false, placement: 'lc', sleeves: 0, otherText: '', otherSpots: ['small'], sleeveSide: '', xlogo: {}, nextId: 1, quote: null, upsell: null, checkout: false };
+  var O = { reorder: false, reorderNo: '', step: 1, lines: [], deco: null, logo: null, logoType: null, inks: 1, logoMode: 'have', noLogo: null, tl: null, textOpen: false, placement: 'lc', sleeves: 0, otherText: '', otherSpots: ['small'], sleeveSide: '', pp: { thigh: 'l', pockets: 0, pocketSide: 'l', leg: '' }, xlogo: {}, nextId: 1, quote: null, upsell: null, checkout: false };
   var SIZES = [['2XS', 'std'], ['XS', 'std'], ['S', 'std'], ['M', 'std'], ['L', 'std'], ['XL', 'std'], ['2XL', 'x2'], ['3XL', 'x3']];
-  var NAMES = { silk: 'Silk Screen', dtf: 'DTF Full-Color Print', emb: 'Embroidery' };
+  var NAMES = { silk: 'Silk Screen', dtf: 'DTF Full-Color Print', emb: 'Embroidery', blank: 'Blank (no logo)' };
   var PLACES = [['lc', 'Left chest'], ['lcb', 'Left chest + Full back'], ['ff', 'Full front'], ['bk', 'Full back'], ['fb', 'Front + back'], ['other', 'Other']];
 
   // ── routing: #order opens the order flow; #order/TT11 starts it with that style ──
@@ -537,29 +595,93 @@
     var r = s && s.rating; if (!r || !r.count) return '';
     return '<button class="ww-rate" data-reviews="' + esc(s.code) + '" aria-label="' + (+r.avg).toFixed(1) + ' out of 5, ' + r.count + ' reviews">' + starsHtml(r.avg) + '<b>' + (+r.avg).toFixed(1) + '</b><u>(' + r.count + ')</u></button>';
   }
-  function reviewsModal(s) {
-    var r = s.rating, list = (r.reviews || []).slice(0, 30);
-    var dt = function (ms) { var d = new Date(+ms); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); };
+  function revDate(ms) { var d = new Date(+ms); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }); }
+  function revBuyHtml(v) {
+    var m = v.method ? v.method + (v.location ? ' · ' + v.location : '') : '';
+    if (!v.color && !m && !v.qty) return '';
+    return '<div class="ww-rev-buy">' + (v.color ? '<span>' + esc(v.color) + '</span>' : '') + (m ? '<span class="m">' + esc(m) + '</span>' : '') + (v.qty ? '<span>' + esc(v.qty) + ' pcs</span>' : '') + '</div>';
+  }
+  function revMethods(list) { var seen = {}; list.forEach(function (v) { if (v.method) seen[v.method] = (seen[v.method] || 0) + 1; }); return seen; }
+  function reviewsModal(s, mf) {
+    var r = s.rating, all = r.reviews || [], ms = revMethods(all), keys = Object.keys(ms);
+    var list = (mf ? all.filter(function (v) { return v.method === mf; }) : all).slice(0, 30);
+    var chip = function (m, label) { return '<button type="button" class="' + ((mf || '') === m ? 'on' : '') + '" onclick="window.__wwRevF(\'' + esc(s.code) + '\',\'' + esc(m) + '\')">' + esc(label) + '</button>'; };
     return '<div class="ww-revs" onclick="event.stopPropagation()"><h3>' + esc(s.name) + '</h3>'
       + '<div class="ww-revsum"><span class="big">' + (+r.avg).toFixed(1) + '</span><span>' + starsHtml(r.avg) + '<br>' + r.count + ' review' + (r.count === 1 ? '' : 's') + '</span></div>'
+      + (keys.length >= 2 ? '<div class="ww-revf">' + chip('', 'All') + keys.map(function (k) { return chip(k, k + ' (' + ms[k] + ')'); }).join('') + '</div>' : '')
       + list.map(function (v) {
-        return '<div class="ww-rev"><div class="ww-rev-h">' + starsHtml(v.stars) + '<b>' + esc(v.name || 'Customer') + '</b>' + (v.verified ? '<span class="ww-rev-v">✓ Verified buyer</span>' : '') + '<span>' + esc(dt(v.date)) + '</span></div>'
+        return '<div class="ww-rev"><div class="ww-rev-h">' + starsHtml(v.stars) + '<b>' + esc(v.name || 'Customer') + '</b>' + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '<span>' + esc(revDate(v.date)) + '</span></div>'
           + (v.title || v.text ? '<p>' + (v.title ? '<span class="t">' + esc(v.title) + '</span><br>' : '') + esc(v.text || '') + '</p>' : '')
+          + revBuyHtml(v)
           + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 4).map(function (u) { return '<img src="' + esc(u) + '" alt="" loading="lazy">'; }).join('') + '</div>' : '')
           + '</div>';
       }).join('') + '</div>';
+  }
+  window.__wwRevF = function (code, m) { var s = byCode[code]; if (s && s.rating) openZoom(reviewsModal(s, m)); };
+
+  // ── our own reviews (Supabase function "reviews", sent from /pages/review): merged into each style's rating, next to Doran's ──
+  var REV_API = 'https://fipimpagtmdhuznclqdn.supabase.co/functions/v1/reviews';
+  var WALL = { m: '', n: 6 }, REV_MIN = 3;   // summary + count show from 3 reviews; method filter from 2 decoration types
+  function loadOwnReviews() {
+    fetch(REV_API + '?list=workwear').then(function (r) { return r.json(); }).then(function (d) {
+      var by = {};
+      (d.reviews || []).forEach(function (r) {
+        var code = String(r.product_handle || '').replace(/^ww-/, '').toUpperCase();
+        (by[code] = by[code] || []).push({ stars: r.rating, name: r.display_name, biz: r.business, verified: r.verified, date: Date.parse(r.created_at), title: r.title, text: r.body, pics: r.photos || [], color: r.color, method: r.method, location: r.location, qty: r.qty, own: true });
+      });
+      var n = 0, sum = 0;
+      STYLES.forEach(function (s) {
+        var mine = by[String(s.code).toUpperCase()] || [], old = s.rating && s.rating.count ? s.rating : null;
+        if (mine.length) {
+          var c = (old ? old.count : 0) + mine.length, t = (old ? old.avg * old.count : 0) + mine.reduce(function (a, v) { return a + v.stars; }, 0);
+          s.rating = { count: c, avg: Math.round(t / c * 10) / 10, reviews: mine.concat(old ? old.reviews || [] : []).sort(function (a, b) { return (+b.date || 0) - (+a.date || 0); }) };
+        }
+        if (s.rating && s.rating.count) { n += s.rating.count; sum += s.rating.avg * s.rating.count; }
+      });
+      DATA.reviews = n ? { count: n, avg: Math.round(sum / n * 10) / 10 } : null;
+      if (location.hash.indexOf('#order') !== 0) renderCatalog();
+    }).catch(function () {});
+  }
+  // reviews wall at the end of the catalog (written reviews only, newest first): each card shows the style + color ordered and links to it
+  //    1 review: header left + card right · 2 reviews: header on top + 2 cards · 3+: grid (3 / 2 / 1)
+  function wallHtml() {
+    var all = [];
+    STYLES.forEach(function (s) { ((s.rating && s.rating.reviews) || []).forEach(function (v) { if (v.title || v.text) all.push({ v: v, s: s }); }); });
+    if (!all.length) return '';
+    all.sort(function (a, b) { return (+b.v.date || 0) - (+a.v.date || 0); });
+    var ms = revMethods(all.map(function (x) { return x.v; })), keys = Object.keys(ms), tot = DATA.reviews;
+    var list = WALL.m ? all.filter(function (x) { return x.v.method === WALL.m; }) : all;
+    var mode = all.length === 1 ? 'one' : all.length === 2 ? 'two' : '';
+    var cta = '<p class="ww-wall-cta">Ordered from us? <a href="?review=find">Leave a review</a></p>';
+    var h = '<section class="ww-wall' + (mode ? ' ww-wall--' + mode : '') + '" aria-labelledby="ww-wall-h"><div class="ww-wall-h"><div><div class="eb">FROM OUR CLIENTS</div><h2 id="ww-wall-h">Worn by businesses <em>like yours.</em></h2><p>See exactly what each client ordered: style, color, and print.</p>' + (mode === 'one' ? cta : '') + '</div>'
+      + (tot && tot.count >= REV_MIN ? '<div class="ww-wall-sum"><span class="big">' + (+tot.avg).toFixed(1) + '</span><span>' + starsHtml(tot.avg) + '<small>' + tot.count + ' customer review' + (tot.count === 1 ? '' : 's') + '</small></span></div>' : '') + '</div>';
+    if (keys.length >= 2) h += '<div class="ww-revf">' + [['', 'All']].concat(keys.map(function (k) { return [k, k + ' (' + ms[k] + ')']; })).map(function (o) { return '<button type="button" class="' + (WALL.m === o[0] ? 'on' : '') + '" data-wallf="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+    h += '<div class="ww-wall-grid">' + list.slice(0, WALL.n).map(function (x) {
+      var v = x.v, s = x.s, nm = v.name || 'Customer', dt = v.date ? new Date(+v.date) : null, link = '#order/' + encodeURIComponent(s.code);
+      return '<article class="ww-wcard"><div class="top"><div class="ava-row"><span class="ava" aria-hidden="true">' + esc(nm.charAt(0).toUpperCase()) + '</span><div><div class="nm">' + esc(nm) + '</div>'
+        + (v.verified ? '<span class="ww-rev-v">✓ Verified purchase</span>' : '') + '</div></div>'
+        + '<div class="sd">' + starsHtml(v.stars) + (dt && !isNaN(dt) ? '<span>' + esc(dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) + '</span>' : '') + '</div></div>'
+        + (v.title ? '<div class="t">' + esc(v.title) + '</div>' : '') + (v.text ? '<p>' + esc(v.text) + '</p>' : '')
+        + (v.pics && v.pics.length ? '<div class="ww-rev-pics">' + v.pics.slice(0, 4).map(function (u) { return '<button type="button" class="ww-rpic" data-revpic="' + esc(u) + '" aria-label="Enlarge photo"><img src="' + esc(u) + '" alt="Customer photo" loading="lazy"></button>'; }).join('') + '</div>' : '')
+        + '<div class="buy"><a class="th" href="' + link + '" aria-label="Order the ' + esc(s.name) + '">' + imgHtml(s, v.color || null) + '</a>'
+        + '<div class="bi"><div class="style">Purchased: <a href="' + link + '">' + esc(s.name) + '</a></div>' + revBuyHtml(v)
+        + '<a class="go" href="' + link + '">Order this style →</a></div></div></article>';
+    }).join('') + '</div>';
+    if (list.length > WALL.n) h += '<div class="ww-wall-more"><button type="button" class="ww-link" data-wallmore>Show more reviews</button></div>';
+    if (mode !== 'one') h += cta;
+    return h + '</section>';
   }
   function heroHtml(order) {
     return '<div class="ww-crumb"><a href="/">Home</a> › ' + (order ? '<a href="#">Workwear &amp; Apparel</a> &rsaquo; Order custom shirts' : 'Workwear &amp; Apparel') + '</div>'
       + '<span class="ww-tag">' + (order ? 'Order custom shirts' : 'Workwear &amp; Apparel') + '</span>'
       + (order ? '<h1 class="ww-h1">Your team, your logo<br><em>ready in a few clicks.</em></h1><p class="ww-sub">Pick your shirts and upload your logo. We choose the best print method for your order and show your price right away.</p>'
                : '<h1 class="ww-h1">Branded workwear<br><em>your team will actually wear.</em></h1><p class="ww-sub">Pick a style, add your logo and see your price right away. Printed or embroidered, we choose the best method for your order.</p>')
-      + '<div class="ww-trust">' + (DATA.reviews && DATA.reviews.count ? '<span class="ww-trate">' + starsHtml(DATA.reviews.avg) + ' <b>' + (+DATA.reviews.avg).toFixed(1) + '</b>&nbsp;· ' + DATA.reviews.count + ' customer reviews</span>' : '') + '<span>Mix styles &amp; colors</span><span>From ' + DATA.minimums.dtf + ' pieces</span><span>Free shipping</span><span>Every file checked by our team</span><span>Free proof before printing</span></div>';
+      + '<div class="ww-trust">' + (DATA.reviews && DATA.reviews.count >= REV_MIN ? '<span class="ww-trate">' + starsHtml(DATA.reviews.avg) + ' <b>' + (+DATA.reviews.avg).toFixed(1) + '</b>&nbsp;· ' + DATA.reviews.count + ' customer review' + (DATA.reviews.count === 1 ? '' : 's') + '</span>' : '') + '<span>Mix styles &amp; colors</span><span>From ' + DATA.minimums.dtf + ' pieces</span><span>Free shipping</span><span>Every file checked by our team</span><span>Free proof before printing</span></div>';
   }
 
   // ════════ CATALOG ════════
   var FDEF = [
-    { key: 'type', title: 'Style', opts: [['T-shirt', 'T-shirts'], ['Long sleeve', 'Long sleeve'], ['Polo', 'Polos'], ['Scrub top', 'Scrub tops'], ['Hoodie', 'Hoodies']] },
+    { key: 'type', title: 'Style', opts: [['T-shirt', 'T-shirts'], ['Long sleeve', 'Long sleeve'], ['Polo', 'Polos'], ['Scrub top', 'Scrub tops'], ['Scrub pants', 'Scrub pants'], ['Pants', 'Pants'], ['Hoodie', 'Hoodies']] },
     { key: 'fit', title: 'Fit', opts: [["Men's", "Men's"], ["Women's", "Women's"], ['Unisex', 'Unisex'], ['Youth', 'Youth']] },
     { key: 'mat', title: 'Material', opts: [['Performance', 'Performance', 'moisture-wicking'], ['100% cotton', '100% cotton'], ['Cotton blend', 'Cotton blend']] },
     { key: 'fam', title: 'Color', color: true, opts: Object.keys(FAMHEX).map(function (k) { return [k, k]; }) }
@@ -611,14 +733,27 @@
         + (s.from ? '<div class="ww-from">From ' + (s.sale && s.fromRegular > s.from ? '<span class="ww-was">' + money(s.fromRegular) + '</span><b class="ww-salep">' + money(s.from) + '</b>' : '<b>' + money(s.from) + '</b>') + ' / piece' + saleEnd(s) + '</div>' : '<div class="ww-from"></div>')
         + '<a class="ww-cta" href="#order/' + encodeURIComponent(s.code) + '" aria-label="Customize ' + esc(s.name) + '">Customize</a></div></article>';
     }).join('') + '</div>';
-    h += '<p class="ww-note">"From" price: 25+ pieces with a 1-color left chest print. Your exact price shows as you build your order.</p>';
-    app.innerHTML = h;
+    h += '<p class="ww-note">"From" price: 25+ pieces with a small 1-color print in one spot. Your exact price shows as you build your order.</p>';
+    app.innerHTML = h + wallHtml();
   }
 
   // ════════ ORDER ════════
   function addLine(code) { var st = byCode[code]; O.lines.push({ id: O.nextId++, code: code, color: (st.colors[0] || {}).name || '', sizes: {} }); O.quote = null; }
   function qtyOf(l) { return SIZES.reduce(function (a, s) { return a + (+l.sizes[s[0]] || 0); }, 0); }
   function total() { return O.lines.reduce(function (a, l) { return a + qtyOf(l); }, 0); }
+  // ── blank order (no logo) and pants (their own logo spots) ──
+  function isBlank() { return O.deco === 'none'; }
+  function isPants(st) { return /pant|jogger|shorts/i.test((st || {}).type || ''); }
+  function lineSt(f) { return O.lines.filter(function (l) { return qtyOf(l) > 0; }).some(function (l) { return f(byCode[l.code]); }); }
+  function hasPants() { return lineSt(isPants); }
+  function hasShirts() { return lineSt(function (st) { return !isPants(st); }); }
+  function pantsText() {
+    var p = O.pp, w = function (x) { return x === 'r' ? 'right' : 'left'; }, a = [];
+    if (p.thigh) a.push(w(p.thigh) + ' thigh');
+    if (p.pockets === 1) a.push(w(p.pocketSide) + ' cargo pocket'); else if (p.pockets === 2) a.push('both cargo pockets');
+    if (p.leg) a.push('side of the ' + w(p.leg) + ' leg');
+    return a.join(' + ');
+  }
   // light vs dark shirt (Silk Screen can't mix both in one order)
   function isLight(hex) {
     var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return true;
@@ -668,11 +803,12 @@
   // the method our rule picks; the client can still choose DTF over Silk Screen when DTF costs less on this order
   // "I don't have a logo": we make one (Custom Logo Design) or the customer sends it later → priced as DTF until we see it
   // "Create a logo for me" (Custom Logo Design) or "Send it after checkout": priced as DTF until we see the logo
-  function designOrder() { return O.logoMode === 'none' && O.noLogo === 'design'; }
-  function laterOrder() { return O.logoMode === 'later'; }
+  function designOrder() { return !isBlank() && O.logoMode === 'none' && O.noLogo === 'design'; }
+  function laterOrder() { return !isBlank() && O.logoMode === 'later'; }
   function pending() { return designOrder() || laterOrder(); }
   var REFUND = 'If your logo is just a few solid colors, it can be screen printed for less, and we refund the difference.';
   function ruleMethod() {
+    if (isBlank()) return 'blank';
     if (O.deco === 'emb') return 'emb';
     if (O.deco === 'print' && pending()) return 'dtf';
     if (O.deco === 'print' && O.logoType) return silkFits() && !mixedShades() ? 'silk' : 'dtf';
@@ -686,7 +822,7 @@
   // Extra spots (sleeves, more spots) can carry the same logo or a different one.
   // Embroidery: each different logo has its own digitizing; the same logo in more spots is digitized once.
   function extraSpots() {
-    var k = [];
+    var k = []; if (isBlank() || !hasShirts()) return k;
     if (O.placement === 'other') for (var i = 1; i < O.otherSpots.length; i++) k.push(['o' + i, 'Spot ' + (i + 1)]);
     if (O.sleeves === 1) k.push(['sl', O.sleeveSide === 'r' ? 'Right sleeve' : O.sleeveSide === 'l' ? 'Left sleeve' : 'Sleeve']);
     if (O.sleeves === 2) { k.push(['sr', 'Right sleeve']); k.push(['sl', 'Left sleeve']); }
@@ -741,7 +877,7 @@
     return tones.map(function (sh) { var c = O.logo.colors.filter(function (x) { return cdist(x, sh.hex) < 70; })[0]; return c ? { c: c, shirt: sh } : null; }).filter(Boolean);
   }
   function colorWord(c, sh) { return lum(c) < 60 ? 'black' : lum(c) > 225 ? 'white' : String(sh.name).toLowerCase(); }
-  function minPcs() { var mn = DATA.minimums; return Math.min(mn.silk, mn.dtf, mn.emb); }
+  function minPcs() { var mn = DATA.minimums; return Math.min(mn.silk, mn.dtf, mn.emb, mn.blank); }
   // "from" price of the order's styles (25 pcs, 1-color left chest): print = cheapest of Silk Screen / DTF
   function fromPrice(kind) {
     var v = O.lines.map(function (l) { var f = (byCode[l.code] || {}).fromBy || {}; var x = kind === 'emb' ? f.emb : Math.min(f.silk == null ? 1e9 : f.silk, f.dtf == null ? 1e9 : f.dtf); return x != null && x < 1e9 ? x : null; }).filter(function (x) { return x != null; });
@@ -753,24 +889,25 @@
     var items = estItems(), t = total(); if (!t) return;
     var key = JSON.stringify(items) + mixedShades(); if (O.est && O.est.key === key) return;
     var est = O.est = { key: key, t: t, done: false };
-    var base = { logoType: 'solid', colors: 1, placement: 'lc', sleeves: 0, items: items };
+    var base = { logoType: 'solid', colors: 1, placement: 'lc', sleeves: 0, pantsPlace: { thigh: 'l' }, items: items };
     var per = function (q) { return q && !q.errors.length && q.total ? q.subtotal / q.total : null; };
-    var mk = function (m) { var o = {}; for (var k in base) o[k] = base[k]; o.method = m; o.deco = m === 'emb' ? 'emb' : 'print'; return post(o); };
-    Promise.all([t >= DATA.minimums.silk && !mixedShades() ? mk('silk') : null, t >= DATA.minimums.dtf ? mk('dtf') : null, t >= DATA.minimums.emb ? mk('emb') : null]).then(function (r) {
+    var mk = function (m) { var o = {}; for (var k in base) o[k] = base[k]; o.method = m; o.deco = m === 'emb' ? 'emb' : m === 'blank' ? 'none' : 'print'; return post(o); };
+    Promise.all([t >= DATA.minimums.silk && !mixedShades() ? mk('silk') : null, t >= DATA.minimums.dtf ? mk('dtf') : null, t >= DATA.minimums.emb ? mk('emb') : null, t >= DATA.minimums.blank ? mk('blank') : null]).then(function (r) {
       if (O.est !== est) return;
       var ps = [per(r[0]), per(r[1])].filter(function (x) { return x != null; });
-      est.print = ps.length ? Math.min.apply(null, ps) : null; est.emb = per(r[2]); est.done = true;
+      est.print = ps.length ? Math.min.apply(null, ps) : null; est.emb = per(r[2]); est.blank = per(r[3]); est.done = true;
       if (O.step === 2) renderPanel();
     });
   }
   function fromLine(kind) {
     var e = O.est;
     if (e && e.done && e.key === JSON.stringify(estItems()) + mixedShades()) {
-      var v = kind === 'emb' ? e.emb : e.print;
+      var v = kind === 'emb' ? e.emb : kind === 'blank' ? e.blank : e.print;
       if (v == null) return kind === 'emb' ? '<div class="ww-chfrom">Needs at least ' + DATA.minimums.emb + ' pieces</div>' : '';
-      return '<div class="ww-chfrom">About <strong>' + money(v) + '</strong> / shirt for your ' + pcs(e.t) + '</div>';
+      return '<div class="ww-chfrom">About <strong>' + money(v) + '</strong> / piece for your ' + pcs(e.t) + '</div>';
     }
-    var f = fromPrice(kind); return f ? '<div class="ww-chfrom">From <strong>' + money(f) + '</strong> / shirt</div>' : '';
+    if (kind === 'blank') return '';
+    var f = fromPrice(kind); return f ? '<div class="ww-chfrom">From <strong>' + money(f) + '</strong> / piece</div>' : '';
   }
   function upNote(st, code) {
     var u = st.up || {}, has = function (z) { return sizesFor(code).some(function (s) { return s[0] === z; }); }, parts = [];
@@ -784,7 +921,7 @@
     return polo || m === 'emb' ? 'lc' : 'lcb';
   }
   function orderBody(overrides) {
-    var o = { deco: O.deco === 'emb' ? 'emb' : 'print', logoType: O.logoType || 'unsure', colors: inks(), metallic: metallicOn(), mixedShades: mixedShades(), reorder: (method() === 'silk' || method() === 'emb') && O.reorder, chargeDigitizing: method() === 'emb', reorderNo: O.reorder ? O.reorderNo : '', placement: O.placement, otherSpots: O.placement === 'other' ? O.otherSpots : [], sleeves: O.sleeves, sleeveSide: O.sleeves === 1 ? O.sleeveSide : '', newLogos: newLogos(),
+    var o = { deco: isBlank() ? 'none' : O.deco === 'emb' ? 'emb' : 'print', logoType: O.logoType || 'unsure', colors: inks(), metallic: metallicOn(), mixedShades: mixedShades(), reorder: (method() === 'silk' || method() === 'emb') && O.reorder, chargeDigitizing: method() === 'emb', reorderNo: O.reorder ? O.reorderNo : '', placement: hasShirts() && !isBlank() ? O.placement : 'lc', otherSpots: hasShirts() && !isBlank() && O.placement === 'other' ? O.otherSpots : [], sleeves: hasShirts() && !isBlank() ? O.sleeves : 0, sleeveSide: O.sleeves === 1 ? O.sleeveSide : '', newLogos: newLogos(), pantsPlace: hasPants() && !isBlank() ? O.pp : null,
       items: O.lines.filter(function (l) { return qtyOf(l) > 0; }).map(function (l) {
         var q = { std: 0, x2: 0, x3: 0 }; SIZES.forEach(function (s) { q[s[1]] += +l.sizes[s[0]] || 0; });
         return { code: l.code, color: l.color, qty: q };
@@ -836,21 +973,23 @@
   function stepOk(n) {
     var m = method(), t = total();
     if (n === 1) return t > 0;
-    if (n === 2) return !!O.deco;
+    if (n === 2) return isBlank() ? t >= DATA.minimums.blank : !!O.deco;
+    if (isBlank()) return true;
     if (n === 3) return pending() || (!!O.logo && (O.deco === 'emb' || !!O.logoType));
-    if (n === 4) return !!m && t >= DATA.minimums[m] && (O.placement !== 'other' || O.otherText.trim().length > 2) && (O.sleeves !== 1 || !!O.sleeveSide) && extraSpots().every(function (k) { var x = xl(k[0]); return !x.diff || !!x.logo; });
+    if (n === 4) return !!m && t >= DATA.minimums[m] && (!hasPants() || !!pantsText()) && (!hasShirts() || ((O.placement !== 'other' || O.otherText.trim().length > 2) && (O.sleeves !== 1 || !!O.sleeveSide))) && extraSpots().every(function (k) { var x = xl(k[0]); return !x.diff || !!x.logo; });
     return true;
   }
   function maxStep() { var n = 1; while (n < 5 && stepOk(n)) n++; return n; }
-  function go(n) { O.step = Math.max(1, Math.min(n, maxStep())); O.checkout = false;
+  function go(n) { if (isBlank() && (n === 3 || n === 4)) n = O.step >= 5 ? 2 : 5;   // blank order: no logo steps
+    O.step = Math.max(1, Math.min(n, maxStep())); O.checkout = false;
     if (O.step === 2 && !O.decoPicked && bestDeco()) { O.deco = bestDeco(); requote(); } renderOrder(); window.scrollTo(0, app.offsetTop - 10); }
 
   function renderOrder() { hero.innerHTML = heroHtml(true); app.innerHTML = '<nav class="ww-steps" id="ww-steps" aria-label="Order steps"></nav><div class="ww-cols"><section class="ww-panel" id="ww-panel"></section><aside class="ww-aside" id="ww-aside"></aside></div>'; renderPanel(); requote(); renderAside(); }
   function renderSteps() {
     var ms = maxStep();
-    document.getElementById('ww-steps').innerHTML = [['Pick your shirts', 1], ['Decoration', 2], ['Logo', 3], ['Logo placement', 4], ['Preview', 5]].map(function (x) {
+    document.getElementById('ww-steps').innerHTML = (isBlank() ? [['Pick your styles', 1], ['Decoration', 2], ['Review', 5]] : [['Pick your styles', 1], ['Decoration', 2], ['Logo', 3], ['Logo placement', 4], ['Preview', 5]]).map(function (x, i) {
       var n = x[1], skip = false;
-      return (n > 1 ? '<span class="ww-sep" aria-hidden="true">›</span>' : '') + '<button class="ww-step' + (O.step === n ? ' cur' : n < O.step ? ' done' : '') + '" data-go="' + n + '"' + (n > ms || skip ? ' disabled' : '') + '><i>' + n + '</i><span class="ww-lbl">' + x[0] + '</span></button>';
+      return (n > 1 ? '<span class="ww-sep" aria-hidden="true">›</span>' : '') + '<button class="ww-step' + (O.step === n ? ' cur' : n < O.step ? ' done' : '') + '" data-go="' + n + '"' + (n > ms || skip ? ' disabled' : '') + '><i>' + (i + 1) + '</i><span class="ww-lbl">' + x[0] + '</span></button>';
     }).join('');
   }
   // sizes this style comes in (from its size table); the site sells XS–3XL
@@ -875,12 +1014,59 @@
       return '<div class="ww-qline"><div class="ww-lhead" style="margin-bottom:6px"><div><span class="ww-thumb">' + imgHtml(st, l.color) + '</span><div><b style="font-size:13px">' + esc(st.name) + '</b><br><small style="color:#4b5563" id="pcs' + l.id + '">' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small></div></div></div>' + sizesHtml(l) + '</div>';
     }).join('') + '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:14px">Total: <b id="ww-qtotal">' + pcs(total()) + '</b></span><button class="ww-pill on" data-quick="0">Done</button></div></div>';
   }
+  // ── "Add another style" order: 1 matching version (Women's ↔ Men's), 2 same style other sleeve, 3 same category,
+  //    within each: styles that come in a color already chosen, then the catalog's featured order. Styles in the order are hidden.
+  //    Matching style / Style family come from Shopify product metafields (WW_META); without them, from the style names.
+  var WW_META = window.WW_META || {};
+  function wwCat(s) { return s.type === 'Long sleeve' ? 'T-shirt' : s.type; }
+  function wwSleeve(s) { return s.type === 'Long sleeve' || /long sleeve/i.test(s.name) ? 'long' : 'short'; }
+  function wwGender(s) { var n = String(s.name).toLowerCase(); return /women|ladies/.test(n) ? 'w' : /youth|kids/.test(n) ? 'y' : /\bmen.?s\b/.test(n) ? 'm' : 'u'; }
+  function wwFamily(s) {
+    var m = WW_META[s.code]; if (m && m.family) return m.family.toLowerCase();
+    return String(s.name).toLowerCase().replace(/women.?s|ladies.?|\bmen.?s\b|youth|unisex|long sleeve|short sleeve|t-shirt|\btee\b|\b[a-z]*\d+[a-z]*\b/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  function wwMatches(a, b) {
+    var ma = (WW_META[a.code] || {}).match, mb = (WW_META[b.code] || {}).match;
+    if (ma || mb) return ma === b.code || mb === a.code;
+    return wwCat(a) === wwCat(b) && wwFamily(a) === wwFamily(b) && wwSleeve(a) === wwSleeve(b) && wwGender(a) !== wwGender(b);
+  }
+  function wwHasColor(s, colors) {
+    return colors.length && s.colors.some(function (c) { var n = slug(c.name); return colors.some(function (k) { k = slug(k); return n === k || (' ' + n + ' ').indexOf(' ' + k + ' ') >= 0 || (' ' + k + ' ').indexOf(' ' + n + ' ') >= 0; }); });
+  }
+  function pickOrder() {
+    var inOrder = O.lines.map(function (l) { return l.code; }), refs = O.lines.map(function (l) { return byCode[l.code]; }).filter(Boolean), colors = O.lines.map(function (l) { return l.color; }).filter(Boolean);
+    return STYLES.map(function (s, i) {
+      if (inOrder.indexOf(s.code) >= 0) return null;
+      var g = 4, m = null;
+      refs.forEach(function (r) {
+        if (wwMatches(s, r)) { if (g > 1) { g = 1; m = r; } }
+        else if (wwCat(s) === wwCat(r) && wwFamily(s) === wwFamily(r) && wwSleeve(s) !== wwSleeve(r)) g = Math.min(g, 2);
+        else if (wwCat(s) === wwCat(r)) g = Math.min(g, 3);
+      });
+      return { s: s, g: g, m: m, c: wwHasColor(s, colors) ? 0 : 1, i: i };
+    }).filter(Boolean).sort(function (a, b) { return a.g - b.g || a.c - b.c || a.i - b.i; });
+  }
+  // one badge per card: "Matches your polo" wins over "Great for embroidery"; no badge for the other groups
+  function pickBadge(x) {
+    if (x.m) { var t = { 'Polo': 'polo', 'T-shirt': 'tee', 'Long sleeve': 'tee', 'Scrub top': 'scrub top', 'Hoodie': 'hoodie' }[x.m.type] || 'shirt'; return '<span class="ww-best">Matches your <b>' + t + '</b></span>'; }
+    return bestHtml(x.s);
+  }
+  // pants: thigh, cargo pocket(s) and side of the leg
+  function pantsHtml(m) {
+    var p = O.pp, pill = function (f, v, label) { return '<button class="ww-pill' + (p[f] === v ? ' on' : '') + '" data-pp="' + f + '" data-v="' + v + '" aria-pressed="' + (p[f] === v) + '">' + label + '</button>'; };
+    return '<div class="ww-q">' + (hasShirts() ? 'Pants: where should the logo go?' : 'Where should the logo go?') + '</div>'
+      + '<div class="ww-spot ww-pants"><b>Thigh</b>' + pill('thigh', '', 'None') + pill('thigh', 'l', 'Left') + pill('thigh', 'r', 'Right') + '</div>'
+      + '<div class="ww-spot ww-pants"><b>Cargo pocket</b>' + pill('pockets', 0, 'None') + pill('pockets', 1, '1 pocket') + pill('pockets', 2, 'Both pockets') + (p.pockets === 1 ? '<span style="font-size:13px;color:#4b5563;margin-left:6px">Which one?</span>' + pill('pocketSide', 'l', 'Left') + pill('pocketSide', 'r', 'Right') : '') + '</div>'
+      + '<div class="ww-spot ww-pants"><b>Side of the leg</b>' + pill('leg', '', 'None') + pill('leg', 'l', 'Left') + pill('leg', 'r', 'Right') + '</div>'
+      + (pantsText() ? '<div class="ww-fine">Thigh and pocket: up to 4\u00d74 in.' + (m === 'emb' ? '' : ' Side of the leg: bigger, vertical logo.') + '</div>' : '<div class="ww-fine" style="color:#b45309">Pick at least one spot on the pants to continue.</div>');
+  }
   function renderPanel() {
+    if (!document.getElementById('ww-panel')) return;   // a price came back after leaving the order
     renderSteps();
     var p = document.getElementById('ww-panel'), h = '', m = method(), t = total();
     if (O.step === 1) {
-      h += '<h2 class="ww-h2">1. Pick your shirts</h2><p class="ww-p">Minimum ' + minPcs() + ' pieces total, mix styles and colors.</p>';
-      if (!O.lines.length) h += '<div class="ww-dash" style="margin-bottom:16px">Add a shirt below to start your order.</div>';
+      h += '<h2 class="ww-h2">1. Pick your styles</h2><p class="ww-p">Minimum ' + minPcs() + ' pieces total, mix styles and colors.</p>';
+      if (!O.lines.length) h += '<div class="ww-dash" style="margin-bottom:16px">Add a style below to start your order.</div>';
       O.lines.forEach(function (l) {
         var st = byCode[l.code];
         h += '<div class="ww-line">' + linePicHtml(st, l) + '<div class="ww-lbody"><div class="ww-lhead"><div><div><b style="font-size:15px">' + esc(st.name) + '</b>' + (st.sale ? ' <span class="ww-sale">SALE</span>' : '') + '<br><small style="color:#4b5563" id="pcs' + l.id + '">' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small>' + (st.from ? '<br><small style="color:#4b5563">From <b style="color:#051024">' + money(Math.min.apply(null, [st.from].concat(Object.keys(st.fromBy || {}).map(function (k) { return st.fromBy[k]; }).filter(function (x) { return x != null; })))) + '</b> / shirt with your logo</small>' : '') + (specsOf(st).length ? '<br><small class="ww-spec1">' + esc(specsOf(st)[0]) + '</small>' : '') + '</div></div>'
@@ -893,9 +1079,9 @@
       else if (O.lines.length) h += '<div class="ww-q" style="margin-top:22px;display:flex;justify-content:space-between;align-items:center">Add another style<button class="ww-link" data-pick>Close</button></div>';
       if (!collapsed) {
       var inOrder = O.lines.map(function (l) { return l.code; });
-      var pick = STYLES.filter(function (s) { return inOrder.indexOf(s.code) < 0; });  // styles already in the order are left out ("+ Another color" on the line adds the same style)
-      h += '<div class="ww-slider"><button class="ww-arrow prev" data-slide="-1" aria-label="Previous styles" hidden>\u2039</button><div class="ww-track" id="ww-track">' + pick.map(function (s) {
-        return '<div class="ww-mcard"><div class="ww-img">' + bestHtml(s) + imgHtml(s) + '</div><b>' + esc(s.name) + '</b><small>' + esc([s.type, s.fit].filter(Boolean).join(' · ')) + ' · ' + s.colors.length + ' colors</small>' + rateHtml(s) + '<button class="ww-add" data-add="' + esc(s.code) + '">+ Add to order</button></div>';
+      var pick = pickOrder();  // styles already in the order are left out ("+ Another color" on the line adds the same style)
+      h += '<div class="ww-slider"><button class="ww-arrow prev" data-slide="-1" aria-label="Previous styles" hidden>\u2039</button><div class="ww-track" id="ww-track">' + pick.map(function (x) { var s = x.s;
+        return '<div class="ww-mcard"><div class="ww-img">' + pickBadge(x) + imgHtml(s) + '</div><b>' + esc(s.name) + '</b><small>' + esc([s.type, s.fit].filter(Boolean).join(' · ')) + ' · ' + s.colors.length + ' colors</small>' + rateHtml(s) + '<button class="ww-add" data-add="' + esc(s.code) + '">+ Add to order</button></div>';
       }).join('')
         + '<div class="ww-mcard ww-more"><a class="ww-link" href="#">Browse the full catalog</a></div>'
         + '</div><button class="ww-arrow next" data-slide="1" aria-label="More styles">\u203a</button></div>';
@@ -903,8 +1089,10 @@
     } else if (O.step === 2) {
       h += '<h2 class="ww-h2">2. Decoration: printed or embroidered?</h2><p class="ww-p">Pick the look you want. We take care of the technical part.</p><div class="ww-choice">'
         + '<button class="ww-ch' + (O.deco === 'print' ? ' on' : '') + '" data-deco="print">' + decoImg('print', bestDeco() === 'print' ? '<span class="ww-pop">Best for your shirts</span>' : '') + '<b>Printed</b><span>Smooth, flat print. Great for big logos, full color and the best price per shirt.</span>' + fromLine('print') + '</button>'
-        + '<button class="ww-ch' + (O.deco === 'emb' ? ' on' : '') + '" data-deco="emb">' + decoImg('emb', bestDeco() === 'emb' ? '<span class="ww-pop">Best for your shirts</span>' : '') + '<b>Embroidered</b><span>Stitched thread for a premium look. Best for small logos on the chest. Min ' + DATA.minimums.emb + ' pieces.</span>' + fromLine('emb') + '</button></div>';
-      h += '<div class="ww-fine" style="margin-top:10px">Estimate with a 1-color left chest logo. Your exact price shows once you add your logo.</div>';
+        + '<button class="ww-ch' + (O.deco === 'emb' ? ' on' : '') + '" data-deco="emb">' + decoImg('emb', bestDeco() === 'emb' ? '<span class="ww-pop">Best for your shirts</span>' : '') + '<b>Embroidered</b><span>Stitched thread for a premium look. Best for small logos on the chest. Min ' + DATA.minimums.emb + ' pieces.</span>' + fromLine('emb') + '</button></div>'
+        + '<button class="ww-ch ww-blank' + (isBlank() ? ' on' : '') + '" data-deco="none"><span class="ww-blankt"><b>No logo, just the garments</b><span>Plain, with no print or embroidery. Min ' + DATA.minimums.blank + ' pieces.</span></span>' + fromLine('blank') + '</button>'
+        + (isBlank() && t < DATA.minimums.blank ? '<div class="ww-msg red" style="margin-top:12px">Blank orders need at least ' + DATA.minimums.blank + ' pieces. You have ' + t + '.</div>' : '');
+      h += '<div class="ww-fine" style="margin-top:10px">' + (isBlank() ? 'Shipping is already in the price.' : 'Estimate with a 1-color logo in one spot. Your exact price shows once you add your logo.') + '</div>';
       loadEst();
     } else if (O.step === 3) {
       var haveSide = O.logoMode !== 'none';
@@ -1012,7 +1200,8 @@
       else h += '<div style="margin:-4px 0 14px"><button class="ww-link" style="padding:0;font-size:13px" data-quick="1">Need to change quantities? Edit here</button></div>';
       if (m === 'dtf' && O.logoType === 'unsure') h += '<div class="ww-msg grey">Not sure about your logo? No problem. We check every file before printing. If it can be screen printed, we refund the difference.</div>';
       if (t < DATA.minimums[m]) h += '<div class="ww-msg red">' + NAMES[m] + ' needs at least ' + DATA.minimums[m] + ' pieces in the order. You have ' + t + '.</div>';
-      h += '<div class="ww-q">Where should the logo go?</div><div class="ww-choice" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + PLACES.filter(function (x) { return !(m === 'emb' && /^(ff|bk|fb|lcb|other)$/.test(x[0])); }).map(function (x) {
+      if (hasShirts()) {
+      h += '<div class="ww-q">' + (hasPants() ? 'Shirts: where should the logo go?' : 'Where should the logo go?') + '</div><div class="ww-choice" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + PLACES.filter(function (x) { return !(m === 'emb' && /^(ff|bk|fb|lcb|other)$/.test(x[0])); }).map(function (x) {
         return '<button class="ww-ch' + (O.placement === x[0] ? ' on' : '') + '" data-place="' + x[0] + '" style="text-align:center">' + (x[0] === popularPlace(m) && m !== 'emb' ? '<span class="ww-pop">Most popular</span>' : '') + '<b style="margin:0">' + x[1] + '</b></button>';
       }).join('') + '</div>';
       if (m === 'emb') h += '<div class="ww-fine" style="margin-top:8px">Left chest: up to 4\u2033 wide. Sleeve: up to 3\u2033 wide.</div>';
@@ -1026,6 +1215,8 @@
       h += '<div class="ww-q">Add a logo on the sleeves?</div><div class="ww-pills">' + [[0, 'None'], [1, '1 sleeve'], [2, '2 sleeves']].map(function (x) { return '<button class="ww-pill' + (O.sleeves === x[0] ? ' on' : '') + '" data-sleeves="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
       if (O.sleeves === 1) h += '<div class="ww-q" style="font-size:14px">Which sleeve?</div><div class="ww-pills">' + [['r', 'Right sleeve'], ['l', 'Left sleeve']].map(function (x) { return '<button class="ww-pill' + (O.sleeveSide === x[0] ? ' on' : '') + '" data-sside="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>'
         + (O.sleeveSide ? '' : '<div class="ww-fine" style="color:#b45309">Pick a sleeve to continue.</div>');
+      }
+      if (hasPants()) h += pantsHtml(m);
       var xs = extraSpots();
       if (xs.length) {
         h += '<div class="ww-q" style="font-size:14px">Which logo goes there?</div>' + xs.map(function (k) {
@@ -1047,13 +1238,14 @@
       }
     } else {
       if (pending()) h += '<div class="ww-msg amber" style="margin-bottom:14px">' + (designOrder() ? '<b>Custom Logo Design included.</b> ' + (O.briefRef ? 'Your brief is saved, so we start on your concepts right after checkout.' : 'After checkout you\u2019ll fill out a short brand questionnaire.') + ' You get 2\u20133 concepts in 3\u20135 business days, and your order goes into production after you approve the logo.' : '<b>Send us your logo after checkout</b> to <a href="mailto:info@tbdezign.com">info@tbdezign.com</a> or <a href="https://wa.me/19548714646" target="_blank" rel="noopener">WhatsApp</a>, with your order number. We hold your order until it arrives.') + '</div>';
-      h += '<h2 class="ww-h2">5. Preview</h2><p class="ww-p">This is a quick preview. Our team will create the final proof with correct sizing and any adjustments needed.</p><div class="ww-prevs">' + previews() + '</div>' + '<div class="ww-review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b>Real people check every order.</b> Our team creates a final proof with correct sizing, edits and adjustments as needed, and sends it for your approval within 1 business day. Nothing prints until you say it looks right.</div></div>'
-        + '<div class="ww-q" style="margin-top:20px">Notes for our team <span style="font-weight:400;color:#6b7280">(optional)</span></div><textarea class="ww-note-in" id="ww-custnote" maxlength="800" placeholder="e.g. phone number under the logo, list of services…">' + esc(O.custNote || '') + '</textarea>';
+      if (isBlank()) h += '<h2 class="ww-h2">3. Review</h2><p class="ww-p">Blank garments, no print or embroidery. Delivered in ' + DATA.days.blank[0] + '\u2013' + DATA.days.blank[1] + ' business days.</p><div class="ww-prevs">' + previews() + '</div>';
+      else h += '<h2 class="ww-h2">5. Preview</h2><p class="ww-p">This is a quick preview. Our team will create the final proof with correct sizing and any adjustments needed.</p><div class="ww-prevs">' + previews() + '</div>' + '<div class="ww-review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><b>Real people check every order.</b> Our team creates a final proof with correct sizing, edits and adjustments as needed, and sends it for your approval within 1 business day. Nothing prints until you say it looks right.</div></div>';
+      h += '<div class="ww-q" style="margin-top:20px">Notes for our team <span style="font-weight:400;color:#6b7280">(optional)</span></div><textarea class="ww-note-in" id="ww-custnote" maxlength="800" placeholder="' + (isBlank() ? 'e.g. delivery instructions…' : 'e.g. phone number under the logo, list of services…') + '">' + esc(O.custNote || '') + '</textarea>';
       if (O.checkout === 'error') h += '<div class="ww-msg red" style="margin-top:16px">We couldn\u2019t add your order just now. Please try again in a moment.<br>Still not working? ' + (chatEl() ? '<button type="button" data-chat style="background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer">Chat with us</button>, email' : 'Email') + ' <a href="mailto:info@tbdezign.com">info@tbdezign.com</a> or message us on <a href="https://wa.me/19548714646" target="_blank" rel="noopener">WhatsApp</a> and we\u2019ll finish your order for you.</div>';
     }
     h += '<div class="ww-nav"><button class="ww-btn ghost" data-back' + (O.step === 1 ? ' disabled' : '') + '>Back</button>'
       + (O.step < 5 ? '<button class="ww-btn" data-next' + (stepOk(O.step) ? '' : ' disabled') + '>Continue</button>' : '<button class="ww-btn pay" data-pay' + (goodQ(O.quote) && O.checkout !== 'busy' ? '' : ' disabled') + '>' + (O.checkout === 'busy' ? 'Adding to your cart…' : O.editRef ? 'Update cart' : 'Add to cart') + '</button>') + '</div>'
-      + (O.step === 5 ? '<div class="ww-fine" style="text-align:right;margin-top:8px">' + (goodQ(O.quote) ? '<span style="font-size:15px;color:#051024">Total <b>' + money(O.quote.total$) + '</b>' + (O.quote.setup ? ' (incl. ' + money(O.quote.setup) + ' ' + (method() === 'emb' ? 'digitizing' : 'screen setup') + ')' : '') + ' · free shipping</span><br>' : '') + 'You\u2019ll approve a proof before anything prints.</div>' : '');
+      + (O.step === 5 ? '<div class="ww-fine" style="text-align:right;margin-top:8px">' + (goodQ(O.quote) ? '<span style="font-size:15px;color:#051024">Total <b>' + money(O.quote.total$) + '</b>' + (O.quote.setup ? ' (incl. ' + money(O.quote.setup) + ' ' + (method() === 'emb' ? 'digitizing' : 'screen setup') + ')' : '') + ' · free shipping</span><br>' : '') + (isBlank() ? '' : 'You\u2019ll approve a proof before anything prints.') + '</div>' : '');
     p.innerHTML = h;
     if (O.step === 3 && O.textOpen) { tlPaint(); if (!O.tlFocused) { O.tlFocused = 1; var tn = app.querySelector('.ww-tltext'); if (tn && !tn.value) tn.focus(); } }
     if (O.step === 5) fitLogos(p);
@@ -1061,7 +1253,7 @@
     saveState();
   }
   // ── keep the order if the page is refreshed (this browser only, 7 days). Cleared when the checkout opens. ──
-  var SAVE_KEY = 'tbd-workwear-order', SAVE_FIELDS = ['briefRef', 'logoMode', 'noLogo', 'tl', 'reorder', 'reorderNo', 'step', 'lines', 'deco', 'decoPicked', 'logoType', 'inks', 'manualInks', 'placement', 'sleeves', 'sleeveSide', 'otherText', 'otherSpots', 'nextId', 'pick', 'dropAns', 'majorFix', 'threadNote', 'threadOpen', 'keepEmb', 'custNote', 'metallic'];
+  var SAVE_KEY = 'tbd-workwear-order', SAVE_FIELDS = ['briefRef', 'logoMode', 'noLogo', 'tl', 'reorder', 'reorderNo', 'step', 'lines', 'deco', 'decoPicked', 'logoType', 'inks', 'manualInks', 'placement', 'sleeves', 'sleeveSide', 'pp', 'otherText', 'otherSpots', 'nextId', 'pick', 'dropAns', 'majorFix', 'threadNote', 'threadOpen', 'keepEmb', 'custNote', 'metallic'];
   function keepData(lg, file) { if (!file || file.size > 4 * 1024 * 1024) return; var r = new FileReader(); r.onload = function () { lg.data = r.result; saveState(); }; r.readAsDataURL(file); }
   function slimLogo(lg, withData) { if (!lg) return null; var o = {}; for (var k in lg) if (k !== 'img' && k !== 'file' && k !== 'cutUrl' && (withData || (k !== 'data' && k !== 'url'))) o[k] = k === 'alt' ? slimLogo(lg.alt, withData) : lg[k]; return o; }
   var saveTimer = null;
@@ -1101,9 +1293,18 @@
   function clearState() { try { sessionStorage.removeItem(SAVE_KEY); } catch (e) {} }
 
   // logo on the real photo, at the spot saved in the calculator (or a standard spot)
-  var DEF = { lc: { cx: .63, cy: .34, maxW: .15, maxH: .12 }, ff: { cx: .5, cy: .47, maxW: .36, maxH: .38 }, fb: { cx: .5, cy: .42, maxW: .38, maxH: .40 }, sl: { cx: .5, cy: .33, maxW: .14, maxH: .10 } };
-  function view(st, color, side, spot, label, lg) {
-    var ph = photoFor(st, color, side), pl = (ph && ph.place && ph.place[spot]) || DEF[spot], hex = hexOf(st, color);
+  var DEF = { lc: { cx: .63, cy: .34, maxW: .15, maxH: .12 }, ff: { cx: .5, cy: .47, maxW: .36, maxH: .38 }, fb: { cx: .5, cy: .42, maxW: .38, maxH: .40 }, sl: { cx: .5, cy: .33, maxW: .14, maxH: .10 },
+    // pants (same standard spots as Apparel Quotes): wearer's left = right side of the photo
+    ptl: { cx: .64, cy: .30, maxW: .16, maxH: .10 }, ptr: { cx: .36, cy: .30, maxW: .16, maxH: .10 }, pks: { cx: .5, cy: .46, maxW: .16, maxH: .10 }, plg: { cx: .5, cy: .55, maxW: .10, maxH: .36 } };
+  // pants: a spot saved on one color works for every color of the style (same photo framing); left and right mirror each other
+  function pantsPl(st, spot, flip) {
+    var get = function (k) { var p = st.photos.filter(function (x) { return x.place && x.place[k]; })[0]; return p && p.place[k]; };
+    var mir = function (b) { return b && { cx: 1 - b.cx, cy: b.cy, maxW: b.maxW, maxH: b.maxH }; };
+    var o = get(spot) || (spot === 'ptr' ? mir(get('ptl')) : spot === 'ptl' ? mir(get('ptr')) : null) || DEF[spot];
+    return flip ? mir(o) : o;
+  }
+  function view(st, color, side, spot, label, lg, flip) {
+    var ph = photoFor(st, color, side), pants = isPants(st), pl = (ph && ph.place && ph.place[spot] && !flip ? ph.place[spot] : pants ? pantsPl(st, spot, flip) : null) || (ph && ph.place && ph.place[spot]) || DEF[spot], hex = hexOf(st, color);
     var dark = !/white|natural|silver|grey|gray|light|ceil|sand|oatmeal|yellow|pink/i.test(color);
     lg = lg || O.logo;
     if (lg === O.logo && lg && lg.alt && lg.alt.url && isLight(hex)) lg = lg.alt;   // text logo: the light-shirt version
@@ -1111,9 +1312,9 @@
     label += ' · ' + ({ emb: 'Embroidered', silk: 'Screen printed', dtf: 'DTF printed' })[method()] ;
     var logo = lurl ? '<img src="' + lurl + '" alt="">' : '<span style="background:' + (dark ? '#fff' : '#051024') + ';color:' + (dark ? '#051024' : '#fff') + '">LOGO</span>';
     var box = 'left:' + (pl.cx - pl.maxW / 2) * 100 + '%;top:' + (pl.cy - pl.maxH / 2) * 100 + '%;width:' + pl.maxW * 100 + '%;height:' + pl.maxH * 100 + '%';
-    var base = ph ? '<img src="' + esc(ph.url) + '" alt="" crossorigin="anonymous">' : (side === 'front' || side === 'back' ? shapeSvg(st.type, hex) : side === 'side' ? sideSvg(st.type, hex) : '');
+    var base = ph ? '<img src="' + esc(ph.url) + '" alt="" crossorigin="anonymous"' + (flip ? ' style="transform:scaleX(-1)"' : '') + '>' : (side === 'front' || side === 'back' ? shapeSvg(st.type, hex) : side === 'side' ? sideSvg(st.type, hex) : '');
     if (!base) return '';
-    var man = ph && ph.place && ph.place[spot];
+    var man = pants || (ph && ph.place && ph.place[spot]);
     var fit = ph ? ' data-fit="' + spot + '" data-man="' + (man ? 1 : 0) + '" data-cx="' + pl.cx + '" data-cy="' + pl.cy + '" data-w="' + pl.maxW + '" data-h="' + pl.maxH + '"' : '';
     if (ph) box += ';visibility:hidden';   // placed once the photo has loaded (fitLogos)
     return '<div class="ww-prev"><div class="ww-pimg"' + fit + '>' + base + '<div class="ww-logo" style="' + box + '">' + logo + '</div></div><b>' + esc(st.name) + '</b><small>' + esc(color) + ' · ' + label + '</small></div>';
@@ -1263,6 +1464,17 @@
     var out = '';
     O.lines.filter(function (l) { return qtyOf(l) > 0; }).forEach(function (l) {
       var st = byCode[l.code], pl = O.placement;
+      if (isBlank()) { out += '<div class="ww-prev"><div class="ww-pimg">' + imgHtml(st, l.color) + '</div><b>' + esc(st.name) + '</b><small>' + esc(l.color) + ' · ' + pcs(qtyOf(l)) + '</small></div>'; return; }
+      if (isPants(st)) {
+        var pp = O.pp, pk = function (sd) { return pp.pockets === 2 || (pp.pockets === 1 && pp.pocketSide === sd); };
+        if (pp.thigh) out += view(st, l.color, 'front', pp.thigh === 'r' ? 'ptr' : 'ptl', (pp.thigh === 'r' ? 'Right' : 'Left') + ' thigh');
+        ['l', 'r'].forEach(function (sd) {
+          var nm = sd === 'r' ? 'Right' : 'Left';
+          if (pk(sd)) out += view(st, l.color, 'side', 'pks', nm + ' cargo pocket', null, sd === 'r');
+          if (pp.leg === sd) out += view(st, l.color, 'side', 'plg', 'Side of the ' + nm.toLowerCase() + ' leg', null, sd === 'r');
+        });
+        return;
+      }
       var front = pl === 'lc' || pl === 'lcb' || pl === 'other' ? 'lc' : pl === 'ff' || pl === 'fb' ? 'ff' : null;
       var back = pl === 'bk' || pl === 'fb' || pl === 'lcb';
       if (front) out += view(st, l.color, 'front', front, 'Front' + (pl === 'other' ? ' (placement you described)' : ''));
@@ -1273,7 +1485,7 @@
         else out += view(st, l.color, 'side', 'sl', 'Right sleeve', logoFor('sr')) + view(st, l.color, 'side', 'sl', 'Left sleeve', logoFor('sl'));
       }
     });
-    return out || '<div class="ww-dash">Add shirts to see the preview.</div>';
+    return out || '<div class="ww-dash">Add styles to see the preview.</div>';
   }
 
   // Per piece WITHOUT the one-time fee, the math closing in front of the client: N × $X, the fee on its own line, then the total.
@@ -1300,12 +1512,18 @@
     return h;
   }
   function placeText() {
+    if (isBlank()) return '';
+    var a = []; if (hasShirts() || !hasPants()) a.push(shirtPlaceText()); if (hasPants()) a.push((a.length ? 'Pants: ' : '') + (pantsText() || '—'));
+    return a.join(' · ').replace(/^./, function (c) { return c.toUpperCase(); });
+  }
+  function shirtPlaceText() {
     return (PLACES.filter(function (x) { return x[0] === O.placement; })[0] || [])[1] + (O.placement === 'other' ? ' · ' + O.otherSpots.length + (O.otherSpots.length === 1 ? ' spot' : ' spots') : '') + (O.sleeves === 1 ? ' + ' + (O.sleeveSide === 'r' ? 'right' : O.sleeveSide === 'l' ? 'left' : '1') + ' sleeve' : O.sleeves ? ' + 2 sleeves' : '') + (newLogos() ? ' · ' + (1 + newLogos()) + ' logos' : '');
   }
   // ── checkout: the server prices the order again, saves the logo files and opens a Shopify draft order checkout ──
   function fileData(f) { return new Promise(function (res) { if (!f) return res(null); var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = function () { res(null); }; r.readAsDataURL(f); }); }
   function checkoutDetails() {
     var m = method(), notes = [], logo;
+    if (isBlank()) return { placement: '', logo: 'No logo: blank garments', notes: O.custNote && O.custNote.trim() ? 'Customer note: ' + O.custNote.trim() : '', lineNotes: [], colorNotes: {}, items: O.lines.filter(function (l) { return qtyOf(l) > 0; }).map(function (l) { return { code: l.code, color: l.color, sizes: l.sizes, hex: hexOf(byCode[l.code], l.color) }; }) };
     if (O.deco === 'emb') logo = 'Embroidery';
     else logo = O.logoType === 'solid' ? O.inks + ' solid color' + (O.inks === 1 ? '' : 's') + (inks() !== O.inks ? ' (' + inks() + ' printed: shirt shows through)' : '') : O.logoType === 'full' ? 'Full color / effects' : 'Not sure';
     if (O.logo && O.logo.colors && O.logo.colors.length) logo += ' · detected ' + O.logo.colors.join(' ');
@@ -1313,7 +1531,7 @@
     var dc = dropColor(); if (dc) notes.push(dc.on ? 'Same-color part: shirt shows through (customer: looks good)' : dc.fix === 'swap' ? 'Same-color part: print it in ' + (lum(dc.shirt.hex) < 128 ? 'white' : 'black') : 'Same-color part: customer chose Fix it');
     var ts = threadSwap(); if (ts) notes.push(O.threadNote ? 'Thread color requested: ' + O.threadNote : ts.knock ? 'Low-contrast color left unstitched (shirt shows through)' : 'Low-contrast color stitched in ' + ts.alt + ' thread');
     if (O.pick && ruleMethod() === 'silk') notes.push('Customer picked ' + (O.pick === 'dtf' ? 'DTF' : 'Silk Screen'));
-    if (O.placement === 'other' && O.otherText) notes.push('Placement described: ' + O.otherText);
+    if (hasShirts() && O.placement === 'other' && O.otherText) notes.push('Placement described: ' + O.otherText);
     extraSpots().forEach(function (k) { var x = xl(k[0]); notes.push(k[1] + ': ' + (x.diff ? 'different logo' + (x.logo ? ' (' + x.logo.name + ')' : '') : 'same logo')); });
     if (O.logo && O.logo.effects && O.deco === 'emb') notes.push('Logo has gradients/shading — customer kept embroidery');
     // short notes shown under each shirt in the checkout
@@ -1333,6 +1551,7 @@
   }
   // the main logo file(s): a text logo with light/dark versions sends both
   function mainFiles() {
+    if (isBlank()) return [];
     var al = O.logo && O.logo.alt;
     var fl = [{ f: O.logo && O.logo.file, d: O.logo && O.logo.data, role: al ? 'main logo (dark shirts)' : 'main logo', name: O.logo && O.logo.name }];
     if (al) fl.push({ d: al.data, role: 'main logo (light shirts)', name: al.name });
@@ -1375,7 +1594,7 @@
     O.checkout = 'busy'; renderPanel();
     var oldRef = O.editRef;
     logoFiles().then(function (files) {
-      var keep = (O.savedFiles || []).filter(function (k) { return !files.some(function (f) { return f.role === k.role; }); });
+      var keep = (isBlank() ? [] : O.savedFiles || []).filter(function (k) { return !files.some(function (f) { return f.role === k.role; }); });
       return fetch(API.replace('apparel-quote', 'apparel-checkout'), { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode: 'cart', order: orderBody(), details: checkoutDetails(), files: files, keep: keep, state: snapState(false) }) });
     }).then(function (r) { return r.json(); }).then(function (j) {
@@ -1415,13 +1634,13 @@
     var a = document.getElementById('ww-aside'); if (!a) return;
     var m = method(), t = total(), q = O.quote;
     var h = '<h3>Your order</h3>';
-    if (!O.lines.length) h += '<div style="font-size:13px;color:#4b5563">No shirts yet.</div>';
+    if (!O.lines.length) h += '<div style="font-size:13px;color:#4b5563">No styles yet.</div>';
     O.lines.forEach(function (l) { h += '<div class="ww-sline"><span>' + esc(byCode[l.code].name) + ' · ' + esc(l.color) + '</span><b style="white-space:nowrap">' + pcs(qtyOf(l)) + '</b></div>'; });
     var place = placeText();
     h += '<div class="ww-row" style="margin-top:10px"><span>Total pieces</span><b>' + t + '</b></div>'
       + '<div class="ww-row"><span>Method</span><b>' + (m ? NAMES[m] : '—') + '</b></div>'
-      + (O.step >= 4 ? '<div class="ww-row"><span>Logo</span><b>' + esc(place) + '</b></div>' : '')
-      + (m ? '<div class="ww-row"><span>Production</span><b>' + DATA.days[m][0] + '–' + DATA.days[m][1] + ' business days</b></div>' : '')
+      + (O.step >= 4 && !isBlank() ? '<div class="ww-row"><span>Logo</span><b>' + esc(place) + '</b></div>' : '')
+      + (m ? '<div class="ww-row"><span>' + (m === 'blank' ? 'Delivery' : 'Production') + '</span><b>' + DATA.days[m][0] + '–' + DATA.days[m][1] + ' business days</b></div>' : '')
       + priceRows(q, m)
       + '<div class="ww-total"><span>Total</span><b>' + (goodQ(q) ? money(q.total$) : '—') + '</b></div>'
       + '<div class="ww-fine">Free shipping.' + (!m ? ' Estimated price. Your final price shows after you tell us about your logo.' : '') + '</div>';
@@ -1620,6 +1839,23 @@
   }
   // draws the logo on a transparent canvas: K = pixels per editor px (preview 2, print file 8)
   // mark (preview only): { id, color } draws a dashed box around the line being edited
+  // arched line ("Arc" style): the text follows the top of a circle, like a varsity / team logo
+  function tlArcGeo(w, S, a) {
+    var phi = Math.max(.5, Math.min(1.2, w / (S * 5))), R = w / phi, half = phi / 2;
+    return { R: R, sag: R * (1 - Math.cos(half)), full: 2 * R * Math.sin(half) + 2 * a * Math.sin(half) + S * .2 };
+  }
+  function tlArcText(x, r, cx, by) {
+    var g = r.arc, hasLS = 'letterSpacing' in x; if (hasLS) x.letterSpacing = '0px';
+    var chars = Array.from(r.txt), ws = chars.map(function (ch) { return x.measureText(ch).width + r.sp; });
+    var tot = ws.reduce(function (s, v) { return s + v; }, 0) - r.sp, s = -tot / 2, cy = by + g.R;
+    x.textAlign = 'center';
+    chars.forEach(function (ch, i) {
+      var th = (s + (ws[i] - r.sp) / 2) / g.R;
+      x.save(); x.translate(cx + g.R * Math.sin(th), cy - g.R * Math.cos(th)); x.rotate(th); x.fillText(ch, 0, 0); x.restore();
+      s += ws[i];
+    });
+    x.textAlign = 'left'; if (hasLS) x.letterSpacing = r.sp + 'px';
+  }
   function tlDraw(T, tone, K, hover, mark) {
     var c = document.createElement('canvas'), x = c.getContext('2d');
     var rows = tlFilled(T).map(function (ln) {
@@ -1628,11 +1864,11 @@
       x.font = font; if ('letterSpacing' in x) x.letterSpacing = sp + 'px';
       var m = x.measureText(txt), w = m.width - ('letterSpacing' in x ? sp : 0);
       var a = Math.max(m.actualBoundingBoxAscent || 0, S * .72), d = Math.max(m.actualBoundingBoxDescent || 0, S * .22);
-      var bw = ln.rule ? Math.round(S * .9) : 0, bg = ln.rule ? Math.round(S * .35) : 0;
-      return { ln: ln, txt: txt, font: font, sp: sp, w: w, a: a, d: d, bw: bw, bg: bg, bh: Math.max(2 * K, Math.round(S * .07)), full: w + 2 * (bw + bg), ink: tlInk(tlInkOf(T, ln, tone))[1] };
+      var arc = ln.arc ? tlArcGeo(w, S, a) : null, bw = ln.rule && !arc ? Math.round(S * .9) : 0, bg = ln.rule && !arc ? Math.round(S * .35) : 0;
+      return { ln: ln, txt: txt, font: font, sp: sp, w: w, a: a, d: d, bw: bw, bg: bg, bh: Math.max(2 * K, Math.round(S * .07)), full: arc ? arc.full : w + 2 * (bw + bg), arc: arc, ink: tlInk(tlInkOf(T, ln, tone))[1] };
     });
     var gap = 6 * K, W = 0, H = 0;
-    rows.forEach(function (r, i) { W = Math.max(W, r.full); H += r.a + r.d + (i ? gap : 0); });
+    rows.forEach(function (r, i) { W = Math.max(W, r.full); H += r.a + r.d + (r.arc ? r.arc.sag : 0) + (i ? gap : 0); });
     var fr = T.frame, b = { none: 0, line: 3, box: 3, round: 3, circle: 4 }[fr] * K;
     var pad = { none: [6, 6, 6, 6], line: [6, 8, 14, 8], box: [20, 28, 20, 28], round: [20, 32, 20, 32], circle: [0, 0, 0, 0] }[fr].map(function (v) { return v * K; });
     var cw, ch, ox, oy;
@@ -1645,10 +1881,10 @@
       var left = T.align === 'left' ? ox : T.align === 'right' ? ox + W - r.full : ox + (W - r.full) / 2;
       x.font = r.font; if ('letterSpacing' in x) x.letterSpacing = r.sp + 'px';
       x.fillStyle = r.ink; x.textBaseline = 'alphabetic'; x.textAlign = 'left';
-      x.fillText(r.txt, left + r.bw + r.bg, y + r.a);
+      if (r.arc) tlArcText(x, r, left + r.full / 2, y + r.a); else x.fillText(r.txt, left + r.bw + r.bg, y + r.a);
       if (r.ln.rule) { var by = y + r.a - (r.a * .38) - r.bh / 2; x.fillRect(left, by, r.bw, r.bh); x.fillRect(left + r.bw + r.bg + r.w + r.bg, by, r.bw, r.bh); }
-      c.rows.push({ id: r.ln.id, top: y, bottom: y + r.a + r.d, left: left, right: left + r.full });   // where each line sits, for picking it by clicking the preview
-      y += r.a + r.d;
+      c.rows.push({ id: r.ln.id, top: y, bottom: y + r.a + r.d + (r.arc ? r.arc.sag : 0), left: left, right: left + r.full });   // where each line sits, for picking it by clicking the preview
+      y += r.a + r.d + (r.arc ? r.arc.sag : 0);
     });
     if (fr !== 'none') {
       x.strokeStyle = x.fillStyle = tlInk(tlFrameInk(T, tone))[1]; x.lineWidth = b;
@@ -1773,7 +2009,7 @@
             + '<button type="button" role="option" aria-selected="' + (ff[0] === ln.font) + '" class="ww-tlfo' + (ff[0] === ln.font ? ' on' : '') + '" data-tlfont="' + ln.id + '|' + ff[0] + '" data-tlfonth="' + ln.id + '|' + ff[0] + '"><span style="font-family:\'' + ff[1] + '\',sans-serif;font-weight:' + ff[2] + ';' + (ln.caps ? 'text-transform:uppercase;' : '') + '">' + esc((ln.text || 'Your text').slice(0, 22)) + '</span><small>' + ff[1] + '</small></button>';
         }).join('') + '</div>';
         h += '</div><label class="ww-tlf" style="width:120px">Size<input type="range" class="ww-tlsize" data-tlline="' + ln.id + '" min="10" max="60" value="' + ln.size + '"></label>'
-          + '<div class="ww-tlf">Style<div style="display:flex;gap:6px"><button type="button" class="' + chip(ln.caps) + ' ww-tlst" data-tlcaps="' + ln.id + '" title="All caps">AA</button><button type="button" class="' + chip(ln.space) + ' ww-tlst" data-tlspace="' + ln.id + '" title="Letter spacing">A&#8201;B&#8201;C</button><button type="button" class="' + chip(ln.rule) + ' ww-tlst" data-tlrule="' + ln.id + '" title="Lines on both sides" aria-label="Lines on both sides">&#8212;&#8201;A&#8201;&#8212;</button></div></div>'
+          + '<div class="ww-tlf">Style<div style="display:flex;gap:6px"><button type="button" class="' + chip(ln.caps) + ' ww-tlst" data-tlcaps="' + ln.id + '" title="All caps">AA</button><button type="button" class="' + chip(ln.space) + ' ww-tlst" data-tlspace="' + ln.id + '" title="Letter spacing">A&#8201;B&#8201;C</button><button type="button" class="' + chip(ln.rule) + ' ww-tlst" data-tlrule="' + ln.id + '" title="Lines on both sides" aria-label="Lines on both sides">&#8212;&#8201;A&#8201;&#8212;</button><button type="button" class="' + chip(ln.arc) + ' ww-tlst" data-tlarc="' + ln.id + '" title="Arc" aria-label="Curve into an arc"><svg width="24" height="12" viewBox="0 0 24 12" aria-hidden="true" style="display:block"><path d="M3 10.5 Q12 -2.5 21 10.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div>'
           + '</div><div class="ww-tlcolor"><span>Text color' + forTone + '</span><div class="ww-tlsws">' + Object.keys(TL_INKS).map(function (k) { return sw('tlink', ln.id + '|' + k, k, ln.ink[edit] === k); }).join('') + '</div></div>';
       }
       h += '</div>';
@@ -1800,7 +2036,7 @@
   }
   function tlDesc(tl) {
     if (!tl || !tl.lines) return '';
-    var ls = tlFilled(tl).map(function (l) { return '"' + l.text + '" (' + tlFont(l.font)[1] + (l.caps ? ', caps' : '') + (l.space ? ', spaced' : '') + (l.rule ? ', side lines' : '') + ', ' + l.size + 'px, ' + tlInk(l.ink.dark)[0] + (tl.split && l.ink.light !== l.ink.dark ? ' / light shirts ' + tlInk(l.ink.light)[0] : '') + ')'; });
+    var ls = tlFilled(tl).map(function (l) { return '"' + l.text + '" (' + tlFont(l.font)[1] + (l.caps ? ', caps' : '') + (l.space ? ', spaced' : '') + (l.rule ? ', side lines' : '') + (l.arc ? ', arched' : '') + ', ' + l.size + 'px, ' + tlInk(l.ink.dark)[0] + (tl.split && l.ink.light !== l.ink.dark ? ' / light shirts ' + tlInk(l.ink.light)[0] : '') + ')'; });
     return 'Text logo: ' + ls.join(' / ') + ' · align ' + tl.align + (tl.frame !== 'none' ? ' · frame ' + tl.frame + ' ' + tlInk(tl.frameInk.dark)[0] + (tl.split && tl.frameInk.light !== tl.frameInk.dark ? ' / ' + tlInk(tl.frameInk.light)[0] : '') : '') + (tl.split ? ' · 2 versions (dark / light shirts), both files attached' : '');
   }
   function tlFontNames(tl) { var seen = {}; return (tl.lines ? tlFilled(tl) : []).map(function (l) { return tlFont(l.font)[1]; }).filter(function (n) { return seen[n] ? 0 : (seen[n] = 1); }).join(' + ') || 'Text'; }
@@ -1859,7 +2095,9 @@
     if (ds.zoompic) { var zl = lineById(ds.zoompic), zs = byCode[zl.code], zp = photoFor(zs, zl.color, ds.zside || 'front');
       openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(zs.name) + ' · ' + esc(zl.color) + '</b>' + (zp ? '<img src="' + esc(zp.url) + '" alt="">' : '<div style="width:min(70vw,420px);margin:auto">' + shapeSvg(zs.type, hexOf(zs, zl.color)) + '</div>') + '</div>'); return; }
     if (ds.specs) { var ss = byCode[ds.specs]; if (ss) openZoom(specsModal(ss)); return; }
-    if (ds.reviews) { var rs = byCode[ds.reviews]; if (rs && rs.rating && rs.rating.count) openZoom(reviewsModal(rs)); return; }
+    if (ds.reviews) { var wlh = document.getElementById('ww-wall-h'); if (wlh && location.hash.indexOf('#order') !== 0) { wlh.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } var rs = byCode[ds.reviews]; if (rs && rs.rating && rs.rating.count) openZoom(reviewsModal(rs)); return; }
+    if (ds.wallf != null) { WALL.m = ds.wallf; WALL.n = 6; renderCatalog(); var wl = document.getElementById('ww-wall-h'); if (wl) wl.scrollIntoView({ block: 'start' }); return; }
+    if ('wallmore' in ds) { WALL.n += 6; renderCatalog(); return; } if (ds.revpic) { openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><img src="' + esc(ds.revpic) + '" alt="Customer photo"></div>'); return; }
     if (ds.chart) { var cs = byCode[ds.chart]; if (cs && (cs.sizeTable || cs.sizeChart)) openZoom('<div class="ww-chart" onclick="event.stopPropagation()"><b>' + esc(cs.name) + ' · size chart</b>' + (cs.sizeTable ? sizeTableHtml(cs) : '<img src="' + esc(cs.sizeChart) + '" alt="Size chart for ' + esc(cs.name) + '">') + '</div>'); return; }
     if (ds.dd) { F.open = F.open === ds.dd ? null : ds.dd; renderCatalog(); return; }
     if (ds.f) { var a = F[ds.f], i = a.indexOf(ds.v); if (i >= 0) a.splice(i, 1); else a.push(ds.v); renderCatalog(); return; }
@@ -1896,7 +2134,7 @@
       if (ds.tlfont) { var f2 = two(ds.tlfont); if (f2[0]) f2[0].font = f2[1]; O.tlFontsFor = null; O.tlHover = null; tlRender(); return; }
       if (ds.tlcaps) { var l1 = lnOf(ds.tlcaps); l1.caps = !l1.caps; tlRender(); return; }
       if (ds.tlspace) { var l2 = lnOf(ds.tlspace); l2.space = !l2.space; tlRender(); return; }
-      if (ds.tlrule) { var l3 = lnOf(ds.tlrule); l3.rule = !l3.rule; tlRender(); return; }
+      if (ds.tlrule) { var l3 = lnOf(ds.tlrule); l3.rule = !l3.rule; tlRender(); return; } if (ds.tlarc) { var l4 = lnOf(ds.tlarc); l4.arc = !l4.arc; tlRender(); return; }
       if (ds.tlink) { var k2 = two(ds.tlink); if (k2[0]) setInk(k2[0].ink, k2[1]); tlRender(); return; }
       if (ds.tlrm) { T.lines = T.lines.filter(function (l) { return String(l.id) !== ds.tlrm; }); T.sel = T.lines[0].id; tlRender(); return; }
       if ('tladd' in ds) { var last = T.lines[T.lines.length - 1], id = T.nextId++; T.lines.push({ id: id, text: '', font: last.font === 'montserrat' ? 'poppins' : 'montserrat', size: 16, caps: false, space: false, rule: false, ink: { dark: last.ink.dark, light: last.ink.light } }); T.sel = id; tlRender('#ww-tl-t' + id); return; }
@@ -1935,6 +2173,7 @@
     if (ds.metal) { O.metallic = ds.metal === '1'; renderPanel(); requote(); return; }
     if (ds.drop) { var dc = dropColor(); if (dc) { O.dropAns = O.dropAns || {}; O.dropAns[dc.key] = ds.drop; } renderPanel(); requote(); return; }
     if (ds.place) { O.placement = ds.place; renderPanel(); requote(); return; }
+    if (ds.pp) { O.pp[ds.pp] = ds.pp === 'pockets' ? +ds.v : ds.v; renderPanel(); requote(); return; }
     if (ds.sleeves != null) { O.sleeves = +ds.sleeves; renderPanel(); requote(); return; }
     if (ds.sside != null) { O.sleeveSide = ds.sside; renderPanel(); return; }
     if (ds.xl != null) { xl(ds.xl).diff = ds.v === '1'; renderPanel(); requote(); return; }
@@ -2013,8 +2252,9 @@
   document.addEventListener('click', function (e) { if (F.open && !(e.target.closest && e.target.closest('.ww-dd'))) { F.open = null; renderCatalog(); } });
 
   fetch(API).then(function (r) { return r.json(); }).then(function (d) {
-    DATA = d; STYLES = d.styles || [];
+    DATA = d; STYLES = d.styles || []; if (DATA.minimums && !DATA.minimums.blank) DATA.minimums.blank = 4; if (DATA.days && !DATA.days.blank) DATA.days.blank = [3, 7];
     STYLES.forEach(function (s) { s.name = s.name.split(' ').filter(function (w) { return w.toUpperCase() !== s.code.toUpperCase(); }).join(' '); byCode[s.code] = s; });
+    loadOwnReviews();
     var editRef = (location.search.match(/[?&]edit=([0-9a-f]{10})/) || [])[1];
     (editRef ? loadEdit(editRef) : Promise.resolve(false)).then(function (edited) {
       if (!edited) loadState();

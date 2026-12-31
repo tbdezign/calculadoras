@@ -24,7 +24,9 @@ async function products(method: string) {
   if (!r.ok) throw new Error("products " + r.status);
   const cats: Record<string, Record<string, unknown>> = { silk: {}, dtf: {}, emb: {} };
   for (const row of await r.json()) if (cats[row.method]) cats[row.method][row.code] = row.data;
-  return P.unifyCatalog(cats)[method] || {};
+  const u = P.unifyCatalog(cats);
+  if (method === "dtf") return P.dtfSizeUps(u);   // 2XL / 3XL cost more in DTF too
+  return u[method === "blank" ? "silk" : method] || {};   // blank garments: same costs as Silk Screen
 }
 
 async function rest(path: string) {
@@ -97,20 +99,21 @@ async function catalog() {
   }).filter(Boolean);
   const all = Object.values(rev) as any[], n = all.reduce((a, r) => a + r.count, 0);
   const reviews = n ? { count: n, avg: Math.round(all.reduce((a, r) => a + r.avg * r.count, 0) / n * 10) / 10 } : null;
-  return { styles, reviews, minimums: { silk: P.CONFIG.silk.minPieces, dtf: P.CONFIG.dtf.minPieces, emb: P.CONFIG.emb.minPieces },
-    days: { silk: P.CONFIG.silk.days, dtf: P.CONFIG.dtf.days, emb: P.CONFIG.emb.days } };
+  return { styles, reviews, minimums: { silk: P.CONFIG.silk.minPieces, dtf: P.CONFIG.dtf.minPieces, emb: P.CONFIG.emb.minPieces, blank: P.CONFIG.blank.minPieces },
+    days: { silk: P.CONFIG.silk.days, dtf: P.CONFIG.dtf.days, emb: P.CONFIG.emb.days, blank: P.CONFIG.blank.days } };
 }
 
 // Silk screen: dark shirts get a flash. Decided here from the color saved for the style (the browser's value is not trusted).
+// Pants (type in the website catalog) use their own logo spots: also decided here.
 async function markDark(items: any[]) {
   const codes = [...new Set(items.map((it: any) => String(it.code || "").toUpperCase()).filter(Boolean))];
   let rows: any[] = [];
   try { rows = codes.length ? await rest(`site_products?key=in.${inList(codes)}&select=key,data`) : []; } catch { rows = []; }
-  const by: Record<string, any[]> = {};
-  for (const r of rows) by[String(r.key).toUpperCase()] = (r.data && r.data.colors) || [];
+  const by: Record<string, any[]> = {}, pants: Record<string, boolean> = {};
+  for (const r of rows) { const k = String(r.key).toUpperCase(); by[k] = (r.data && r.data.colors) || []; pants[k] = /pant|jogger|shorts/i.test((r.data && r.data.type) || ""); }
   return items.map((it: any) => {
     const c = (by[String(it.code || "").toUpperCase()] || []).find((x: any) => x && x.name === it.color);
-    return { ...it, dark: P.isDark(c && c.hex, it.color) };
+    return { ...it, dark: P.isDark(c && c.hex, it.color), pants: !!pants[String(it.code || "").toUpperCase()] };
   });
 }
 
@@ -127,11 +130,11 @@ Deno.serve(async (req) => {
   try { order = await req.json(); } catch { return json({ error: "invalid JSON" }, 400); }
   if (!order || !Array.isArray(order.items) || order.items.length > 50) return json({ error: "items required (max 50)" }, 400);
   // The website never picks Vendor 2; the method comes from the rule unless it is one of the 3 site methods.
-  if (order.method && !["silk", "dtf", "emb"].includes(order.method)) return json({ error: "unknown method" }, 400);
+  if (order.method && !["silk", "dtf", "emb", "blank"].includes(order.method)) return json({ error: "unknown method" }, 400);
   try {
     const total = order.items.reduce((s: number, it: any) => s + (+it?.qty?.std || 0) + (+it?.qty?.x2 || 0) + (+it?.qty?.x3 || 0), 0);
     const method = order.method || P.chooseMethod({ deco: order.deco, logoType: order.logoType, colors: order.colors, mixedShades: !!order.mixedShades, total });
-    const pricedItems = method === "silk" ? await markDark(order.items) : order.items;
+    const pricedItems = await markDark(order.items);
     const q = P.quoteOrder({ ...order, items: pricedItems, method, dtfSrc: undefined }, { [method]: await products(method) });
     // Public answer: no cost, no vendor data.
     const { cost, ...pub } = q;

@@ -54,7 +54,9 @@ async function products(method: string) {
   if (!r.ok) throw new Error("products " + r.status);
   const cats: Record<string, Record<string, unknown>> = { silk: {}, dtf: {}, emb: {} };
   for (const row of await r.json()) if (cats[row.method]) cats[row.method][row.code] = row.data;
-  return P.unifyCatalog(cats)[method] || {};
+  const u = P.unifyCatalog(cats);
+  if (method === "dtf") return P.dtfSizeUps(u);   // 2XL / 3XL cost more in DTF too
+  return u[method === "blank" ? "silk" : method] || {};   // blank garments: same costs as Silk Screen
 }
 
 // logo files: data URL → private storage + a signed link (1 year)
@@ -93,7 +95,7 @@ async function stagePhoto(path: string, base: string) {
 // A color with no photo yet gets a plain shirt drawn in that color (so the cart never shows another color's picture).
 const CRC = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = (b: Uint8Array) => { let c = 0xffffffff; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-async function shirtPng(hex: string) {
+async function shirtPng(hex: string, pants = false) {
   const W = 480, H = 480, S = 8;
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
   const rgb = m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : [200, 205, 214];
@@ -101,7 +103,7 @@ async function shirtPng(hex: string) {
   const edge = rgb.map(v => Math.round(v * (light ? 0.78 : 0.8)));
   const bg = [243, 244, 246];
   // the cart's shirt outline (60×60 units), collar curve flattened
-  const poly = [[20, 6], [6, 14], [11, 25], [17, 22], [17, 54], [43, 54], [43, 22], [49, 25], [54, 14], [40, 6], [38.5, 9], [35, 11.3], [30, 12], [25, 11.3], [21.5, 9]].map(([x, y]) => [x * S, y * S + 2 * S]);
+  const poly = (pants ? [[19, 4], [41, 4], [43, 18], [45, 55], [32, 55], [30, 24], [28, 55], [15, 55], [17, 18]] : [[20, 6], [6, 14], [11, 25], [17, 22], [17, 54], [43, 54], [43, 22], [49, 25], [54, 14], [40, 6], [38.5, 9], [35, 11.3], [30, 12], [25, 11.3], [21.5, 9]]).map(([x, y]) => [x * S, y * S + 2 * S]);
   const inside = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) {
     const xs: number[] = [];
@@ -170,7 +172,8 @@ async function ensureStyle(code: string, name: string, orderColors: string[]) {
   const photos = (await rest(`garment_photos?select=key,meta,updated_at`)).filter((p: any) => p.meta && p.meta.code === code && (p.meta.side || "front") === "front");
   const photoOf = (c: string) => photos.find((p: any) => String(p.meta.color || "").toLowerCase() === c.toLowerCase());
   const hexOf = (c: string) => (((site && site.data && site.data.colors) || []).find((x: any) => x && x.name === c) || {}).hex || "";
-  const sig = "v3" + JSON.stringify(colors.map(c => [c, (photoOf(c) || {}).key || "", (photoOf(c) || {}).updated_at || "", photoOf(c) ? "" : hexOf(c)]));
+  const pants = /pant|jogger|shorts/i.test((site && site.data && site.data.type) || "");
+  const sig = "v3" + (pants ? "p" : "") + JSON.stringify(colors.map(c => [c, (photoOf(c) || {}).key || "", (photoOf(c) || {}).updated_at || "", photoOf(c) ? "" : hexOf(c)]));
   if (row && row.sig === sig) {
     if (!row.published && await publish(row.product_id)) { row.published = true; await patchStyle(code, { published: true }); }
     return row;
@@ -182,7 +185,7 @@ async function ensureStyle(code: string, name: string, orderColors: string[]) {
     catch (e) { console.log("photo upload failed", code, c, String((e as Error).message || e)); }
   }
   for (const c of colors.filter(c => !staged[c])) {
-    try { const u = await stageBytes(await shirtPng(hexOf(c)), `${code}-${c}-plain`.replace(/[^\w\-]+/g, "_")); if (u) staged[c] = u; }
+    try { const u = await stageBytes(await shirtPng(hexOf(c), pants), `${code}-${c}-plain`.replace(/[^\w\-]+/g, "_")); if (u) staged[c] = u; }
     catch (e) { console.log("plain shirt failed", code, c, String((e as Error).message || e)); }
   }
   const fileOf = (c: string) => staged[c] ? { originalSource: staged[c], contentType: "IMAGE", alt: `${name} — ${c}` } : null;
@@ -604,15 +607,16 @@ const clip = (s: unknown, n = 500) => String(s ?? "").slice(0, n);
 
 const inList = (codes: string[]) => "(" + codes.map(c => '"' + c.replace(/"/g, "") + '"').join(",") + ")";
 // Silk screen: dark shirts get a flash. Decided here from the color saved for the style (the browser's value is not trusted).
+// Pants (type in the website catalog) use their own logo spots: also decided here.
 async function markDark(items: any[]) {
   const codes = [...new Set(items.map((it: any) => String(it.code || "").toUpperCase()).filter(Boolean))];
   let rows: any[] = [];
   try { rows = codes.length ? await rest(`site_products?key=in.${inList(codes)}&select=key,data`) : []; } catch { rows = []; }
-  const by: Record<string, any[]> = {};
-  for (const r of rows) by[String(r.key).toUpperCase()] = (r.data && r.data.colors) || [];
+  const by: Record<string, any[]> = {}, pants: Record<string, boolean> = {};
+  for (const r of rows) { const k = String(r.key).toUpperCase(); by[k] = (r.data && r.data.colors) || []; pants[k] = /pant|jogger|shorts/i.test((r.data && r.data.type) || ""); }
   return items.map((it: any) => {
     const c = (by[String(it.code || "").toUpperCase()] || []).find((x: any) => x && x.name === it.color);
-    return { ...it, dark: P.isDark(c && c.hex, it.color) };
+    return { ...it, dark: P.isDark(c && c.hex, it.color), pants: !!pants[String(it.code || "").toUpperCase()] };
   });
 }
 
@@ -681,12 +685,12 @@ Deno.serve(async (req) => {
   if (body && body.mode === "quote") { try { return await quoteDraft(req, body); } catch (e) { return json({ error: String((e as Error).message || e).slice(0, 300) }, 500); } }
   const order = body && body.order, d = (body && body.details) || {};
   if (!order || !Array.isArray(order.items) || !order.items.length || order.items.length > 50) return json({ error: "items required" }, 400);
-  if (order.method && !["silk", "dtf", "emb"].includes(order.method)) return json({ error: "unknown method" }, 400);
+  if (order.method && !["silk", "dtf", "emb", "blank"].includes(order.method)) return json({ error: "unknown method" }, 400);
   try {
     // 1. price again on the server
     const total = order.items.reduce((s: number, it: any) => s + (+it?.qty?.std || 0) + (+it?.qty?.x2 || 0) + (+it?.qty?.x3 || 0), 0);
     const method = order.method || P.chooseMethod({ deco: order.deco, logoType: order.logoType, colors: order.colors, mixedShades: !!order.mixedShades, total });
-    const pricedItems = method === "silk" ? await markDark(order.items) : order.items;
+    const pricedItems = await markDark(order.items);
     const q = P.quoteOrder({ ...order, items: pricedItems, method, dtfSrc: undefined }, { [method]: await products(method) });
     if (q.errors.length) return json({ error: "pricing", detail: q.errors }, 400);
 
@@ -707,7 +711,7 @@ Deno.serve(async (req) => {
       const pick = Object.entries(it.sizes).filter(([k, v]) => +(v as number) > 0 && (size === "std" ? !/^(2XL|3XL|4XL|5XL)$/.test(k) : size === "x2" ? k === "2XL" : /^(3XL|4XL|5XL)$/.test(k)));
       return pick.map(([k, v]) => k + " × " + v).join(", ");
     };
-    const NAMES: Record<string, string> = { silk: "Silk Screen", dtf: "DTF print", emb: "Embroidery" };
+    const NAMES: Record<string, string> = { silk: "Silk Screen", dtf: "DTF print", emb: "Embroidery", blank: "Blank (no logo)" };
     // what the customer (and the supplier order) needs to see under each shirt
     const lineProps = (l: any, sz: string) => [
       ["Sizes", sz || SIZE_LABEL[l.size] || ""],
@@ -752,7 +756,7 @@ Deno.serve(async (req) => {
         "Method: " + NAMES[method], "Placement: " + clip(d.placement, 200), "Logo: " + clip(d.logo, 300),
         "Reorder: " + (order.reorder ? "Yes" + (order.reorderNo ? " — previous order " + clip(order.reorderNo, 40) : "") : "No"),
         ...(d.notes ? ["Notes: " + clip(d.notes, 1000)] : []),
-        ...(files.length ? files.map((f: any) => `Logo file (${f.role}): ${f.url}`) : ["No logo file attached — ask the customer for it."]),
+        ...(files.length ? files.map((f: any) => `Logo file (${f.role}): ${f.url}`) : method === "blank" ? [] : ["No logo file attached — ask the customer for it."]),
       ].join("\n");
       await rest(`cart_orders`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" },
         body: JSON.stringify({ ref, state: body.state && typeof body.state === "object" ? body.state : null, files: files.map((f: any) => ({ role: f.role, name: f.name, url: f.url })), total: q.total$ }) });
@@ -800,7 +804,7 @@ Deno.serve(async (req) => {
       ...files.map(f => [`Logo file (${f.role})`, f.url] as [string, string]),
     ];
     // short note (details are under Additional details): the logo files to download
-    const note = files.length ? files.map(f => `Logo (${f.role}): ${f.name}\n${f.url}`).join("\n") : "No logo file attached — ask the customer for it.";
+    const note = files.length ? files.map(f => `Logo (${f.role}): ${f.name}\n${f.url}`).join("\n") : method === "blank" ? "Blank garments: no logo." : "No logo file attached — ask the customer for it.";
     const res = await gql(`mutation($input: DraftOrderInput!) { draftOrderCreate(input: $input) { draftOrder { id name invoiceUrl totalPriceSet { shopMoney { amount } } } userErrors { field message } } }`, {
       input: {
         lineItems, note, tags: ["workwear-site", NAMES[method]],

@@ -240,7 +240,7 @@
   }
   // regular = true: the price without the sale
   function blankCost(method, p, size, regular) {
-    const reg = method === "dtf" ? p.cost || 0 : (p[SIZE_FIELDS[method][size || "std"]] || p[SIZE_FIELDS[method].std] || 0);
+    const reg = method === "dtf" ? (p.cost || 0) + ((p.sizeUp || {})[size] || 0) : (p[SIZE_FIELDS[method][size || "std"]] || p[SIZE_FIELDS[method].std] || 0);
     const s = regular ? 0 : saleCost(method, p);
     return s ? Math.round((reg - regStd(method, p) + s) * 100) / 100 : reg;
   }
@@ -249,7 +249,7 @@
   // doesn't change it (only the cost/profit). Empty 2XL / 3XL = the XS–XL price + the cost difference marked up as usual.
   function fixedRetail(method, p, size) {
     const r = p && p.retail; if (!r || !(+r.std > 0)) return 0;
-    const z = size || "std"; if (z === "std" || method === "dtf") return +r.std;
+    const z = size || "std"; if (z === "std" || (method === "dtf" && !p.sizeUp)) return +r.std;
     if (+r[z] > 0) return +r[z];
     const diff = blankCost(method, p, z, true) - blankCost(method, p, "std", true); if (!(diff > 0)) return +r.std;
     const mk = method === "emb" ? (blankCost(method, p, z, true) >= 10 ? 1 / 0.55 : 2) : 1 / (blankCost(method, p, "std", true) < 3 ? 0.5 : 0.55);
@@ -316,11 +316,12 @@
           else if (other) { pl = C.dtf.extra[otherSpots[0] || "small"]; extras = otherSpots.slice(1); }
           else { pl = C.dtf.placements[place.dtf]; extras = []; }
           if (!it.pants) for (let i = 0; i < sleeves; i++) extras.push("small");
-          r = dtf({ cost: blankCost("dtf", p, "std", R), pl, tq: total, shipQty: g.qty, extras, shipIn: gShip(g, C.dtf.shipIn), retail: fixedRetail("dtf", p, "std") }, C);
+          r = dtf({ cost: blankCost("dtf", p, size, R), pl, tq: total, shipQty: g.qty, extras, shipIn: gShip(g, C.dtf.shipIn), retail: fixedRetail("dtf", p, size) }, C);
         } else {
           const extra = it.pants ? pantsList.length - 1 : (other ? otherSpots.length - 1 : 0) + sleeves;
           // Digitizing is per different logo: the same logo in more spots is digitized once (newLogos = extra spots with a different logo).
-          spotsForSetup = 1 + (order.newLogos != null ? Math.max(0, Math.min(+order.newLogos || 0, extra)) : extra);
+          const spotsHere = 1 + (order.newLogos != null ? Math.max(0, Math.min(+order.newLogos || 0, extra)) : extra);
+          spotsForSetup = Math.max(spotsForSetup, spotsHere);   // shirts and pants together: the bigger count
           r = emb({ blank: blankCost("emb", p, size, R), tq: total, extra, stitches: order.stitches, suppShip: gShip(g, C.emb.suppShip), retail: fixedRetail("emb", p, size) }, C);
         }
         out.lines.push({ code: p.code, name: p.name, color: it.color || "", size, q, unit: Math.round(r.perPiece * 100) / 100, amount: Math.round(r.perPiece * q * 100) / 100 });
@@ -384,6 +385,18 @@
     return out;
   }
 
+  // DTF rows carry one blank cost. For the website: add how much more the 2XL / 3XL blanks cost (from the same style in
+  // Silk Screen or Embroidery), so DTF charges them too, like Apparel Quotes. Not saved: only for pricing an order.
+  function dtfSizeUps(cats) {
+    const dtf = {};
+    Object.keys((cats || {}).dtf || {}).forEach(code => {
+      const m = ["silk", "emb"].find(k => ((cats || {})[k] || {})[code]), p = cats.dtf[code]; if (!m) { dtf[code] = p; return; }
+      const c = blankCostsOf(m, cats[m][code]), up = v => v > 0 && c.std > 0 ? Math.max(0, Math.round((v - c.std) * 100) / 100) : 0;
+      dtf[code] = { ...p, sizeUp: { x2: up(c.x2), x3: up(c.x3) } };
+    });
+    return dtf;
+  }
+
   // Website catalog: "from" price per method (25 pcs, 1-color left chest) and the extra per piece for 2XL / 3XL+.
   // prods = { silk?: product, dtf?: product, emb?: product } for one style.
   function stylePrices(code, prods, cfg) {
@@ -399,7 +412,7 @@
     return Object.keys(fromReg).length ? { from, fromReg, saleUntil: until, up } : { from, up };
   }
 
-  const api = { CONFIG, blank, blankClientShip, clientShipFor, pantsSpotList, isDark, hexLum, stylePrices, embDeco, embBlank, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, productAs, blankCostsOf };
+  const api = { CONFIG, blank, blankClientShip, clientShipFor, pantsSpotList, isDark, hexLum, stylePrices, embDeco, embBlank, ceil10, round10, silk, silkRate, silkSetup, dtf, houseCfg, emb, v2Tier, v2Fees, v2Base, v2Price, chooseMethod, quoteOrder, blankCost, fixedRetail, saleCost, todayNY, supplierKey, supplierShip, unifyCatalog, dtfSizeUps, productAs, blankCostsOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.TBDPricing = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

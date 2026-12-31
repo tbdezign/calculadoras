@@ -4,6 +4,9 @@
   Replace the default cart section in templates/cart.json
   Custom shirts from /pages/workwear (lines with the hidden property _ww) are shown as one block per order,
   without quantity buttons (the price per piece depends on the total) and with "Edit order".
+  Promo estimate (Nov 2026): automatic tiered promos (e.g. Black Week) are product-level discounts, which Shopify
+  calculates on base prices in the cart. The "Cart promo" settings below repeat the tiers so the cart can show the
+  amount checkout will apply, using the YMQ prices shown on the page. Keep them in sync with Shopify > Discounts.
 {%- endcomment -%}
 
 {{ 'component-cart.css' | asset_url | stylesheet_tag }}
@@ -119,6 +122,7 @@
     border: 1px solid rgba(13,27,42,0.08);
     background: #f7f7f7;
   }
+  .tbd-cart__noimg { width: 100%; height: 100%; display: block; }
   .tbd-cart__item-img img {
     width: 100%;
     height: 100%;
@@ -228,6 +232,12 @@
   }
   .tbd-cart__remove:hover { color: #c0392b; }
   .tbd-cart__remove svg { width: 13px; height: 13px; }
+
+  .tbd-cart__item-error {
+    font-size: 12px;
+    color: #c0392b;
+    margin-top: 8px;
+  }
 
   /* ===== CUSTOM SHIRTS (one block per order) ===== */
   .tbd-ww { padding: 28px 0; border-bottom: 1px solid rgba(13,27,42,0.06); }
@@ -427,6 +437,17 @@
     vertical-align: middle;
   }
   .tbd-cart__discount-remove:hover { opacity: 1; }
+
+  /* Automatic promo estimate (Cart promo settings) */
+  .tbd-cart__auto-promo[hidden] { display: none; }
+  .tbd-cart__auto-promo-hint {
+    font-size: 11.5px;
+    color: #6b7f93;
+    line-height: 1.5;
+    margin-top: -4px;
+  }
+  .tbd-cart__auto-promo-hint[hidden] { display: none; }
+  .tbd-cart__auto-promo-hint b { color: #6f9a2c; font-weight: 600; }
 
   .tbd-cart__shipping-badge {
     font-size: 12px;
@@ -657,6 +678,12 @@
       justify-content: space-between;
       align-items: center;
     }
+    .tbd-cart__hero-inner {
+      padding: 0 16px;
+    }
+    .tbd-cart__header {
+      gap: 12px;
+    }
     .tbd-cart__container {
       padding: 24px 16px 60px;
     }
@@ -693,7 +720,7 @@
       </div>
       <h1 class="tbd-cart__empty-title">Your cart is empty</h1>
       <p class="tbd-cart__empty-text">Looks like you haven't added anything yet.</p>
-      <a href="/collections" class="tbd-cart__empty-cta">
+      <a href="/pages/all-products" class="tbd-cart__empty-cta">
         Continue Shopping
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/></svg>
       </a>
@@ -706,7 +733,7 @@
       <div class="tbd-cart__hero-inner">
         <div class="tbd-cart__header">
           <span class="tbd-cart__eyebrow">YOUR CART</span>
-          <a href="/collections" class="tbd-cart__continue">
+          <a href="/pages/all-products" class="tbd-cart__continue">
             Continue shopping
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/></svg>
           </a>
@@ -735,6 +762,7 @@
                   {%- assign g_method = '' -%}
                   {%- assign g_place = '' -%}
                   {%- assign g_keys = '' -%}
+                  {%- assign g_type = '' -%}
                   {%- for item in cart.items -%}
                     {%- if item.properties['_ww'] == ref -%}
                       {%- assign g_total = g_total | plus: item.original_line_price -%}
@@ -743,14 +771,15 @@
                         {%- assign g_pcs = g_pcs | plus: item.quantity -%}
                         {%- if g_method == blank -%}{%- assign g_method = item.properties['Decoration'] -%}{%- endif -%}
                         {%- if g_place == blank -%}{%- assign g_place = item.properties['Logo'] -%}{%- endif -%}
+                        {%- if g_type == blank -%}{%- assign g_type = item.product.type -%}{%- endif -%}
                       {%- endif -%}
                     {%- endif -%}
                   {%- endfor -%}
-                  <div class="tbd-ww" data-ww="{{ ref }}" data-keys="{{ g_keys }}">
+                  <div class="tbd-ww" data-ww="{{ ref }}" data-keys="{{ g_keys }}" data-ptype="{{ g_type | escape }}">
                     <div class="tbd-ww__head">
                       <div>
                         <span class="tbd-ww__tag">Custom Apparel{% if g_method != blank %} · {{ g_method }}{% endif %}</span>
-                        <div class="tbd-ww__title">Your custom shirts · {{ g_pcs }} pieces</div>
+                        <div class="tbd-ww__title">Your custom apparel · {{ g_pcs }} pieces</div>
                       </div>
                       <span class="tbd-cart__item-price tbd-ww__total">{{ g_total | money }}</span>
                     </div>
@@ -780,7 +809,7 @@
                           </div>
                           <div class="tbd-ww__amt">
                             <div class="tbd-ww__pcs">{{ item.quantity }} pcs</div>
-                            <div class="tbd-ww__meta">{%- if item.variant.compare_at_price > item.original_price -%}<s>{{ item.variant.compare_at_price | money }}</s> <span style="color:#c0392b;font-weight:600">{{ item.original_price | money }}</span> / pc · SALE · {{ item.original_line_price | money }}{%- else -%}{{ item.original_price | money }} / pc · {{ item.original_line_price | money }}{%- endif -%}</div>
+                            <div class="tbd-ww__meta">{{ item.original_price | money }} / pc · {{ item.original_line_price | money }}</div>
                           </div>
                         </div>
                       {%- endif -%}
@@ -814,14 +843,14 @@
                     <div class="cart-item tbd-cart__stub" hidden aria-hidden="true" data-line="{{ forloop.index }}" data-item-key="{{ item.key }}"><div class="cart-item__details"><a class="cart-item__name" href="{{ item.url }}" tabindex="-1">{{ item.product.title }}</a><div class="cart-item__totals"><div class="cart-item__price-wrapper"><span class="price price--end" data-line-price>{{ item.original_line_price | money }}</span></div></div></div></div>
                     {%- continue -%}
                   {%- endif -%}
-                  <div class="tbd-cart__item cart-item" id="CartItem-{{ forloop.index }}" data-line="{{ forloop.index }}" data-item-key="{{ item.key }}">
+                  <div class="tbd-cart__item cart-item" id="CartItem-{{ forloop.index }}" data-line="{{ forloop.index }}" data-item-key="{{ item.key }}" data-ptype="{{ item.product.type | escape }}"{% if item.product.tags contains "brand-brief" %} data-fixed="{{ item.original_line_price }}"{% endif %}>
 
               <!-- Image -->
               <div class="tbd-cart__item-img">
                 {%- if item.image -%}
                   <img src="{{ item.image | image_url: width: 200 }}" alt="{{ item.title | escape }}" loading="lazy">
                 {%- else -%}
-                  <img src="{{ item.product.featured_image | image_url: width: 200 }}" alt="{{ item.title | escape }}" loading="lazy">
+                  {%- if item.product.featured_image -%}<img src="{{ item.product.featured_image | image_url: width: 200 }}" alt="{{ item.title | escape }}" loading="lazy">{%- else -%}<svg class="tbd-cart__noimg" viewBox="0 0 48 48" role="img" aria-label="{{ item.title | escape }}"><rect width="48" height="48" rx="10" fill="#051024"/><path d="M14 31l7-14 6 10 3-4 4 8z" fill="#91bc4d"/><circle cx="31" cy="17" r="3" fill="#41a9cc"/></svg>{%- endif -%}
                 {%- endif -%}
               </div>
 
@@ -863,15 +892,15 @@
               <!-- Quantity + Remove -->
               <div class="tbd-cart__item-actions">
                 <div class="tbd-cart__qty">
-                  <button class="tbd-cart__qty-btn" data-action="decrease" aria-label="Decrease quantity">
+                  <button class="tbd-cart__qty-btn" type="button" data-action="decrease" aria-label="Decrease quantity">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14"/></svg>
                   </button>
                   <span class="tbd-cart__qty-val">{{ item.quantity }}</span>
-                  <button class="tbd-cart__qty-btn" data-action="increase" aria-label="Increase quantity">
+                  <button class="tbd-cart__qty-btn" type="button" data-action="increase" aria-label="Increase quantity">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
                   </button>
                 </div>
-                <button class="tbd-cart__remove" data-action="remove" aria-label="Remove item">
+                <button class="tbd-cart__remove" type="button" data-action="remove" aria-label="Remove item">
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
                   Remove
                 </button>
@@ -915,12 +944,12 @@
               <div class="tbd-cart__lines">
                 <div class="tbd-cart__line">
                   <span class="tbd-cart__line-label">Subtotal</span>
-                  <span class="tbd-cart__line-value" id="tbd-subtotal">{{ cart.total_price | money }}</span>
+                  <span class="tbd-cart__line-value" id="tbd-subtotal">{{ cart.items_subtotal_price | money }}</span>
                 </div>
 
                 {%- if cart.cart_level_discount_applications.size > 0 -%}
                   {%- for discount in cart.cart_level_discount_applications -%}
-                    <div class="tbd-cart__line tbd-cart__discount-line">
+                    <div class="tbd-cart__line tbd-cart__discount-line" data-discount-cents="{{ discount.total_allocated_amount }}">
                       <span class="tbd-cart__line-label">
                         {{ discount.title }}
                         <button class="tbd-cart__discount-remove" data-action="remove-discount" aria-label="Remove discount" type="button">✕</button>
@@ -928,6 +957,24 @@
                       <span class="tbd-cart__line-value">-{{ discount.total_allocated_amount | money }}</span>
                     </div>
                   {%- endfor -%}
+                {%- endif -%}
+
+                {%- comment -%} Automatic promo estimate — filled in by the script below from the Cart promo settings {%- endcomment -%}
+                {%- if section.settings.promo_enabled -%}
+                  <div
+                    class="tbd-cart__line tbd-cart__discount-line tbd-cart__auto-promo"
+                    id="tbd-auto-promo"
+                    hidden
+                    data-ends="{{ section.settings.promo_ends | escape }}"
+                    data-exclude="{{ section.settings.promo_exclude_types | escape }}"
+                    data-label="{{ section.settings.promo_label | escape }}"
+                    data-has-code="{% if cart.cart_level_discount_applications.size > 0 %}1{% endif %}"
+                    data-tiers="{{ section.settings.promo_t1_min }}:{{ section.settings.promo_t1_off }},{{ section.settings.promo_t2_min }}:{{ section.settings.promo_t2_off }},{{ section.settings.promo_t3_min }}:{{ section.settings.promo_t3_off }}"
+                  >
+                    <span class="tbd-cart__line-label" id="tbd-auto-promo-label"></span>
+                    <span class="tbd-cart__line-value" id="tbd-auto-promo-value"></span>
+                  </div>
+                  <p class="tbd-cart__auto-promo-hint" id="tbd-auto-promo-hint" hidden></p>
                 {%- endif -%}
 
                 <div class="tbd-cart__line">
@@ -962,13 +1009,13 @@
           <div class="tbd-cart__trust">
             <div class="tbd-cart__trust-item">
               <div class="tbd-cart__trust-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.030 9-11.622 0-1.310-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"/></svg>
               </div>
               <span class="tbd-cart__trust-text">{{ section.settings.trust_1 }}</span>
             </div>
             <div class="tbd-cart__trust-item">
               <div class="tbd-cart__trust-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.090-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.580-.860H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12"/></svg>
               </div>
               <span class="tbd-cart__trust-text">{{ section.settings.trust_2 }}</span>
             </div>
@@ -992,40 +1039,67 @@
 
   /* === Quantity & Remove === */
   document.querySelectorAll('.tbd-cart__item').forEach(function(row) {
-    var line = parseInt(row.dataset.line, 10);
     var key = row.dataset.itemKey;
     var qtyEl = row.querySelector('.tbd-cart__qty-val');
 
     row.querySelectorAll('.tbd-cart__qty-btn').forEach(function(btn) {
-      btn.addEventListener('click', function() {
+      btn.addEventListener('click', function(e) {
+        e.preventDefault();
         var action = btn.dataset.action;
         var current = parseInt(qtyEl.textContent, 10);
         var newQty = action === 'increase' ? current + 1 : Math.max(1, current - 1);
+        if (newQty === current) return;
         updateCart(key, newQty, row);
       });
     });
 
     var removeBtn = row.querySelector('.tbd-cart__remove');
     if (removeBtn) {
-      removeBtn.addEventListener('click', function() {
+      removeBtn.addEventListener('click', function(e) {
+        e.preventDefault();
         updateCart(key, 0, row);
       });
     }
   });
 
+  /* Block the cart form from submitting on its own (it would reload the page mid-request) */
+  var cartForm = document.getElementById('cart');
+  if (cartForm) {
+    cartForm.addEventListener('submit', function(e) { e.preventDefault(); });
+  }
+
+  function showRowError(row, msg) {
+    var info = row.querySelector('.tbd-cart__item-info');
+    if (!info) return;
+    var err = info.querySelector('.tbd-cart__item-error');
+    if (!err) {
+      err = document.createElement('p');
+      err.className = 'tbd-cart__item-error';
+      info.appendChild(err);
+    }
+    err.textContent = msg;
+  }
+
   function updateCart(key, qty, row) {
+    if (row.classList.contains('tbd-cart__item--loading')) return;
     row.classList.add('tbd-cart__item--loading');
     fetch('/cart/change.js', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify({ id: key, quantity: qty })
     })
-    .then(function(r) { return r.json(); })
+    .then(function(r) {
+      return r.json().then(function(data) {
+        if (!r.ok) throw new Error(data.description || data.message || 'Could not update cart');
+        return data;
+      });
+    })
     .then(function() {
       window.location.reload();
     })
-    .catch(function() {
+    .catch(function(err) {
       row.classList.remove('tbd-cart__item--loading');
+      showRowError(row, (err && err.message) ? err.message + ' — please refresh and try again.' : 'Something went wrong. Please refresh and try again.');
     });
   }
 
@@ -1101,20 +1175,96 @@
     });
   });
 
-  /* === Sync YMQ price updates to sidebar totals === */
-  function recalcTotals() {
-    var prices = document.querySelectorAll('.tbd-cart__item-price');
-    var subtotal = 0;
-    prices.forEach(function(el) {
-      var text = el.textContent.replace(/[^0-9.,]/g, '').replace(',', '');
-      var val = parseFloat(text);
-      if (!isNaN(val)) subtotal += val;
+  /* === Sync YMQ price updates to sidebar totals (subtotal = items, total = items minus discounts) === */
+  function getDiscountTotal() {
+    var cents = 0;
+    document.querySelectorAll('.tbd-cart__discount-line[data-discount-cents]').forEach(function(el) {
+      var v = parseInt(el.getAttribute('data-discount-cents'), 10);
+      if (!isNaN(v)) cents += v;
     });
+    return cents / 100;
+  }
+
+  function parseMoney(text) {
+    var val = parseFloat(String(text).replace(/[^0-9.,]/g, '').replace(/,/g, ''));
+    return isNaN(val) ? 0 : val;
+  }
+
+  /* Automatic promo (Cart promo settings): highest tier reached by the eligible items, using the prices on screen */
+  var autoPromo = document.getElementById('tbd-auto-promo');
+  var promoConf = null;
+  if (autoPromo) {
+    var endDate = (autoPromo.getAttribute('data-ends') || '').trim();
+    var endsAt = endDate ? Date.parse(endDate + 'T23:59:59-05:00') : NaN; /* end of that day, Eastern */
+    var tiers = (autoPromo.getAttribute('data-tiers') || '').split(',').map(function(t) {
+      var p = t.split(':');
+      return { min: parseFloat(p[0]), off: parseFloat(p[1]) };
+    }).filter(function(t) { return t.min > 0 && t.off > 0; }).sort(function(a, b) { return a.min - b.min; });
+    var excluded = (autoPromo.getAttribute('data-exclude') || '').split(',').map(function(s) {
+      return s.trim().toLowerCase();
+    }).filter(Boolean);
+    var active = tiers.length > 0 && (isNaN(endsAt) || Date.now() <= endsAt);
+    if (active) {
+      promoConf = {
+        tiers: tiers,
+        excluded: excluded,
+        label: autoPromo.getAttribute('data-label') || 'Promo',
+        hasCode: autoPromo.getAttribute('data-has-code') === '1'
+      };
+    }
+  }
+
+  function calcAutoPromo(eligible) {
+    if (!promoConf || promoConf.hasCode) return { off: 0, next: null };
+    var off = 0, next = null;
+    promoConf.tiers.forEach(function(t) {
+      if (eligible >= t.min) off = t.off;
+      else if (!next) next = t;
+    });
+    return { off: Math.min(off, eligible), next: next };
+  }
+
+  function recalcTotals() {
+    var subtotal = 0, eligible = 0;
+    document.querySelectorAll('.tbd-cart__item, .tbd-ww').forEach(function(row) {
+      var priceEl = row.querySelector('.tbd-cart__item-price');
+      if (!priceEl) return;
+      var val = parseMoney(priceEl.textContent);
+      /* fixed-price services (logo design, brand kit): show the list price; the promo is shown once, below */
+      var fx = row.getAttribute("data-fixed");
+      if (fx) { var want = "$" + (parseInt(fx, 10) / 100).toFixed(2); if (priceEl.textContent.trim() !== want) priceEl.textContent = want; val = parseInt(fx, 10) / 100; }
+      subtotal += val;
+      var type = (row.getAttribute('data-ptype') || '').trim().toLowerCase();
+      if (!promoConf || promoConf.excluded.indexOf(type) === -1) eligible += val;
+    });
+
+    var promo = calcAutoPromo(eligible);
+    if (autoPromo) {
+      var hint = document.getElementById('tbd-auto-promo-hint');
+      if (promo.off > 0) {
+        document.getElementById('tbd-auto-promo-label').textContent = promoConf.label;
+        document.getElementById('tbd-auto-promo-value').textContent = '-$' + promo.off.toFixed(2);
+        autoPromo.hidden = false;
+      } else {
+        autoPromo.hidden = true;
+      }
+      if (hint) {
+        if (promo.next && promoConf && !promoConf.hasCode && eligible > 0) {
+          var gap = (promo.next.min - eligible).toFixed(2);
+          hint.innerHTML = 'Add <b>$' + gap + '</b> more to get <b>$' + promo.next.off + ' off</b>.';
+          hint.hidden = false;
+        } else {
+          hint.hidden = true;
+        }
+      }
+    }
+
+    var total = Math.max(0, subtotal - getDiscountTotal() - promo.off);
 
     var subtotalEl = document.getElementById('tbd-subtotal');
     var totalEl = document.getElementById('tbd-total');
     if (subtotalEl) subtotalEl.textContent = '$' + subtotal.toFixed(2);
-    if (totalEl) totalEl.textContent = '$' + subtotal.toFixed(2);
+    if (totalEl) totalEl.textContent = '$' + total.toFixed(2);
   }
 
   /* Watch for YMQ modifying prices after page load */
@@ -1132,7 +1282,46 @@
     setTimeout(recalcTotals, 1500);
     setTimeout(recalcTotals, 3000);
   }
+  recalcTotals();
 })();
+</script>
+
+{%- comment -%}
+  BUY NOW handoff: the product page "Buy now" button adds the item and comes here with ?buy_now=1.
+  We click the normal Check Out button so YMQ can add the option prices (going straight to /checkout skips YMQ).
+{%- endcomment -%}
+<style>
+  .tbd-buynow-overlay { position: fixed; inset: 0; z-index: 99999; background: rgba(255,255,255,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-family: 'Poppins', sans-serif; color: #051024; }
+  .tbd-buynow-overlay p { margin: 0; font-family: 'Poppins', sans-serif !important; font-weight: 700; font-size: 18px; color: #051024 !important; letter-spacing: 0.02em; }
+  .tbd-buynow-spinner { width: 40px; height: 40px; border-radius: 50%; border: 4px solid #e5e7eb; border-top-color: #91bc4d; animation: tbd-buynow-spin .8s linear infinite; }
+  @keyframes tbd-buynow-spin { to { transform: rotate(360deg); } }
+</style>
+<script>
+  (function() {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('buy_now') !== '1') return;
+    params.delete('buy_now');
+    var clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+    try { history.replaceState(null, '', clean); } catch (e) {}
+
+    var overlay = document.createElement('div');
+    overlay.className = 'tbd-buynow-overlay';
+    overlay.setAttribute('role', 'status');
+    overlay.innerHTML = '<div class="tbd-buynow-spinner"></div><p>Taking you to checkout…</p>';
+    function showOverlay() { if (document.body && !overlay.parentNode) document.body.appendChild(overlay); }
+    if (document.body) showOverlay(); else document.addEventListener('DOMContentLoaded', showOverlay);
+
+    function goCheckout() {
+      var btn = document.querySelector('.tbd-cart__checkout');
+      if (!btn) { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); return; }
+      btn.click();
+      /* If nothing happens, give the page back to the customer */
+      setTimeout(function() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 10000);
+    }
+    /* Wait for the page and the YMQ app to finish loading before clicking */
+    function start() { setTimeout(goCheckout, 1500); }
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start);
+  })();
 </script>
 
 {% schema %}
@@ -1156,6 +1345,76 @@
       "id": "trust_3",
       "label": "Trust badge 3",
       "default": "Questions? We reply within 24 hours"
+    },
+    {
+      "type": "header",
+      "content": "Cart promo (automatic discount)"
+    },
+    {
+      "type": "paragraph",
+      "content": "Shows in the cart the discount checkout will apply. Must match the automatic discounts in Shopify > Discounts."
+    },
+    {
+      "type": "checkbox",
+      "id": "promo_enabled",
+      "label": "Show promo in cart",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "promo_label",
+      "label": "Name shown in cart",
+      "default": "Black Week discount"
+    },
+    {
+      "type": "text",
+      "id": "promo_ends",
+      "label": "Last day (YYYY-MM-DD)",
+      "info": "The line disappears after 11:59 pm Eastern on this day.",
+      "default": "2026-11-30"
+    },
+    {
+      "type": "text",
+      "id": "promo_exclude_types",
+      "label": "Product types left out",
+      "info": "Comma-separated, same as the product type in Shopify.",
+      "default": "Greeting Cards"
+    },
+    {
+      "type": "number",
+      "id": "promo_t1_min",
+      "label": "Tier 1 — minimum order ($)",
+      "default": 50
+    },
+    {
+      "type": "number",
+      "id": "promo_t1_off",
+      "label": "Tier 1 — discount ($)",
+      "default": 5
+    },
+    {
+      "type": "number",
+      "id": "promo_t2_min",
+      "label": "Tier 2 — minimum order ($)",
+      "default": 100
+    },
+    {
+      "type": "number",
+      "id": "promo_t2_off",
+      "label": "Tier 2 — discount ($)",
+      "default": 15
+    },
+    {
+      "type": "number",
+      "id": "promo_t3_min",
+      "label": "Tier 3 — minimum order ($)",
+      "default": 250
+    },
+    {
+      "type": "number",
+      "id": "promo_t3_off",
+      "label": "Tier 3 — discount ($)",
+      "default": 40
     }
   ]
 }
